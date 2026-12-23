@@ -37,6 +37,38 @@ lemma logCapacity_filledHull {K : Set ℂ} (hK : IsCompact K) (hne : K.Nonempty)
     logCapacity (TauCeti.filledHull K) = logCapacity K := by
   sorry
 
+lemma logCapacity_image_add (K : Set ℂ) (a : ℂ) :
+    logCapacity ((fun z ↦ z + a) '' K) = logCapacity K := by
+  sorry
+
+lemma logCapacity_image_conj (K : Set ℂ) :
+    logCapacity (starRingEnd ℂ '' K) = logCapacity K := by
+  sorry
+
+/-- The polynomial part, in terms of `F`, of a function with a pole at the origin. -/
+theorem IsExteriorMap.exists_polynomial_sub {F : ℂ → ℂ} {c : ℂ} (h : IsExteriorMap F c) (n : ℕ)
+    {g : ℂ → ℂ} (hg : DifferentiableOn ℂ g (ball 0 1)) :
+    ∃ (P : ℂ[X]) (R : ℂ → ℂ), P.natDegree ≤ n ∧ P.coeff n = g 0 / c ^ n ∧
+      DifferentiableOn ℂ R (ball 0 1) ∧ R 0 = 0 ∧
+      ∀ z ∈ ball (0 : ℂ) 1 \ {0}, g z / z ^ n = P.eval (F z) + R z := by
+  sorry
+
+/-- The integral of `(P ∘ F + R) F' / (F - w)` along a circle, `w` in the omitted set. -/
+theorem IsExteriorMap.circleIntegral_div_sub {F : ℂ → ℂ} {c : ℂ} (h : IsExteriorMap F c)
+    {w : ℂ} (hw : w ∈ omitted F) (P : ℂ[X]) {R : ℂ → ℂ} (hR : DifferentiableOn ℂ R (ball 0 1))
+    {r : ℝ} (hr : r ∈ Ioo (0 : ℝ) 1) :
+    (∮ z in C(0, r), (P.eval (F z) + R z) * deriv F z / (F z - w)) =
+      -(2 * π * I * (P.eval w + R 0)) := by
+  sorry
+
+/-- The integral of `(P ∘ F + R) F' / (F - F z₀)` along a circle around `z₀`. -/
+theorem IsExteriorMap.circleIntegral_div_sub_apply {F : ℂ → ℂ} {c : ℂ} (h : IsExteriorMap F c)
+    {z₀ : ℂ} (hz₀ : z₀ ≠ 0) (P : ℂ[X]) {R : ℂ → ℂ} (hR : DifferentiableOn ℂ R (ball 0 1))
+    {r : ℝ} (hr : r ∈ Ioo ‖z₀‖ 1) :
+    (∮ z in C(0, r), (P.eval (F z) + R z) * deriv F z / (F z - F z₀)) =
+      2 * π * I * (R z₀ - R 0) := by
+  sorry
+
 /-- **Capacity and conformal radius.** -/
 theorem IsExteriorMap.logCapacity_omitted {F : ℂ → ℂ} {c : ℂ} (h : IsExteriorMap F c) :
     logCapacity (omitted F) = ‖c‖ := by

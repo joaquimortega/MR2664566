@@ -53,8 +53,8 @@ theorem exists_isExtremalMap_aux {E : Set ℂ} (hE : E.Finite) (hne : E.Nonempty
   sorry
 
 /-- **Equivalence of Problems 1 and 2.** -/
-theorem isExtremalMap_iff_aux {E : Set ℂ} (hne : E.Nonempty)
-    (h0 : (0 : ℂ) ∉ E) {f : ℂ → ℂ} (hf : IsAdmissibleMap E f) :
+theorem isExtremalMap_iff_aux {E : Set ℂ} (hne : E.Nonempty) {f : ℂ → ℂ}
+    (hf : IsAdmissibleMap E f) :
     IsExtremalMap E f ↔
       IsExtremalContinuum (insert 0 (Inv.inv '' E)) (omitted fun z ↦ (f z)⁻¹) := by
   sorry

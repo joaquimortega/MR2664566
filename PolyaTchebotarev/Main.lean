@@ -73,8 +73,8 @@ theorem logCapacity_eq_conformalRadius {K : Set ℂ} (hK : IsContinuum K) (hn : 
 /-- **Equivalence of Problems 1 and 2.** `f` is a solution of Problem 2 for `a₁, …, a_m` if and only
 if the complement of the image of `1 / f` is a solution of Problem 1 for `0, 1/a₁, …, 1/a_m`; and
 the capacity of this complement is `1 / |f' 0|`. -/
-theorem isExtremalMap_iff_isExtremalContinuum {E : Set ℂ} (hE : E.Finite) (hne : E.Nonempty)
-    (h0 : (0 : ℂ) ∉ E) {f : ℂ → ℂ} (hf : IsAdmissibleMap E f) :
+theorem isExtremalMap_iff_isExtremalContinuum {E : Set ℂ} (hne : E.Nonempty)
+    {f : ℂ → ℂ} (hf : IsAdmissibleMap E f) :
     (IsExtremalMap E f ↔
       IsExtremalContinuum (insert 0 (Inv.inv '' E)) (omitted fun z ↦ (f z)⁻¹)) ∧
     logCapacity (omitted fun z ↦ (f z)⁻¹) = ‖deriv f 0‖⁻¹ := by
@@ -92,7 +92,7 @@ theorem exists_isExtremalMap {E : Set ℂ} (hE : E.Finite) (hne : E.Nonempty) (h
 
 /-- **Theorem 1.1 (Laurentiev), uniqueness.** The extremal map is unique up to a rotation of the
 disc; in particular the extremal domain is unique. -/
-theorem isExtremalMap_unique {E : Set ℂ} (hE : E.Finite) (hne : E.Nonempty) (h0 : (0 : ℂ) ∉ E)
+theorem isExtremalMap_unique {E : Set ℂ} (hE : E.Finite) (hne : E.Nonempty)
     {f g : ℂ → ℂ} (hf : IsExtremalMap E f) (hg : IsExtremalMap E g) :
     (∃ u : ℂ, ‖u‖ = 1 ∧ ∀ z ∈ ball (0 : ℂ) 1, g z = f (u * z)) ∧
       g '' ball 0 1 = f '' ball 0 1 := by
@@ -105,7 +105,7 @@ of the plane is in `Ω` or in `Γ = ∂Ω`, which is the image of the circle (1)
 of the finitely many analytic arcs of the pairs of intervals. The points of `E` and infinity are
 among the images of the cut points; each of the other images is the common end of at least three
 arcs, and the free ends of the arcs are in `E ∪ {∞}` (2). -/
-theorem IsExtremalMap.structure {E : Set ℂ} (hE : E.Finite) (hne : E.Nonempty) (h0 : (0 : ℂ) ∉ E)
+theorem IsExtremalMap.structure {E : Set ℂ} (hE : E.Finite) (hne : E.Nonempty)
     {f : ℂ → ℂ} (hf : IsExtremalMap E f) :
     ∃ (n : ℕ) (P : NestedPartition n) (fb : ℂ → OnePoint ℂ), IsWelding P f fb ∧
       (f '' ball 0 1)ᶜ = frontier (f '' ball 0 1) ∧
@@ -122,7 +122,7 @@ theorem IsExtremalMap.structure {E : Set ℂ} (hE : E.Finite) (hne : E.Nonempty)
 is the welding map of a properly nested partition whose leaves are sent to points of `E` or to
 infinity. -/
 theorem isExtremalMap_iff_isWelding {E : Set ℂ} (hE : E.Finite) (hne : E.Nonempty)
-    (h0 : (0 : ℂ) ∉ E) {f : ℂ → ℂ} (hf : IsAdmissibleMap E f) :
+    {f : ℂ → ℂ} (hf : IsAdmissibleMap E f) :
     IsExtremalMap E f ↔ ∃ (n : ℕ) (P : NestedPartition n) (fb : ℂ → OnePoint ℂ),
       IsWelding P f fb ∧
         ∀ ζ ∈ P.leafPoints, fb ζ = OnePoint.infty ∨ ∃ a ∈ E, fb ζ = (a : OnePoint ℂ) := by
@@ -167,27 +167,37 @@ theorem goluzin (E : Finset ℂ) (hE : 2 ≤ E.card) {K : Set ℂ} (hK : IsExtre
 
 /-! ## Section 4: the differential equation and the systems of equations -/
 
-/-- **Equation (4.1).** The extremal map of Problem 2 for `n ≥ 1` points satisfies
-`(z f' / f)² ∏ (f - b) = C ∏ (f - a)`, with `C = ∏ (-b) / ∏ (-a)`. There are at most `n - 1` numbers
-`b`, and exactly `n - 1` if infinity is a free end of the boundary. -/
-theorem IsExtremalMap.differentialEquation (E : Finset ℂ) (hne : E.Nonempty) (h0 : (0 : ℂ) ∉ E)
-    {f : ℂ → ℂ} (hf : IsExtremalMap E f) :
-    ∃ B : Multiset ℂ, B.card ≤ E.card - 1 ∧ (0 : ℂ) ∉ B ∧
+/-- **Equations (4.1) and (4.3).** The extremal map of Problem 2 for `n ≥ 1` points satisfies `(z f'
+/ f)² ∏ (f - b) = C ∏ (f - a)`, with `C = ∏ (-b) / ∏ (-a)`, and along a radius, for `z t = f (t
+e^{iγ})`, `z'² t² ∏ (z - b) = C z² ∏ (z - a)`. The number of the parameters `b` is `n` minus the
+number of points of the circle that are sent to infinity: it is `n - 1`, as in the paper, if
+infinity is a free end of the boundary. -/
+theorem IsExtremalMap.differentialEquation (E : Finset ℂ) (hne : E.Nonempty) {f : ℂ → ℂ}
+    (hf : IsExtremalMap E f) :
+    ∃ B : Multiset ℂ, (0 : ℂ) ∉ B ∧
       (∀ z ∈ ball (0 : ℂ) 1, z ≠ 0 →
         (z * deriv f z / f z) ^ 2 * (B.map fun b ↦ f z - b).prod =
           (B.map fun b ↦ -b).prod / (∏ a ∈ E, -a) * ∏ a ∈ E, (f z - a)) ∧
-      ∀ (n : ℕ) (P : NestedPartition n) (fb : ℂ → OnePoint ℂ), IsWelding P f fb →
-        (∃ ζ ∈ P.leafPoints, fb ζ = OnePoint.infty) → B.card = E.card - 1 := by
+      (∀ γ : ℝ, ∀ t ∈ Ioo (0 : ℝ) 1,
+        deriv (fun s : ℝ ↦ f (s * cis γ)) t ^ 2 * t ^ 2 *
+            (B.map fun b ↦ f (t * cis γ) - b).prod =
+          (B.map fun b ↦ -b).prod / (∏ a ∈ E, -a) * f (t * cis γ) ^ 2 *
+            ∏ a ∈ E, (f (t * cis γ) - a)) ∧
+      ∃ fb : ℂ → OnePoint ℂ, ContinuousOn fb (closedBall 0 1) ∧
+        (∀ z ∈ ball (0 : ℂ) 1, fb z = (f z : OnePoint ℂ)) ∧
+        B.card + {ζ ∈ sphere (0 : ℂ) 1 | fb ζ = OnePoint.infty}.ncard = E.card := by
   sorry
 
-/-- **Equation (4.3).** The equation (4.1) along a radius: if `z t = f (t e^{iγ})` then
-`z'² t² ∏ (z - b) = C z² ∏ (z - a)`. -/
-theorem IsExtremalMap.differentialEquation_radius (E : Finset ℂ) (hne : E.Nonempty)
-    (h0 : (0 : ℂ) ∉ E) {f : ℂ → ℂ} (hf : IsExtremalMap E f) :
-    ∃ B : Multiset ℂ, B.card ≤ E.card - 1 ∧ (0 : ℂ) ∉ B ∧ ∀ γ : ℝ, ∀ t ∈ Ioo (0 : ℝ) 1,
-      deriv (fun s : ℝ ↦ f (s * cis γ)) t ^ 2 * t ^ 2 * (B.map fun b ↦ f (t * cis γ) - b).prod =
-        (B.map fun b ↦ -b).prod / (∏ a ∈ E, -a) * f (t * cis γ) ^ 2 *
-          ∏ a ∈ E, (f (t * cis γ) - a) := by
+/-- **Section 4.1.** Once the derivative at the origin is fixed, the differential equation (4.1) has
+only one analytic solution. -/
+theorem eqOn_of_differentialEquation {A B : Multiset ℂ} (hA : (0 : ℂ) ∉ A) (hB : (0 : ℂ) ∉ B)
+    {f g : ℂ → ℂ} (hf : DifferentiableOn ℂ f (ball 0 1)) (hg : DifferentiableOn ℂ g (ball 0 1))
+    (hf0 : f 0 = 0) (hg0 : g 0 = 0) (hd : deriv f 0 = deriv g 0) (hd0 : deriv f 0 ≠ 0)
+    (hfe : ∀ z ∈ ball (0 : ℂ) 1, (z * deriv f z) ^ 2 * (B.map fun b ↦ f z - b).prod *
+      (A.map fun a ↦ -a).prod = (B.map fun b ↦ -b).prod * f z ^ 2 * (A.map fun a ↦ f z - a).prod)
+    (hge : ∀ z ∈ ball (0 : ℂ) 1, (z * deriv g z) ^ 2 * (B.map fun b ↦ g z - b).prod *
+      (A.map fun a ↦ -a).prod = (B.map fun b ↦ -b).prod * g z ^ 2 * (A.map fun a ↦ g z - a).prod) :
+    EqOn f g (ball 0 1) := by
   sorry
 
 /-- **The system of Section 4.1** (three points). For the partition of Figure 4, with cut points
@@ -204,7 +214,7 @@ theorem threePoint_system {P : NestedPartition 3} {f : ℂ → ℂ} {fb : ℂ �
 
 /-- The extremal map of a set which is symmetric with respect to the real axis is symmetric, if
 `f' 0 > 0`; in particular it is real on the real axis. -/
-theorem IsExtremalMap.symmetric {E : Set ℂ} (hE : E.Finite) (hne : E.Nonempty) (h0 : (0 : ℂ) ∉ E)
+theorem IsExtremalMap.symmetric {E : Set ℂ} (hE : E.Finite) (hne : E.Nonempty)
     (hsymm : ∀ a ∈ E, starRingEnd ℂ a ∈ E) {f : ℂ → ℂ} (hf : IsExtremalMap E f)
     (hpos : ∃ r : ℝ, 0 < r ∧ deriv f 0 = r) :
     ∀ z ∈ ball (0 : ℂ) 1, f (starRingEnd ℂ z) = starRingEnd ℂ (f z) := by
@@ -215,16 +225,16 @@ are `0, β₁¹, α₁, β₂¹, β₁², α₂, β₂², α₃, β₃², α₄,
 theorem sixPoint_system_one {P : NestedPartition 7} {f : ℂ → ℂ} {fb : ℂ → OnePoint ℂ}
     (h : IsWelding P f fb)
     (hpair : P.pair = ![13, 2, 1, 10, 5, 4, 7, 6, 9, 8, 3, 12, 11, 0])
-    (h0 : P.cut 0 = 0) (hcut : ∀ i, P.cut i.rev = 2 * π - P.cut i)
+    (h0 : P.cut 0 = 0) (hinf : fb 1 = OnePoint.infty) (hcut : ∀ i, P.cut i.rev = 2 * π - P.cut i)
     (hsymm : ∀ z ∈ ball (0 : ℂ) 1, f (starRingEnd ℂ z) = starRingEnd ℂ (f z)) :
     P.cut 7 = π ∧
-      (fb (cis (P.cut 1 / 2)) = OnePoint.infty ∨ ∃ x : ℝ, fb (cis (P.cut 1 / 2)) = (x : ℂ)) ∧
+      (∃ b₁ b₂ : ℝ, (∀ i ∈ ({1, 3, 11, 13} : Set (Fin 15)), fb (cis (P.cut i)) = (b₁ : ℂ)) ∧
+        ∀ i ∈ ({4, 6, 8, 10} : Set (Fin 15)), fb (cis (P.cut i)) = (b₂ : ℂ)) ∧
+      (∃ x : ℝ, fb (cis (P.cut 1 / 2)) = (x : ℂ)) ∧
       fb (cis ((P.cut 2 + P.cut 1) / 2)) = fb (cis ((P.cut 2 + P.cut 3) / 2)) ∧
-      (fb (cis ((P.cut 3 + P.cut 4) / 2)) = OnePoint.infty ∨
-        ∃ x : ℝ, fb (cis ((P.cut 3 + P.cut 4) / 2)) = (x : ℂ)) ∧
+      (∃ x : ℝ, fb (cis ((P.cut 3 + P.cut 4) / 2)) = (x : ℂ)) ∧
       fb (cis ((P.cut 5 + P.cut 4) / 2)) = fb (cis ((P.cut 5 + P.cut 6) / 2)) ∧
-      (fb (cis ((P.cut 7 + P.cut 6) / 2)) = OnePoint.infty ∨
-        ∃ x : ℝ, fb (cis ((P.cut 7 + P.cut 6) / 2)) = (x : ℂ)) := by
+      (∃ x : ℝ, fb (cis ((P.cut 7 + P.cut 6) / 2)) = (x : ℂ)) := by
   sorry
 
 /-- **The system of Section 4.2, second configuration.** The cut points are `0, β₁¹, β₁², α₁, β₂²,
@@ -233,14 +243,17 @@ where it should have `β₂¹`. -/
 theorem sixPoint_system_two {P : NestedPartition 8} {f : ℂ → ℂ} {fb : ℂ → OnePoint ℂ}
     (h : IsWelding P f fb)
     (hpair : P.pair = ![15, 6, 3, 2, 5, 4, 1, 8, 7, 14, 11, 10, 13, 12, 9, 0])
-    (h0 : P.cut 0 = 0) (hcut : ∀ i, P.cut i.rev = 2 * π - P.cut i)
+    (h0 : P.cut 0 = 0) (hinf : fb 1 = OnePoint.infty) (hcut : ∀ i, P.cut i.rev = 2 * π - P.cut i)
     (hsymm : ∀ z ∈ ball (0 : ℂ) 1, f (starRingEnd ℂ z) = starRingEnd ℂ (f z)) :
     P.cut 8 = π ∧ P.cut 7 = P.cut 6 + (P.cut 2 - P.cut 1) ∧
-      (fb (cis (P.cut 1 / 2)) = OnePoint.infty ∨ ∃ x : ℝ, fb (cis (P.cut 1 / 2)) = (x : ℂ)) ∧
+      (∃ (b₁ : ℝ) (b₂ : ℂ),
+        (∀ i ∈ ({1, 7, 9, 15} : Set (Fin 17)), fb (cis (P.cut i)) = (b₁ : ℂ)) ∧
+        (∀ i ∈ ({2, 4, 6} : Set (Fin 17)), fb (cis (P.cut i)) = b₂) ∧
+        ∀ i ∈ ({10, 12, 14} : Set (Fin 17)), fb (cis (P.cut i)) = (starRingEnd ℂ b₂ : ℂ)) ∧
+      (∃ x : ℝ, fb (cis (P.cut 1 / 2)) = (x : ℂ)) ∧
       fb (cis ((P.cut 3 + P.cut 2) / 2)) = fb (cis ((P.cut 3 + P.cut 4) / 2)) ∧
       fb (cis ((P.cut 5 + P.cut 4) / 2)) = fb (cis ((P.cut 5 + P.cut 6) / 2)) ∧
-      (fb (cis ((P.cut 8 + P.cut 7) / 2)) = OnePoint.infty ∨
-        ∃ x : ℝ, fb (cis ((P.cut 8 + P.cut 7) / 2)) = (x : ℂ)) ∧
+      (∃ x : ℝ, fb (cis ((P.cut 8 + P.cut 7) / 2)) = (x : ℂ)) ∧
       fb (cis ((P.cut 1 + P.cut 2) / 2)) = fb (cis ((P.cut 6 + P.cut 7) / 2)) := by
   sorry
 
@@ -248,7 +261,7 @@ theorem sixPoint_system_two {P : NestedPartition 8} {f : ℂ → ℂ} {fb : ℂ 
 the extremal maps with positive derivative at the origin converge, uniformly on compact subsets of
 the disc. -/
 theorem tendsto_isExtremalMap {m : ℕ} (hm : 0 < m) {a : Fin m → ℂ} {ak : ℕ → Fin m → ℂ}
-    (ha : ∀ j, a j ≠ 0) (hak : ∀ k j, ak k j ≠ 0) (hlim : Tendsto ak atTop (𝓝 a))
+    (hlim : Tendsto ak atTop (𝓝 a))
     {f : ℂ → ℂ} {fk : ℕ → ℂ → ℂ} (hf : IsExtremalMap (range a) f)
     (hfk : ∀ k, IsExtremalMap (range (ak k)) (fk k)) (hpos : ∃ r : ℝ, 0 < r ∧ deriv f 0 = r)
     (hposk : ∀ k, ∃ r : ℝ, 0 < r ∧ deriv (fk k) 0 = r) :
@@ -277,6 +290,20 @@ theorem dirichletEigenvalue_mul_le {D : Set ℂ} {F : ℂ → ℂ} (hF : Differe
       ENNReal.ofReal (besselZero ^ 2) := by
   sorry
 
+/-- **Lemma 5.2**, as in the paper, with the infimum over all the conformal maps onto `D`. -/
+theorem dirichletEigenvalue_le {D : Set ℂ} :
+    dirichletEigenvalue D ≤
+      ⨅ (F : ℂ → ℂ) (_ : DifferentiableOn ℂ F (ball 0 1)) (_ : BijOn F (ball 0 1) D),
+        ENNReal.ofReal (besselZero ^ 2) / ∑' n : ℕ, ENNReal.ofReal
+          (‖iteratedDeriv n F 0 / n.factorial‖ ^ 2 * besselDelta n) := by
+  refine le_iInf fun F ↦ le_iInf fun hF ↦ le_iInf fun hb ↦ ?_
+  have h0 : ENNReal.ofReal (besselZero ^ 2) ≠ 0 := by
+    have := isLeast_besselZero.1.1
+    simp only [ne_eq, ENNReal.ofReal_eq_zero, not_le]
+    positivity
+  exact (ENNReal.le_div_iff_mul_le (Or.inr h0) (Or.inr ENNReal.ofReal_ne_top)).2
+    (dirichletEigenvalue_mul_le hF hb)
+
 /-- **Lemma 5.3 (Bañuelos, Carroll).** If `F z = ∑ a_n z^n` maps the unit disc conformally onto `D`,
 the expected lifetime in `D` of the Brownian motion started at `F 0` is `½ ∑_{n ≥ 1} |a_n|²`. -/
 theorem lintegral_exitTime {Ω : Type*} [MeasurableSpace Ω] {B : ℝ≥0 → Ω → ℂ} {P : Measure Ω}
@@ -286,12 +313,17 @@ theorem lintegral_exitTime {Ω : Type*} [MeasurableSpace Ω] {B : ℝ≥0 → Ω
       2⁻¹ * ∑' n : ℕ, ‖iteratedDeriv (n + 1) F 0 / (n + 1).factorial‖ₑ ^ 2 := by
   sorry
 
+/-- The expected lifetime in a disc; the largest value is `R² / 2`, at the center. -/
+theorem lintegral_exitTime_ball_eq {Ω : Type*} [MeasurableSpace Ω] {B : ℝ≥0 → Ω → ℂ}
+    {P : Measure Ω} (hB : IsPlanarBrownianMotion B P) {R : ℝ} {z : ℂ} (hz : z ∈ ball (0 : ℂ) R) :
+    ∫⁻ ω, exitTime B z (ball 0 R) ω ∂P = ENNReal.ofReal ((R ^ 2 - ‖z‖ ^ 2) / 2) := by
+  sorry
+
 /-- **Inequality (5.2).** There is a universal constant `b` such that the expected lifetime of the
 Brownian motion in a simply connected domain `D` is at most `b R_D²`. -/
 theorem exists_lintegral_exitTime_le : ∃ b : ℝ≥0, ∀ {Ω : Type*} [MeasurableSpace Ω]
     {B : ℝ≥0 → Ω → ℂ} {P : Measure Ω}, IsPlanarBrownianMotion B P → ∀ D : Set ℂ, IsOpen D →
-    IsSimplyConnected D → D ≠ univ → ∀ z ∈ D,
-      ∫⁻ ω, exitTime B z D ω ∂P ≤ b * inradius D ^ 2 := by
+    IsSimplyConnected D → ⨆ z ∈ D, ∫⁻ ω, exitTime B z D ω ∂P ≤ b * inradius D ^ 2 := by
   sorry
 
 /-- **Inequality (5.3)**, with the bound `𝒰 ≥ 1/4` that follows from Koebe's theorem: the image of
@@ -300,6 +332,25 @@ theorem blochLandau_mul_le : 1 / 4 ≤ blochLandau ∧ blochLandau ≠ ⊤ ∧
     ∀ f : ℂ → ℂ, DifferentiableOn ℂ f (ball 0 1) → InjOn f (ball 0 1) →
       blochLandau * ‖deriv f 0‖ₑ ≤ inradius (f '' ball 0 1) := by
   sorry
+
+/-- **Inequality (5.4)**: the density of the hyperbolic metric is at least `𝒰 / R_D`. -/
+theorem blochLandau_div_inradius_le {D : Set ℂ} {f : ℂ → ℂ}
+    (hf : DifferentiableOn ℂ f (ball 0 1)) (hbij : BijOn f (ball 0 1) D) :
+    blochLandau / inradius D ≤ ‖deriv f 0‖ₑ⁻¹ := by
+  obtain ⟨h1, h2, h3⟩ := blochLandau_mul_le
+  have h := h3 f hf hbij.injOn
+  rw [hbij.image_eq] at h
+  have hU : blochLandau ≠ 0 := by
+    intro h0; rw [h0] at h1; simp at h1
+  rcases eq_or_ne (inradius D) 0 with hR | hR
+  · rw [hR] at h
+    have : ‖deriv f 0‖ₑ = 0 := by simpa [hU] using h
+    simp [this]
+  refine ENNReal.div_le_of_le_mul ?_
+  rcases eq_or_ne ‖deriv f 0‖ₑ 0 with hd | hd
+  · simp [hd, hR]
+  rw [mul_comm, ← div_eq_mul_inv]
+  exact (ENNReal.le_div_iff_mul_le (Or.inl hd) (Or.inl eNorm_ne_top)).2 h
 
 /-- **Proposition 5.4.** Let `K` be the extremal continuum for the six points `0, 1, φ(z₁), φ(z̄₁),
 φ(z₂), φ(z̄₂)`, where `z_j = w_j³`. There is a conformal map `f` of the unit disc onto `D_{w₁,w₂,R}`

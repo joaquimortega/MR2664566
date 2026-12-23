@@ -6,6 +6,7 @@ Authors: Joaquim Ortega-Cerdà
 module
 
 public import PolyaTchebotarev.Applications.Makai
+public import PolyaTchebotarev.Applications.TestFunction
 
 /-!
 # The coefficients and the inradius

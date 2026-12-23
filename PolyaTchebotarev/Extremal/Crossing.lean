@@ -27,7 +27,7 @@ namespace PolyaTchebotarev
 
 /-- **The pairs are nested.** -/
 theorem IsExteriorMap.not_crossing {F : ℂ → ℂ} {c : ℂ} (h : IsExteriorMap F c)
-    (hcont : ContinuousOn F (closedBall 0 1 \ {0})) (hsphere : F '' sphere 0 1 = omitted F)
+    (hcont : ContinuousOn F (closedBall 0 1 \ {0}))
     (hint : interior (omitted F) = ∅) {θ₁ θ₂ φ₁ φ₂ : ℝ} (h₁ : θ₁ < θ₂) (h₂ : θ₂ < φ₁)
     (h₃ : φ₁ < φ₂) (h₄ : φ₂ < θ₁ + 2 * π) (h0 : (0 : ℂ) ∉ segment ℝ (cis θ₁) (cis φ₁))
     (heq₁ : F (cis θ₁) = F (cis φ₁)) (heq₂ : F (cis θ₂) = F (cis φ₂)) :

@@ -36,7 +36,7 @@ The central object is the *exterior welding* `F(z)=c/z+h(z)`: conformal in the d
 | M22 | Applications/Makai | M06 | Thm 5.1 |
 | M23 | Applications/Bessel | Defs | |
 | M24 | Applications/TestFunction | M23, M22 | Lemma 5.2 |
-| M25 | Applications/ExitTime | Defs | Lemma 5.3 |
+| M25 | Applications/BrownianStopping, Applications/ExitTime | Defs | Lemma 5.3 |
 | M26 | Applications/Lifetime | M22, M24 | (5.2) |
 | M27 | Applications/SixPoints | M18 | Prop. 5.4 |
 | M28 | Main | all | |
@@ -44,6 +44,7 @@ The central object is the *exterior welding* `F(z)=c/z+h(z)`: conformal in the d
 ## Not formalized
 * The correspondence between trees embedded in the plane (Definition 2.1) and nested partitions, up to homeomorphisms of the plane: the paper describes it informally, and the theorems are stated for partitions.
 * Lemmas 3.1 and 3.2 for general quasisymmetric identifications (see NOTEBOOK.md).
-* The numerical part: the algorithm of Section 4, the inradius of the domains of Section 5.2, the bounds of Section 5.3, for which the paper has no error analysis; and the numerical bounds quoted from the literature.
+* The numerical part: the algorithm of Section 4, the inradius of the domains of Section 5.2, the bounds of Section 5.3, for which the paper has no error analysis, and its sufficient condition `|q|≥R-1` (p. 168); the numerical bounds quoted from the literature (`1/4≤a<π²/4`, `0.619<a<2.13`, `1.584<b<3.228`, those of `𝒰`) and the remark on convex domains.
+* The harmonic symmetry of the arcs of `D_{w₁,w₂,R}` (p. 165). Equation (4.2) is (4.1) for two points and is not stated again.
 
 Guides: `GUIDE_review.md`, `GUIDE_impl.md`, `GUIDE_quality.md`.

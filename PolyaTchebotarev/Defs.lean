@@ -134,10 +134,10 @@ structure IsExteriorWelding {n : ℕ} (P : NestedPartition n) (F : ℂ → ℂ) 
   continuousOn : ContinuousOn F (closedBall 0 1 \ {0})
   glue : ∀ k, ∀ θ ∈ P.arc k, F (cis (P.refl k θ)) = F (cis θ)
 
-/-- The image of the circle is, for each interval of `P`, a simple analytic arc: on each interval
-the boundary values are finite and given by an injective real analytic function of the argument,
-with derivative different from zero; the arcs of different pairs are disjoint; and the cut points
-are not sent to interior points of the arcs. -/
+/-- The image of the circle is, for each interval of `P`, a simple open analytic arc: on each
+interval the boundary values are finite and given by an injective real analytic function of the
+argument, with derivative different from zero; the arcs of different pairs are disjoint; and the cut
+points are not sent to interior points of the arcs. -/
 structure HasAnalyticArcs {n : ℕ} (P : NestedPartition n) (fb : ℂ → OnePoint ℂ) : Prop where
   exists_analytic : ∀ k, ∃ γ : ℝ → ℂ, AnalyticOnNhd ℝ γ (P.arc k) ∧ InjOn γ (P.arc k) ∧
     ∀ θ ∈ P.arc k, deriv γ θ ≠ 0 ∧ fb (cis θ) = (γ θ : OnePoint ℂ)

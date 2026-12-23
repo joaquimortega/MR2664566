@@ -37,6 +37,12 @@ theorem exists_continuation (h : IsGluedMap P F c) (k : Fin (2 * n)) :
         G z = F (cis (P.cut k.castSucc + P.cut (P.pair k).succ) / z) := by
   sorry
 
+/-- The glue identity on the closed intervals. -/
+theorem glue_closed (h : IsGluedMap P F c) (k : Fin (2 * n)) {θ : ℝ}
+    (hθ : θ ∈ Icc (P.cut k.castSucc) (P.cut k.succ)) :
+    F (cis (P.refl k θ)) = F (cis θ) := by
+  sorry
+
 theorem injOn (h : IsGluedMap P F c) : InjOn F (ball 0 1 \ {0}) := by
   sorry
 

@@ -38,6 +38,21 @@ theorem ofReal_le_inradius {D : Set ℂ} {F : ℂ → ℂ} (hF : DifferentiableO
     ENNReal.ofReal ((1 - ‖z‖ ^ 2) * ‖deriv F z‖ / 4) ≤ inradius D := by
   sorry
 
+/-- **Conformal invariance of the energy.** -/
+theorem lintegral_fderiv_comp_sq {D : Set ℂ} {F : ℂ → ℂ} (hF : DifferentiableOn ℂ F (ball 0 1))
+    (hbij : BijOn F (ball 0 1) D) {u : ℂ → ℝ} (hu : ContDiff ℝ 1 u) (hs : tsupport u ⊆ D) :
+    ∫⁻ z, ‖fderiv ℝ ((ball (0 : ℂ) 1).indicator (u ∘ F)) z‖ₑ ^ 2 = ∫⁻ w, ‖fderiv ℝ u w‖ₑ ^ 2 := by
+  sorry
+
+/-- A test function of `D`, transplanted to the disc, is a test function. -/
+theorem contDiff_indicator_comp {D : Set ℂ} {F : ℂ → ℂ} (hF : DifferentiableOn ℂ F (ball 0 1))
+    (hbij : BijOn F (ball 0 1) D) {u : ℂ → ℝ} (hu : ContDiff ℝ (⊤ : ℕ∞) u)
+    (hc : HasCompactSupport u) (hs : tsupport u ⊆ D) :
+    ContDiff ℝ (⊤ : ℕ∞) ((ball (0 : ℂ) 1).indicator (u ∘ F)) ∧
+      HasCompactSupport ((ball (0 : ℂ) 1).indicator (u ∘ F)) ∧
+      tsupport ((ball (0 : ℂ) 1).indicator (u ∘ F)) ⊆ ball 0 1 := by
+  sorry
+
 /-- **Hardy's inequality in the disc.** -/
 theorem lintegral_hardy_disc {u : ℂ → ℝ} (hu : ContDiff ℝ 1 u) (hc : HasCompactSupport u)
     (hs : tsupport u ⊆ ball 0 1) :
@@ -48,6 +63,5 @@ theorem lintegral_hardy_disc {u : ℂ → ℝ} (hu : ContDiff ℝ 1 u) (hc : Has
 theorem dirichletEigenvalue_ge {D : Set ℂ} (hD : IsOpen D) (hs : IsSimplyConnected D) :
     (1 / 16 : ℝ≥0∞) / inradius D ^ 2 ≤ dirichletEigenvalue D := by
   sorry
-
 
 end PolyaTchebotarev

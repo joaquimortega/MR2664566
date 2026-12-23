@@ -16,7 +16,7 @@
     "PolyaTchebotarev.IsWelding.refl_unique",
     "PolyaTchebotarev.goluzin",
     "PolyaTchebotarev.IsExtremalMap.differentialEquation",
-    "PolyaTchebotarev.IsExtremalMap.differentialEquation_radius",
+    "PolyaTchebotarev.eqOn_of_differentialEquation",
     "PolyaTchebotarev.threePoint_system",
     "PolyaTchebotarev.IsExtremalMap.symmetric",
     "PolyaTchebotarev.sixPoint_system_one",
@@ -25,9 +25,12 @@
     "PolyaTchebotarev.makai",
     "PolyaTchebotarev.isLeast_besselZero",
     "PolyaTchebotarev.dirichletEigenvalue_mul_le",
+    "PolyaTchebotarev.dirichletEigenvalue_le",
     "PolyaTchebotarev.lintegral_exitTime",
+    "PolyaTchebotarev.lintegral_exitTime_ball_eq",
     "PolyaTchebotarev.exists_lintegral_exitTime_le",
     "PolyaTchebotarev.blochLandau_mul_le",
+    "PolyaTchebotarev.blochLandau_div_inradius_le",
     "PolyaTchebotarev.proposition_5_4"
   ],
   "permitted_axioms": [

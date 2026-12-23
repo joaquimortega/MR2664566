@@ -26,6 +26,11 @@ namespace PolyaTchebotarev
 theorem contDiff_besselJZero {n : ℕ∞} : ContDiff ℝ n besselJZero := by
   sorry
 
+/-- `J₀ x` is a smooth function of `x²`. -/
+theorem exists_besselJZero_eq :
+    ∃ H : ℝ → ℝ, ContDiff ℝ (⊤ : ℕ∞) H ∧ ∀ x, besselJZero x = H (x ^ 2) := by
+  sorry
+
 /-- **Bessel's equation.** -/
 theorem besselJZero_ode (x : ℝ) :
     x * deriv (deriv besselJZero) x + deriv besselJZero x + x * besselJZero x = 0 := by

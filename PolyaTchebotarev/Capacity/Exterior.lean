@@ -54,12 +54,18 @@ theorem filledHull_omitted (h : IsExteriorMap F c) :
 
 /-- The values near the circle are near the frontier of the omitted set. -/
 theorem exists_forall_mem (h : IsExteriorMap F c) {U : Set ℂ} (hU : IsOpen U)
-    (hf : frontier (omitted F) ⊆ U) : ∃ r < (1 : ℝ), ∀ z, r < ‖z‖ → ‖z‖ < 1 → F z ∈ U := by
+    (hf : frontier (omitted F) ⊆ U) : ∃ r ∈ Ioo (0 : ℝ) 1, ∀ z, r < ‖z‖ → ‖z‖ < 1 → F z ∈ U := by
   sorry
 
 /-- Points that leave every compact subset of the image come from points that tend to the circle. -/
 theorem exists_forall_lt_norm (h : IsExteriorMap F c) {r : ℝ} (hr : r < 1) :
     ∃ U, IsOpen U ∧ omitted F ⊆ U ∧ ∀ z ∈ ball (0 : ℂ) 1 \ {0}, F z ∈ U → r < ‖z‖ := by
+  sorry
+
+/-- If the omitted set has no interior points and `F` is continuous on the closed disc, the omitted
+set is the image of the circle. -/
+theorem image_sphere (h : IsExteriorMap F c) (hcont : ContinuousOn F (closedBall 0 1 \ {0}))
+    (hint : interior (omitted F) = ∅) : F '' sphere 0 1 = omitted F := by
   sorry
 
 /-- **Schwarz's lemma** for exterior maps. -/
@@ -86,6 +92,10 @@ lemma isContinuum_filledHull {K : Set ℂ} (hK : IsContinuum K) :
 
 lemma frontier_filledHull_subset {K : Set ℂ} (hK : IsContinuum K) :
     frontier (TauCeti.filledHull K) ⊆ K := by
+  sorry
+
+lemma IsAdmissibleMap.zero_notMem {E : Set ℂ} {f : ℂ → ℂ} (hf : IsAdmissibleMap E f) :
+    (0 : ℂ) ∉ E := by
   sorry
 
 /-- A competitor of Problem 2 gives an exterior map. -/

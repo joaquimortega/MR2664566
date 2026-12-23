@@ -5,7 +5,7 @@ Authors: Joaquim Ortega-Cerdà
 -/
 module
 
-public import PolyaTchebotarev.Defs
+public import PolyaTchebotarev.Applications.BrownianStopping
 
 /-!
 # The expected exit time of Brownian motion
@@ -51,5 +51,10 @@ theorem IsPlanarBrownianMotion.lintegral_exitTime_ball {Ω : Type*} [MeasurableS
         (‖iteratedDeriv (n + 1) F 0 / (n + 1).factorial‖ ^ 2 * r ^ (2 * (n + 1))) := by
   sorry
 
+/-- The expected exit time from a disc. -/
+theorem lintegral_exitTime_ball_eq_aux {Ω : Type*} [MeasurableSpace Ω] {B : ℝ≥0 → Ω → ℂ}
+    {P : Measure Ω} (hB : IsPlanarBrownianMotion B P) {R : ℝ} {z : ℂ} (hz : z ∈ ball (0 : ℂ) R) :
+    ∫⁻ ω, exitTime B z (ball 0 R) ω ∂P = ENNReal.ofReal ((R ^ 2 - ‖z‖ ^ 2) / 2) := by
+  sorry
 
 end PolyaTchebotarev

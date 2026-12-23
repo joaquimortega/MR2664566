@@ -9,5 +9,5 @@ Depends on M06–M08, `TauCeti…Hurwitz`, `Montel.Basic`.
 **`isExtremalMap_iff_aux`.** `E'={0}∪E^{-1}` has at least two points. `F=1/f`, `O=omitted F⊇E'`, `logCapacity O=1/|f'(0)|` (M07, M08).
 (⇒) Let `K⊇E'` be a continuum; it is nontrivial; `G` with `omitted G=filledHull K⊇E'`, residue `c`. `1/G` is admissible, with derivative `1/c`: `1/c ≤ |f'(0)|`, so `logCapacity O ≤ c=logCapacity K`.
 (⇐) If `g` is admissible, `omitted(1/g)⊇E'` is a continuum, with capacity `1/|g'(0)|≥logCapacity O=1/|f'(0)|`.
-**`exists_isExtremalContinuum`.** `E={a}`: `K={a}`, capacity `0`. Otherwise translate (`K↦K-a`, `p(X)↦p(X+a)` preserves the capacity; private lemma) to have `0∈E`, and `E=insert 0 (E_1^{-1})` with `E_1=(E∖{0})^{-1}`; use the two previous theorems.
+**`exists_isExtremalContinuum`.** `E={a}`: `K={a}`, capacity `0`. Otherwise translate (`logCapacity_image_add`) to have `0∈E`, and `E=insert 0 (E_1^{-1})` with `E_1=(E∖{0})^{-1}`; use the two previous theorems.
 **`exists_isExteriorMap`**: `K⊇E` is nontrivial; M07 and `logCapacity_filledHull`. **`isExtremalContinuum`**: for `K⊇E`, the exterior map `G` of `filledHull K` has `‖c‖≤‖d‖=logCapacity K`.

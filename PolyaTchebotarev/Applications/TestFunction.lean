@@ -6,6 +6,7 @@ Authors: Joaquim Ortega-Cerdà
 module
 
 public import PolyaTchebotarev.Applications.Bessel
+public import PolyaTchebotarev.Applications.Makai
 public import TauCeti.Analysis.Complex.Conformal.Area
 
 /-!
