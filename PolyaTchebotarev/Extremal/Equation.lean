@@ -6,19 +6,23 @@ Authors: Joaquim Ortega-Cerdà
 module
 
 public import PolyaTchebotarev.Extremal.Laurentiev
+public import TauCeti.Algebra.Polynomial.BigOperators
 
 /-!
 # The equation of Problem 2
 
-The differential equation (4.1), from Goluzin's equation by the change of variable `w ↦ 1 / w`.
+The differential equation (4.1) of J. Ortega-Cerdà and B. Pridhnani, *The Pólya–Tchebotaröv
+problem*, for an admissible map `f` of Problem 2, and the fact that it determines `f` once `f' 0`
+is fixed.
+
+`IsGoluzinMap.inv_equation` obtains (4.1) from Goluzin's equation for `1 / f` by the change of
+variable `w ↦ 1 / w`. For the uniqueness (`eqOn_of_differentialEquation_aux`) the equation is
+written as `z f' / f = S (f)`, where `S` is the square root with `S 0 = 1` of the rational function
+on the right hand side. If `ψ' w = (S w ⁻¹ - 1) / w` and `Φ w = w * exp (ψ w)`, then
+`Φ (f z) = f' 0 * z`: the function `Φ (f z) / z = dslope f 0 z * exp (ψ (f z))` is analytic at `0`
+and has derivative zero. Since `Φ` is injective near `0`, this determines `f`.
 
 See `blueprint/M20_Equation.md`.
-
-## Implementation notes
-
-In `eqOn_of_differentialEquation_aux` the function `z Φ' (f z) / Φ (f z)` of the blueprint is
-handled through `k z = Φ (f z) / z = dslope f 0 z * exp (ψ (f z))`, which is analytic at `0` and has
-derivative zero.
 -/
 
 open Complex Metric Set Filter MeasureTheory
@@ -109,15 +113,20 @@ theorem IsGoluzinMap.inv_equation {E : Finset ℂ} {P : ℂ[X]} {f : ℂ → ℂ
   field_simp at hode ⊢
   linear_combination -hode
 
-/-- Near the origin, a solution `f` of the differential equation satisfies `Φ (f z) = f' 0 * z`,
-where `Φ w = w * exp (ψ w)` and `ψ' w = (S w ⁻¹ - 1) / w`, `S` being the square root of the right
-hand side. -/
-private lemma eventually_linearised {R S ψ : ℂ → ℂ} {f : ℂ → ℂ}
+/-- A function with a derivative at every point near `z₀` is analytic at `z₀`. -/
+private lemma analyticAt_of_eventually_hasDerivAt {f f' : ℂ → ℂ} {z₀ : ℂ}
+    (h : ∀ᶠ z in 𝓝 z₀, HasDerivAt f (f' z) z) : AnalyticAt ℂ f z₀ := by
+  obtain ⟨V, hV, hVo, h0V⟩ := _root_.eventually_nhds_iff.1 h
+  exact DifferentiableOn.analyticAt (s := V)
+    (fun w hw ↦ (hV w hw).differentiableAt.differentiableWithinAt) (hVo.mem_nhds h0V)
+
+/-- Near the origin, `z f' / f = S f` for a solution of `(z f')² = f² R f` with `f' 0 ≠ 0`, where
+`S` is the square root of `R` with `S 0 = 1`; here `f' z / dslope f 0 z = z f' z / f z`. -/
+private lemma eventually_deriv_div_dslope_eq {R S f : ℂ → ℂ}
     (hS : ∀ᶠ w in 𝓝 (0 : ℂ), S w ^ 2 = R w) (hSc : ContinuousAt S 0) (hS0 : S 0 = 1)
-    (hψ : ∀ᶠ w in 𝓝 (0 : ℂ), HasDerivAt ψ (dslope (fun w ↦ (S w)⁻¹) 0 w) w) (hψ0 : ψ 0 = 0)
     (hf : AnalyticAt ℂ f 0) (hf0 : f 0 = 0) (hd0 : deriv f 0 ≠ 0)
     (hfe : ∀ᶠ z in 𝓝 (0 : ℂ), (z * deriv f z) ^ 2 = f z ^ 2 * R (f z)) :
-    ∀ᶠ z in 𝓝 (0 : ℂ), f z * cexp (ψ (f z)) = deriv f 0 * z := by
+    ∀ᶠ z in 𝓝 (0 : ℂ), deriv f z / dslope f 0 z = S (f z) := by
   set u : ℂ → ℂ := dslope f 0
   have hfu : ∀ z, f z = z * u z := by
     intro z
@@ -132,7 +141,6 @@ private lemma eventually_linearised {R S ψ : ℂ → ℂ} {f : ℂ → ℂ}
   have hfc : Tendsto f (𝓝 0) (𝓝 0) := by
     have := hf.continuousAt.tendsto
     rwa [hf0] at this
-  -- the logarithmic derivative `z f' / f`
   set g : ℂ → ℂ := fun z ↦ deriv f z / u z with hg
   have hgc : ContinuousAt g 0 := hf.deriv.continuousAt.div hua.continuousAt hu0'
   have hg0 : g 0 = 1 := by
@@ -164,6 +172,34 @@ private lemma eventually_linearised {R S ψ : ℂ → ℂ} {f : ℂ → ℂ}
     rcases eq_or_ne z 0 with rfl | h0
     · rw [hg0, hf0, hS0]
     · exact hz h0
+  exact hgS
+
+/-- Near the origin, a solution `f` of the differential equation satisfies `Φ (f z) = f' 0 * z`,
+where `Φ w = w * exp (ψ w)` and `ψ' w = (S w ⁻¹ - 1) / w`, `S` being the square root of the right
+hand side. -/
+private lemma eventually_linearised {R S ψ : ℂ → ℂ} {f : ℂ → ℂ}
+    (hS : ∀ᶠ w in 𝓝 (0 : ℂ), S w ^ 2 = R w) (hSc : ContinuousAt S 0) (hS0 : S 0 = 1)
+    (hψ : ∀ᶠ w in 𝓝 (0 : ℂ), HasDerivAt ψ (dslope (fun w ↦ (S w)⁻¹) 0 w) w) (hψ0 : ψ 0 = 0)
+    (hf : AnalyticAt ℂ f 0) (hf0 : f 0 = 0) (hd0 : deriv f 0 ≠ 0)
+    (hfe : ∀ᶠ z in 𝓝 (0 : ℂ), (z * deriv f z) ^ 2 = f z ^ 2 * R (f z)) :
+    ∀ᶠ z in 𝓝 (0 : ℂ), f z * cexp (ψ (f z)) = deriv f 0 * z := by
+  set u : ℂ → ℂ := dslope f 0
+  have hfu : ∀ z, f z = z * u z := by
+    intro z
+    have h1 : (z - 0) • dslope f 0 z = f z - f 0 := sub_smul_dslope f 0 z
+    rw [hf0, sub_zero, sub_zero, smul_eq_mul] at h1
+    exact h1.symm
+  have hu0 : u 0 = deriv f 0 := dslope_same f 0
+  have hua : AnalyticAt ℂ u 0 := by
+    obtain ⟨p, hp⟩ := hf
+    exact ⟨_, hp.dslope_fslope⟩
+  have hu0' : u 0 ≠ 0 := hu0 ▸ hd0
+  have hfc : Tendsto f (𝓝 0) (𝓝 0) := by
+    have := hf.continuousAt.tendsto
+    rwa [hf0] at this
+  have hune : ∀ᶠ z in 𝓝 (0 : ℂ), u z ≠ 0 := hua.continuousAt.eventually_ne hu0'
+  have hgS : ∀ᶠ z in 𝓝 (0 : ℂ), deriv f z / u z = S (f z) :=
+    eventually_deriv_div_dslope_eq hS hSc hS0 hf hf0 hd0 hfe
   -- the function `Φ (f z) / z` is constant
   set k : ℂ → ℂ := fun z ↦ u z * cexp (ψ (f z)) with hk
   have hSne : ∀ᶠ w in 𝓝 (0 : ℂ), S w ≠ 0 := hSc.eventually_ne (by simp [hS0])
@@ -179,9 +215,7 @@ private lemma eventually_linearised {R S ψ : ℂ → ℂ} {f : ℂ → ℂ}
       simp only [id_eq, one_mul] at this
       exact this.congr_of_eventuallyEq (Eventually.of_forall hfu)
     have h7 : u z + z * deriv u z = S (f z) * u z := by
-      rw [← hfd.deriv, ← h4]
-      simp only [hg]
-      rw [div_mul_cancel₀ _ h1]
+      rw [← hfd.deriv, ← h4, div_mul_cancel₀ _ h1]
     have h8 := hud.mul ((h2.comp z hfd).cexp)
     refine h8.congr_deriv ?_
     have h9 : dslope (fun w ↦ (S w)⁻¹) 0 (f z) = ((S (f z))⁻¹ - 1) / f z := by
@@ -194,12 +228,8 @@ private lemma eventually_linearised {R S ψ : ℂ → ℂ} {f : ℂ → ℂ}
     rw [hfu z] at h3
     field_simp
     ring
-  have hka : AnalyticAt ℂ k 0 := by
-    have h1 : AnalyticAt ℂ ψ 0 := by
-      obtain ⟨V, hV, hVo, h0V⟩ := _root_.eventually_nhds_iff.1 hψ
-      exact DifferentiableOn.analyticAt (s := V)
-        (fun w hw ↦ (hV w hw).differentiableAt.differentiableWithinAt) (hVo.mem_nhds h0V)
-    exact hua.mul (h1.comp_of_eq hf hf0).cexp
+  have hka : AnalyticAt ℂ k 0 :=
+    hua.mul ((analyticAt_of_eventually_hasDerivAt hψ).comp_of_eq hf hf0).cexp
   have hkd : ∀ᶠ z in 𝓝 (0 : ℂ), deriv k z = 0 := by
     have h1 : deriv k =ᶠ[𝓝[≠] 0] fun _ ↦ 0 := by
       rw [EventuallyEq, eventually_nhdsWithin_iff]
@@ -219,6 +249,29 @@ private lemma eventually_linearised {R S ψ : ℂ → ℂ} {f : ℂ → ℂ}
   simp only [hk, hfu z]
   ring
 
+/-- A function `R` analytic at `0` with `R 0 = 1` has a square root `S` with `S 0 = 1` near `0`,
+and there is a primitive `ψ` of `(S w ⁻¹ - 1) / w` with `ψ 0 = 0`. -/
+private lemma exists_sqrt_and_primitive {R : ℂ → ℂ} (hRa : AnalyticAt ℂ R 0) (hR0 : R 0 = 1) :
+    ∃ S ψ : ℂ → ℂ, (∀ᶠ w in 𝓝 (0 : ℂ), S w ^ 2 = R w) ∧ ContinuousAt S 0 ∧ S 0 = 1 ∧
+      (∀ᶠ w in 𝓝 (0 : ℂ), HasDerivAt ψ (dslope (fun w ↦ (S w)⁻¹) 0 w) w) ∧ ψ 0 = 0 := by
+  obtain ⟨v, hv, hv0, hvR⟩ := exists_analytic_sqrt hRa (by rw [hR0]; exact one_ne_zero)
+  set S : ℂ → ℂ := fun w ↦ v w / v 0 with hS
+  have hSa : AnalyticAt ℂ S 0 := hv.div analyticAt_const hv0
+  have hS0 : S 0 = 1 := div_self hv0
+  have hS2 : ∀ᶠ w in 𝓝 (0 : ℂ), S w ^ 2 = R w := by
+    filter_upwards [hvR] with w hw
+    rw [hS, div_pow, hw, hvR.self_of_nhds, hR0, div_one]
+  set q : ℂ → ℂ := dslope (fun w ↦ (S w)⁻¹) 0
+  have hqa : AnalyticAt ℂ q 0 := by
+    obtain ⟨p, hp⟩ := hSa.inv (by rw [hS0]; exact one_ne_zero)
+    exact ⟨_, hp.dslope_fslope⟩
+  obtain ⟨r, hr, hqr⟩ := Metric.eventually_nhds_iff_ball.1 hqa.eventually_analyticAt
+  obtain ⟨ψ₀, hψ₀⟩ := (show DifferentiableOn ℂ q (ball 0 r) from
+    fun w hw ↦ (hqr w hw).differentiableAt.differentiableWithinAt).isExactOn_ball
+  refine ⟨S, fun w ↦ ψ₀ w - ψ₀ 0, hS2, hSa.continuousAt, hS0, ?_, sub_self _⟩
+  filter_upwards [ball_mem_nhds (0 : ℂ) hr] with w hw
+  exact (hψ₀ w hw).sub_const _
+
 /-- Once the derivative at the origin is fixed, the differential equation has only one analytic
 solution. -/
 theorem eqOn_of_differentialEquation_aux {A B : Multiset ℂ} (hA : (0 : ℂ) ∉ A) (hB : (0 : ℂ) ∉ B)
@@ -233,13 +286,8 @@ theorem eqOn_of_differentialEquation_aux {A B : Multiset ℂ} (hA : (0 : ℂ) �
   set b : ℂ := (B.map fun b ↦ -b).prod with hb
   have ha0 : a ≠ 0 := Multiset.prod_ne_zero (by simpa using hA)
   have hb0 : b ≠ 0 := Multiset.prod_ne_zero (by simpa using hB)
-  have hpa : ∀ s : Multiset ℂ, Differentiable ℂ fun w ↦ (s.map fun a ↦ w - a).prod := by
-    intro s
-    induction s using Multiset.induction_on with
-    | empty => simp
-    | cons c s ih =>
-      simp only [Multiset.map_cons, Multiset.prod_cons]
-      exact (differentiable_id.sub_const c).mul ih
+  have hpa : ∀ s : Multiset ℂ, Differentiable ℂ fun w ↦ (s.map fun a ↦ w - a).prod :=
+    fun s ↦ funext (Polynomial.eval_multiset_prod_X_sub_C s) ▸ Polynomial.differentiable _
   set R : ℂ → ℂ := fun w ↦
     b * (A.map fun a ↦ w - a).prod / (a * (B.map fun b ↦ w - b).prod) with hR
   have hB00 : (B.map fun b' ↦ (0 : ℂ) - b').prod = b := by simp only [zero_sub, hb]
@@ -255,33 +303,9 @@ theorem eqOn_of_differentialEquation_aux {A B : Multiset ℂ} (hA : (0 : ℂ) �
       (((hpa B).analyticAt 0).const_smul (c := a)) ?_
     simp only [hB00]
     exact mul_ne_zero ha0 hb0
-  -- the square root `S` of `R`
-  set S : ℂ → ℂ := fun w ↦ cexp (log (R w) / 2) with hS
-  have hSa : AnalyticAt ℂ S 0 :=
-    ((hRa.clog (by rw [hR0]; exact one_mem_slitPlane)).div_const).cexp
-  have hS0 : S 0 = 1 := by simp [hS, hR0]
-  have hS2 : ∀ᶠ w in 𝓝 (0 : ℂ), S w ^ 2 = R w := by
-    filter_upwards [hRa.continuousAt.eventually_ne (by rw [hR0]; exact one_ne_zero)] with w hw
-    simp only [hS]
-    rw [← Complex.exp_natCast_mul, Nat.cast_ofNat, mul_div_cancel₀ _ two_ne_zero, exp_log hw]
-  -- the primitive `ψ`
-  set q : ℂ → ℂ := dslope (fun w ↦ (S w)⁻¹) 0
-  have hqa : AnalyticAt ℂ q 0 := by
-    obtain ⟨p, hp⟩ := hSa.inv (by rw [hS0]; exact one_ne_zero)
-    exact ⟨_, hp.dslope_fslope⟩
-  obtain ⟨r, hr, hqr⟩ := Metric.eventually_nhds_iff_ball.1 hqa.eventually_analyticAt
-  obtain ⟨ψ₀, hψ₀⟩ := (show DifferentiableOn ℂ q (ball 0 r) from
-    fun w hw ↦ (hqr w hw).differentiableAt.differentiableWithinAt).isExactOn_ball
-  set ψ : ℂ → ℂ := fun w ↦ ψ₀ w - ψ₀ 0
-  have hψ : ∀ᶠ w in 𝓝 (0 : ℂ), HasDerivAt ψ (q w) w := by
-    filter_upwards [ball_mem_nhds (0 : ℂ) hr] with w hw
-    exact (hψ₀ w hw).sub_const _
-  have hψ0 : ψ 0 = 0 := sub_self _
+  obtain ⟨S, ψ, hS2, hSc, hS0, hψ, hψ0⟩ := exists_sqrt_and_primitive hRa hR0
   set Φ : ℂ → ℂ := fun w ↦ w * cexp (ψ w)
-  have hψa : AnalyticAt ℂ ψ 0 := by
-    obtain ⟨V, hV, hVo, h0V⟩ := _root_.eventually_nhds_iff.1 hψ
-    exact DifferentiableOn.analyticAt (s := V)
-      (fun w hw ↦ (hV w hw).differentiableAt.differentiableWithinAt) (hVo.mem_nhds h0V)
+  have hψa : AnalyticAt ℂ ψ 0 := analyticAt_of_eventually_hasDerivAt hψ
   have hΦa : AnalyticAt ℂ Φ 0 := analyticAt_id.mul hψa.cexp
   have hΦd : HasStrictDerivAt Φ 1 0 := by
     have h1 : HasDerivAt Φ 1 0 := by
@@ -299,7 +323,7 @@ theorem eqOn_of_differentialEquation_aux {A B : Multiset ℂ} (hA : (0 : ℂ) �
     have hFc : Tendsto F (𝓝 0) (𝓝 0) := by
       have := hFa.continuousAt.tendsto
       rwa [hF0] at this
-    refine eventually_linearised hS2 hSa.continuousAt hS0 hψ hψ0 hFa hF0 hFd ?_
+    refine eventually_linearised hS2 hSc hS0 hψ hψ0 hFa hF0 hFd ?_
     filter_upwards [ball_mem_nhds (0 : ℂ) one_pos, hFc.eventually hBne] with z hz hzB
     simp only [hR]
     rw [mul_div_assoc', eq_div_iff (mul_ne_zero ha0 hzB)]
