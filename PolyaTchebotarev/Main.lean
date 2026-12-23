@@ -12,6 +12,7 @@ public import PolyaTchebotarev.Applications.TestFunction
 public import PolyaTchebotarev.Extremal.Continuity
 public import PolyaTchebotarev.Extremal.Equation
 public import PolyaTchebotarev.Extremal.Trajectories
+public import PolyaTchebotarev.Final.Systems
 public import PolyaTchebotarev.Final.Equations
 
 /-!
@@ -216,7 +217,27 @@ theorem threePoint_system {P : NestedPartition 3} {f : ℂ → ℂ} {fb : ℂ �
       fb (cis (P.cut 1 / 2)) = fb (cis (-(P.cut 1 / 2))) ∧
       fb (cis ((P.cut 2 + P.cut 1) / 2)) = fb (cis ((P.cut 2 + P.cut 3) / 2)) ∧
       fb (cis ((P.cut 4 + P.cut 3) / 2)) = fb (cis ((P.cut 4 + P.cut 5) / 2)) := by
-  sorry
+  have hm : Monotone P.cut := P.strictMono_cut.monotone
+  have hp : ∀ k j, ![5, 2, 1, 4, 3, 0] k = j → P.pair k = j := fun k j e ↦ by rw [hpair]; exact e
+  have l0 : P.cut 6 - P.cut 5 = P.cut 1 - P.cut 0 :=
+    P.length_index 0 5 (hp _ _ rfl) 0 1 5 6 rfl rfl rfl rfl
+  have l1 : P.cut 3 - P.cut 2 = P.cut 2 - P.cut 1 :=
+    P.length_index 1 2 (hp _ _ rfl) 1 2 2 3 rfl rfl rfl rfl
+  have l3 : P.cut 5 - P.cut 4 = P.cut 4 - P.cut 3 :=
+    P.length_index 3 4 (hp _ _ rfl) 3 4 4 5 rfl rfl rfl rfl
+  have h6 : P.cut 6 = P.cut 0 + 2 * π := P.cut_last
+  have m01 : P.cut 0 ≤ P.cut 1 := hm (by decide)
+  have m12 : P.cut 1 ≤ P.cut 2 := hm (by decide)
+  have m34 : P.cut 3 ≤ P.cut 4 := hm (by decide)
+  have g := h.glue_index
+  refine ⟨by linarith, by linarith, by linarith, ?_, ?_, ?_, ?_, ?_⟩
+  · exact g 1 2 (hp _ _ rfl) 1 2 3 rfl rfl rfl ⟨le_rfl, m12⟩ rfl
+  · exact g 3 4 (hp _ _ rfl) 3 4 5 rfl rfl rfl ⟨le_rfl, m34⟩ rfl
+  · rw [← cis_add_two_pi (-(P.cut 1 / 2))]
+    exact g 0 5 (hp _ _ rfl) 0 1 6 rfl rfl rfl
+      ⟨by linarith, by linarith⟩ (by linarith)
+  · exact g 1 2 (hp _ _ rfl) 1 2 3 rfl rfl rfl ⟨by linarith, by linarith⟩ (by linarith)
+  · exact g 3 4 (hp _ _ rfl) 3 4 5 rfl rfl rfl ⟨by linarith, by linarith⟩ (by linarith)
 
 /-- The extremal map of a set which is symmetric with respect to the real axis is symmetric, if
 `f' 0 > 0`; in particular it is real on the real axis. -/
@@ -259,7 +280,60 @@ theorem sixPoint_system_one {P : NestedPartition 7} {f : ℂ → ℂ} {fb : ℂ 
       (∃ x : ℝ, fb (cis ((P.cut 3 + P.cut 4) / 2)) = (x : ℂ)) ∧
       fb (cis ((P.cut 5 + P.cut 4) / 2)) = fb (cis ((P.cut 5 + P.cut 6) / 2)) ∧
       (∃ x : ℝ, fb (cis ((P.cut 7 + P.cut 6) / 2)) = (x : ℂ)) := by
-  sorry
+  have hm : StrictMono P.cut := P.strictMono_cut
+  have hp : ∀ k j, ![13, 2, 1, 10, 5, 4, 7, 6, 9, 8, 3, 12, 11, 0] k = j → P.pair k = j :=
+    fun k j e ↦ by rw [hpair]; exact e
+  have l1 : P.cut 3 - P.cut 2 = P.cut 2 - P.cut 1 :=
+    P.length_index 1 2 (hp _ _ rfl) 1 2 2 3 rfl rfl rfl rfl
+  have l4 : P.cut 6 - P.cut 5 = P.cut 5 - P.cut 4 :=
+    P.length_index 4 5 (hp _ _ rfl) 4 5 5 6 rfl rfl rfl rfl
+  have h14 : P.cut 14 = P.cut 0 + 2 * π := P.cut_last
+  have r1 : P.cut 13 = 2 * π - P.cut 1 := hcut 1
+  have r3 : P.cut 11 = 2 * π - P.cut 3 := hcut 3
+  have r4 : P.cut 10 = 2 * π - P.cut 4 := hcut 4
+  have r6 : P.cut 8 = 2 * π - P.cut 6 := hcut 6
+  have r7 : P.cut 7 = 2 * π - P.cut 7 := hcut 7
+  have m01 : P.cut 0 < P.cut 1 := hm (by decide)
+  have m12 : P.cut 1 < P.cut 2 := hm (by decide)
+  have m34 : P.cut 3 < P.cut 4 := hm (by decide)
+  have m45 : P.cut 4 < P.cut 5 := hm (by decide)
+  have m67 : P.cut 6 < P.cut 7 := hm (by decide)
+  have m89 : P.cut 8 < P.cut 9 := hm (by decide)
+  have h7 : P.cut 7 = π := by linarith
+  have fin : ∀ θ ∈ Ioo 0 (2 * π), fb (cis θ) ≠ OnePoint.infty := fun θ hθ ↦
+    h.ne_infty h0 hinf 0 rfl (by rw [hp 0 13 rfl]; rfl) hθ
+  have g := h.glue_index
+  have real : ∀ θ ∈ Ioo 0 (2 * π), fb (cis θ) = fb (cis (2 * π - θ)) →
+      ∃ x : ℝ, fb (cis θ) = (x : ℂ) := fun θ hθ ↦ h.exists_eq_real hsymm (fin θ hθ)
+  have e13 : fb (cis (P.cut 1)) = fb (cis (P.cut 13)) :=
+    g 0 13 (hp _ _ rfl) 0 1 14 rfl rfl rfl ⟨m01.le, le_rfl⟩ (by linarith)
+  have e3 : fb (cis (P.cut 1)) = fb (cis (P.cut 3)) :=
+    g 1 2 (hp _ _ rfl) 1 2 3 rfl rfl rfl ⟨le_rfl, m12.le⟩ rfl
+  have e11 : fb (cis (P.cut 3)) = fb (cis (P.cut 11)) :=
+    g 3 10 (hp _ _ rfl) 3 4 11 rfl rfl rfl ⟨le_rfl, m34.le⟩ rfl
+  have e6 : fb (cis (P.cut 4)) = fb (cis (P.cut 6)) :=
+    g 4 5 (hp _ _ rfl) 4 5 6 rfl rfl rfl ⟨le_rfl, m45.le⟩ rfl
+  have e8 : fb (cis (P.cut 6)) = fb (cis (P.cut 8)) :=
+    g 6 7 (hp _ _ rfl) 6 7 8 rfl rfl rfl ⟨le_rfl, m67.le⟩ rfl
+  have e10 : fb (cis (P.cut 8)) = fb (cis (P.cut 10)) :=
+    g 8 9 (hp _ _ rfl) 8 9 10 rfl rfl rfl ⟨le_rfl, m89.le⟩ rfl
+  obtain ⟨b₁, hb₁⟩ := real (P.cut 1) ⟨by linarith, by linarith⟩ (by rw [← r1]; exact e13)
+  obtain ⟨b₂, hb₂⟩ := real (P.cut 4) ⟨by linarith, by linarith⟩
+    (by rw [← r4]; exact (e6.trans e8).trans e10)
+  refine ⟨h7, ⟨b₁, b₂, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩
+  · rintro i (rfl | rfl | rfl | rfl)
+    exacts [hb₁, e3.symm.trans hb₁, (e3.trans e11).symm.trans hb₁, e13.symm.trans hb₁]
+  · rintro i (rfl | rfl | rfl | rfl)
+    exacts [hb₂, e6.symm.trans hb₂, (e6.trans e8).symm.trans hb₂,
+      ((e6.trans e8).trans e10).symm.trans hb₂]
+  · exact real _ ⟨by linarith, by linarith⟩
+      (g 0 13 (hp _ _ rfl) 0 1 14 rfl rfl rfl ⟨by linarith, by linarith⟩ (by linarith))
+  · exact g 1 2 (hp _ _ rfl) 1 2 3 rfl rfl rfl ⟨by linarith, by linarith⟩ (by linarith)
+  · exact real _ ⟨by linarith, by linarith⟩
+      (g 3 10 (hp _ _ rfl) 3 4 11 rfl rfl rfl ⟨by linarith, by linarith⟩ (by linarith))
+  · exact g 4 5 (hp _ _ rfl) 4 5 6 rfl rfl rfl ⟨by linarith, by linarith⟩ (by linarith)
+  · exact real _ ⟨by linarith, by linarith⟩
+      (g 6 7 (hp _ _ rfl) 6 7 8 rfl rfl rfl ⟨by linarith, by linarith⟩ (by linarith))
 
 /-- **The system of Section 4.2, second configuration.** The cut points are `0, β₁¹, β₁², α₁, β₂²,
 α₂, β₃², β₂¹, α₃, β₃¹, β₁³, α₄, β₂³, α₅, β₃³, β₄¹, 2π`. In the fourth equation the paper has `β₃²`
@@ -279,7 +353,64 @@ theorem sixPoint_system_two {P : NestedPartition 8} {f : ℂ → ℂ} {fb : ℂ 
       fb (cis ((P.cut 5 + P.cut 4) / 2)) = fb (cis ((P.cut 5 + P.cut 6) / 2)) ∧
       (∃ x : ℝ, fb (cis ((P.cut 8 + P.cut 7) / 2)) = (x : ℂ)) ∧
       fb (cis ((P.cut 1 + P.cut 2) / 2)) = fb (cis ((P.cut 6 + P.cut 7) / 2)) := by
-  sorry
+  have hm : StrictMono P.cut := P.strictMono_cut
+  have hp : ∀ k j, ![15, 6, 3, 2, 5, 4, 1, 8, 7, 14, 11, 10, 13, 12, 9, 0] k = j →
+      P.pair k = j := fun k j e ↦ by rw [hpair]; exact e
+  have l1 : P.cut 7 - P.cut 6 = P.cut 2 - P.cut 1 :=
+    P.length_index 1 6 (hp _ _ rfl) 1 2 6 7 rfl rfl rfl rfl
+  have l2 : P.cut 4 - P.cut 3 = P.cut 3 - P.cut 2 :=
+    P.length_index 2 3 (hp _ _ rfl) 2 3 3 4 rfl rfl rfl rfl
+  have l4 : P.cut 6 - P.cut 5 = P.cut 5 - P.cut 4 :=
+    P.length_index 4 5 (hp _ _ rfl) 4 5 5 6 rfl rfl rfl rfl
+  have h16 : P.cut 16 = P.cut 0 + 2 * π := P.cut_last
+  have r1 : P.cut 15 = 2 * π - P.cut 1 := hcut 1
+  have r2 : P.cut 14 = 2 * π - P.cut 2 := hcut 2
+  have r4 : P.cut 12 = 2 * π - P.cut 4 := hcut 4
+  have r6 : P.cut 10 = 2 * π - P.cut 6 := hcut 6
+  have r7 : P.cut 9 = 2 * π - P.cut 7 := hcut 7
+  have r8 : P.cut 8 = 2 * π - P.cut 8 := hcut 8
+  have m01 : P.cut 0 < P.cut 1 := hm (by decide)
+  have m12 : P.cut 1 < P.cut 2 := hm (by decide)
+  have m23 : P.cut 2 < P.cut 3 := hm (by decide)
+  have m45 : P.cut 4 < P.cut 5 := hm (by decide)
+  have m78 : P.cut 7 < P.cut 8 := hm (by decide)
+  have h8 : P.cut 8 = π := by linarith
+  have fin : ∀ θ ∈ Ioo 0 (2 * π), fb (cis θ) ≠ OnePoint.infty := fun θ hθ ↦
+    h.ne_infty h0 hinf 0 rfl (by rw [hp 0 15 rfl]; rfl) hθ
+  have g := h.glue_index
+  have real : ∀ θ ∈ Ioo 0 (2 * π), fb (cis θ) = fb (cis (2 * π - θ)) →
+      ∃ x : ℝ, fb (cis θ) = (x : ℂ) := fun θ hθ ↦ h.exists_eq_real hsymm (fin θ hθ)
+  have e15 : fb (cis (P.cut 1)) = fb (cis (P.cut 15)) :=
+    g 0 15 (hp _ _ rfl) 0 1 16 rfl rfl rfl ⟨m01.le, le_rfl⟩ (by linarith)
+  have e7 : fb (cis (P.cut 1)) = fb (cis (P.cut 7)) :=
+    g 1 6 (hp _ _ rfl) 1 2 7 rfl rfl rfl ⟨le_rfl, m12.le⟩ rfl
+  have e9 : fb (cis (P.cut 7)) = fb (cis (P.cut 9)) :=
+    g 7 8 (hp _ _ rfl) 7 8 9 rfl rfl rfl ⟨le_rfl, m78.le⟩ rfl
+  have e6 : fb (cis (P.cut 2)) = fb (cis (P.cut 6)) :=
+    g 1 6 (hp _ _ rfl) 1 2 7 rfl rfl rfl ⟨m12.le, le_rfl⟩ (by linarith)
+  have e4 : fb (cis (P.cut 2)) = fb (cis (P.cut 4)) :=
+    g 2 3 (hp _ _ rfl) 2 3 4 rfl rfl rfl ⟨le_rfl, m23.le⟩ rfl
+  obtain ⟨b₁, hb₁⟩ := real (P.cut 1) ⟨by linarith, by linarith⟩ (by rw [← r1]; exact e15)
+  obtain ⟨b₂, hb₂⟩ := OnePoint.ne_infty_iff_exists.1
+    (fin (P.cut 2) ⟨by linarith, by linarith⟩)
+  have conj : ∀ {θ φ : ℝ}, φ = 2 * π - θ → fb (cis θ) = (b₂ : OnePoint ℂ) →
+      fb (cis φ) = ((starRingEnd ℂ b₂ : ℂ) : OnePoint ℂ) := fun hφ hθ ↦ by
+    rw [h.apply_cis_of_add hsymm hφ, hθ, OnePoint.map_some]
+  refine ⟨h8, by linarith, ⟨b₁, b₂, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩
+  · rintro i (rfl | rfl | rfl | rfl)
+    exacts [hb₁, e7.symm.trans hb₁, (e7.trans e9).symm.trans hb₁, e15.symm.trans hb₁]
+  · rintro i (rfl | rfl | rfl)
+    exacts [hb₂.symm, e4.symm.trans hb₂.symm, e6.symm.trans hb₂.symm]
+  · rintro i (rfl | rfl | rfl)
+    exacts [conj r6 (e6.symm.trans hb₂.symm), conj r4 (e4.symm.trans hb₂.symm),
+      conj r2 hb₂.symm]
+  · exact real _ ⟨by linarith, by linarith⟩
+      (g 0 15 (hp _ _ rfl) 0 1 16 rfl rfl rfl ⟨by linarith, by linarith⟩ (by linarith))
+  · exact g 2 3 (hp _ _ rfl) 2 3 4 rfl rfl rfl ⟨by linarith, by linarith⟩ (by linarith)
+  · exact g 4 5 (hp _ _ rfl) 4 5 6 rfl rfl rfl ⟨by linarith, by linarith⟩ (by linarith)
+  · exact real _ ⟨by linarith, by linarith⟩
+      (g 7 8 (hp _ _ rfl) 7 8 9 rfl rfl rfl ⟨by linarith, by linarith⟩ (by linarith))
+  · exact g 1 6 (hp _ _ rfl) 1 2 7 rfl rfl rfl ⟨by linarith, by linarith⟩ (by linarith)
 
 /-- **Remark 4.1.** The solution of Problem 2 depends continuously on the points: if `a j k → a j`,
 the extremal maps with positive derivative at the origin converge, uniformly on compact subsets of

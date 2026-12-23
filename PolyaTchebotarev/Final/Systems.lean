@@ -194,4 +194,28 @@ lemma IsWelding.ne_infty (h : IsWelding P f fb) (h0 : P.cut 0 = 0) (hinf : fb 1 
   have h5 : m < (1 : ℤ) := by exact_mod_cast h3
   omega
 
+/-- `IsWelding.glue_of_add` with the end points of the intervals given by their indices, as it
+is used for concrete partitions. -/
+lemma IsWelding.glue_index (h : IsWelding P f fb) (k j : Fin (2 * n)) (hj : P.pair k = j)
+    (a b d : Fin (2 * n + 1)) (ha : k.castSucc = a) (hb : k.succ = b) (hd : j.succ = d) {θ φ : ℝ}
+    (hθ : θ ∈ Icc (P.cut a) (P.cut b)) (hφ : θ + φ = P.cut a + P.cut d) :
+    fb (cis θ) = fb (cis φ) := by
+  subst hj ha hb hd
+  exact h.glue_of_add k hθ hφ
+
+/-- The lengths of two paired intervals, with the end points given by their indices. -/
+lemma NestedPartition.length_index (P : NestedPartition n) (k j : Fin (2 * n))
+    (hj : P.pair k = j) (a b c d : Fin (2 * n + 1)) (ha : k.castSucc = a) (hb : k.succ = b)
+    (hc : j.castSucc = c) (hd : j.succ = d) : P.cut d - P.cut c = P.cut b - P.cut a := by
+  subst hj ha hb hc hd
+  exact P.length_eq k
+
+/-- A finite boundary value of a symmetric welding map, taken also at the conjugate point, is
+real. -/
+lemma IsWelding.exists_eq_real (h : IsWelding P f fb)
+    (hsymm : ∀ z ∈ ball (0 : ℂ) 1, f (starRingEnd ℂ z) = starRingEnd ℂ (f z)) {θ : ℝ}
+    (hfin : fb (cis θ) ≠ OnePoint.infty) (he : fb (cis θ) = fb (cis (2 * π - θ))) :
+    ∃ r : ℝ, fb (cis θ) = ((r : ℂ) : OnePoint ℂ) :=
+  exists_eq_real_of_map_conj hfin (he.trans (h.apply_cis_of_add hsymm rfl))
+
 end PolyaTchebotarev
