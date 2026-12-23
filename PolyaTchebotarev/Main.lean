@@ -12,6 +12,9 @@ public import PolyaTchebotarev.Applications.TestFunction
 public import PolyaTchebotarev.Extremal.Continuity
 public import PolyaTchebotarev.Extremal.Equation
 public import PolyaTchebotarev.Extremal.Trajectories
+public import PolyaTchebotarev.Final.Applications
+public import PolyaTchebotarev.Final.Systems
+public import PolyaTchebotarev.Final.Equations
 public import PolyaTchebotarev.Final.Goluzin
 public import PolyaTchebotarev.Final.Extremal
 public import PolyaTchebotarev.Final.Welding
@@ -218,7 +221,12 @@ theorem IsExtremalMap.differentialEquation (E : Finset ℂ) (hne : E.Nonempty) {
       ∃ fb : ℂ → OnePoint ℂ, ContinuousOn fb (closedBall 0 1) ∧
         (∀ z ∈ ball (0 : ℂ) 1, fb z = (f z : OnePoint ℂ)) ∧
         B.card + {ζ ∈ sphere (0 : ℂ) 1 | fb ζ = OnePoint.infty}.ncard = E.card := by
-  sorry
+  obtain ⟨n, P, fb, hw, -⟩ := hf.structure E.finite_toSet hne
+  obtain ⟨B, hB0, heq, hcount⟩ := exists_differentialEquation hne hf.toIsAdmissibleMap hw
+    ((isExtremalMap_iff_isExtremalContinuum hne hf.toIsAdmissibleMap).1.1 hf)
+  exact ⟨B, hB0, heq,
+    fun γ t ht ↦ radial_equation hf.differentiableOn hf.injOn hf.map_zero heq γ ht,
+    fb, hw.continuousOn, hw.eq_coe, hcount⟩
 
 /-- **Section 4.1.** Once the derivative at the origin is fixed, the differential equation (4.1) has
 only one analytic solution. -/
@@ -230,7 +238,7 @@ theorem eqOn_of_differentialEquation {A B : Multiset ℂ} (hA : (0 : ℂ) ∉ A)
     (hge : ∀ z ∈ ball (0 : ℂ) 1, (z * deriv g z) ^ 2 * (B.map fun b ↦ g z - b).prod *
       (A.map fun a ↦ -a).prod = (B.map fun b ↦ -b).prod * g z ^ 2 * (A.map fun a ↦ g z - a).prod) :
     EqOn f g (ball 0 1) := by
-  sorry
+  exact eqOn_of_differentialEquation_aux hA hB hf hg hf0 hg0 hd hd0 hfe hge
 
 /-- **The system of Section 4.1** (three points). For the partition of Figure 4, with cut points
 `0 < β₁ < α₁ < β₂ < α₂ < β₃ < 2π`. -/
@@ -242,7 +250,27 @@ theorem threePoint_system {P : NestedPartition 3} {f : ℂ → ℂ} {fb : ℂ �
       fb (cis (P.cut 1 / 2)) = fb (cis (-(P.cut 1 / 2))) ∧
       fb (cis ((P.cut 2 + P.cut 1) / 2)) = fb (cis ((P.cut 2 + P.cut 3) / 2)) ∧
       fb (cis ((P.cut 4 + P.cut 3) / 2)) = fb (cis ((P.cut 4 + P.cut 5) / 2)) := by
-  sorry
+  have hm : Monotone P.cut := P.strictMono_cut.monotone
+  have hp : ∀ k j, ![5, 2, 1, 4, 3, 0] k = j → P.pair k = j := fun k j e ↦ by rw [hpair]; exact e
+  have l0 : P.cut 6 - P.cut 5 = P.cut 1 - P.cut 0 :=
+    P.length_index 0 5 (hp _ _ rfl) 0 1 5 6 rfl rfl rfl rfl
+  have l1 : P.cut 3 - P.cut 2 = P.cut 2 - P.cut 1 :=
+    P.length_index 1 2 (hp _ _ rfl) 1 2 2 3 rfl rfl rfl rfl
+  have l3 : P.cut 5 - P.cut 4 = P.cut 4 - P.cut 3 :=
+    P.length_index 3 4 (hp _ _ rfl) 3 4 4 5 rfl rfl rfl rfl
+  have h6 : P.cut 6 = P.cut 0 + 2 * π := P.cut_last
+  have m01 : P.cut 0 ≤ P.cut 1 := hm (by decide)
+  have m12 : P.cut 1 ≤ P.cut 2 := hm (by decide)
+  have m34 : P.cut 3 ≤ P.cut 4 := hm (by decide)
+  have g := h.glue_index
+  refine ⟨by linarith, by linarith, by linarith, ?_, ?_, ?_, ?_, ?_⟩
+  · exact g 1 2 (hp _ _ rfl) 1 2 3 rfl rfl rfl ⟨le_rfl, m12⟩ rfl
+  · exact g 3 4 (hp _ _ rfl) 3 4 5 rfl rfl rfl ⟨le_rfl, m34⟩ rfl
+  · rw [← cis_add_two_pi (-(P.cut 1 / 2))]
+    exact g 0 5 (hp _ _ rfl) 0 1 6 rfl rfl rfl
+      ⟨by linarith, by linarith⟩ (by linarith)
+  · exact g 1 2 (hp _ _ rfl) 1 2 3 rfl rfl rfl ⟨by linarith, by linarith⟩ (by linarith)
+  · exact g 3 4 (hp _ _ rfl) 3 4 5 rfl rfl rfl ⟨by linarith, by linarith⟩ (by linarith)
 
 /-- The extremal map of a set which is symmetric with respect to the real axis is symmetric, if
 `f' 0 > 0`; in particular it is real on the real axis. -/
@@ -250,7 +278,25 @@ theorem IsExtremalMap.symmetric {E : Set ℂ} (hE : E.Finite) (hne : E.Nonempty)
     (hsymm : ∀ a ∈ E, starRingEnd ℂ a ∈ E) {f : ℂ → ℂ} (hf : IsExtremalMap E f)
     (hpos : ∃ r : ℝ, 0 < r ∧ deriv f 0 = r) :
     ∀ z ∈ ball (0 : ℂ) 1, f (starRingEnd ℂ z) = starRingEnd ℂ (f z) := by
-  sorry
+  obtain ⟨r, -, hd⟩ := hpos
+  obtain ⟨hg, hgd⟩ := hf.toIsAdmissibleMap.conj_conj hsymm
+  rw [hd, Complex.conj_ofReal] at hgd
+  have hext : IsExtremalMap E (starRingEnd ℂ ∘ f ∘ starRingEnd ℂ) :=
+    ⟨hg, fun k hk ↦ by rw [hgd, ← hd]; exact hf.norm_deriv_le k hk⟩
+  obtain ⟨⟨u, -, hu⟩, -⟩ := isExtremalMap_unique hE hne hf hext
+  have hu1 : u = 1 := by
+    have h1 : (starRingEnd ℂ ∘ f ∘ starRingEnd ℂ) =ᶠ[𝓝 0] fun z ↦ f (u * z) :=
+      eventually_of_mem (ball_mem_nhds 0 one_pos) hu
+    have h2 := h1.deriv_eq
+    rw [hgd, deriv_comp_mul_left, mul_zero, hd, smul_eq_mul] at h2
+    have hr0 : (r : ℂ) ≠ 0 := by
+      rw [← hd]
+      exact hf.toIsAdmissibleMap.isExteriorMap_inv.1.hasSimplePole.1 ∘ by simp +contextual
+    exact mul_right_cancel₀ hr0 (by rw [← h2, one_mul])
+  intro z hz
+  have h := congrArg (starRingEnd ℂ) (hu z hz)
+  rw [hu1, one_mul] at h
+  simpa using h
 
 /-- **The system of Section 4.2, first configuration** (six points with symmetry). The cut points
 are `0, β₁¹, α₁, β₂¹, β₁², α₂, β₂², α₃, β₃², α₄, β₄², β₃¹, α₅, β₄¹, 2π`. -/
@@ -267,7 +313,60 @@ theorem sixPoint_system_one {P : NestedPartition 7} {f : ℂ → ℂ} {fb : ℂ 
       (∃ x : ℝ, fb (cis ((P.cut 3 + P.cut 4) / 2)) = (x : ℂ)) ∧
       fb (cis ((P.cut 5 + P.cut 4) / 2)) = fb (cis ((P.cut 5 + P.cut 6) / 2)) ∧
       (∃ x : ℝ, fb (cis ((P.cut 7 + P.cut 6) / 2)) = (x : ℂ)) := by
-  sorry
+  have hm : StrictMono P.cut := P.strictMono_cut
+  have hp : ∀ k j, ![13, 2, 1, 10, 5, 4, 7, 6, 9, 8, 3, 12, 11, 0] k = j → P.pair k = j :=
+    fun k j e ↦ by rw [hpair]; exact e
+  have l1 : P.cut 3 - P.cut 2 = P.cut 2 - P.cut 1 :=
+    P.length_index 1 2 (hp _ _ rfl) 1 2 2 3 rfl rfl rfl rfl
+  have l4 : P.cut 6 - P.cut 5 = P.cut 5 - P.cut 4 :=
+    P.length_index 4 5 (hp _ _ rfl) 4 5 5 6 rfl rfl rfl rfl
+  have h14 : P.cut 14 = P.cut 0 + 2 * π := P.cut_last
+  have r1 : P.cut 13 = 2 * π - P.cut 1 := hcut 1
+  have r3 : P.cut 11 = 2 * π - P.cut 3 := hcut 3
+  have r4 : P.cut 10 = 2 * π - P.cut 4 := hcut 4
+  have r6 : P.cut 8 = 2 * π - P.cut 6 := hcut 6
+  have r7 : P.cut 7 = 2 * π - P.cut 7 := hcut 7
+  have m01 : P.cut 0 < P.cut 1 := hm (by decide)
+  have m12 : P.cut 1 < P.cut 2 := hm (by decide)
+  have m34 : P.cut 3 < P.cut 4 := hm (by decide)
+  have m45 : P.cut 4 < P.cut 5 := hm (by decide)
+  have m67 : P.cut 6 < P.cut 7 := hm (by decide)
+  have m89 : P.cut 8 < P.cut 9 := hm (by decide)
+  have h7 : P.cut 7 = π := by linarith
+  have fin : ∀ θ ∈ Ioo 0 (2 * π), fb (cis θ) ≠ OnePoint.infty := fun θ hθ ↦
+    h.ne_infty h0 hinf 0 rfl (by rw [hp 0 13 rfl]; rfl) hθ
+  have g := h.glue_index
+  have real : ∀ θ ∈ Ioo 0 (2 * π), fb (cis θ) = fb (cis (2 * π - θ)) →
+      ∃ x : ℝ, fb (cis θ) = (x : ℂ) := fun θ hθ ↦ h.exists_eq_real hsymm (fin θ hθ)
+  have e13 : fb (cis (P.cut 1)) = fb (cis (P.cut 13)) :=
+    g 0 13 (hp _ _ rfl) 0 1 14 rfl rfl rfl ⟨m01.le, le_rfl⟩ (by linarith)
+  have e3 : fb (cis (P.cut 1)) = fb (cis (P.cut 3)) :=
+    g 1 2 (hp _ _ rfl) 1 2 3 rfl rfl rfl ⟨le_rfl, m12.le⟩ rfl
+  have e11 : fb (cis (P.cut 3)) = fb (cis (P.cut 11)) :=
+    g 3 10 (hp _ _ rfl) 3 4 11 rfl rfl rfl ⟨le_rfl, m34.le⟩ rfl
+  have e6 : fb (cis (P.cut 4)) = fb (cis (P.cut 6)) :=
+    g 4 5 (hp _ _ rfl) 4 5 6 rfl rfl rfl ⟨le_rfl, m45.le⟩ rfl
+  have e8 : fb (cis (P.cut 6)) = fb (cis (P.cut 8)) :=
+    g 6 7 (hp _ _ rfl) 6 7 8 rfl rfl rfl ⟨le_rfl, m67.le⟩ rfl
+  have e10 : fb (cis (P.cut 8)) = fb (cis (P.cut 10)) :=
+    g 8 9 (hp _ _ rfl) 8 9 10 rfl rfl rfl ⟨le_rfl, m89.le⟩ rfl
+  obtain ⟨b₁, hb₁⟩ := real (P.cut 1) ⟨by linarith, by linarith⟩ (by rw [← r1]; exact e13)
+  obtain ⟨b₂, hb₂⟩ := real (P.cut 4) ⟨by linarith, by linarith⟩
+    (by rw [← r4]; exact (e6.trans e8).trans e10)
+  refine ⟨h7, ⟨b₁, b₂, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩
+  · rintro i (rfl | rfl | rfl | rfl)
+    exacts [hb₁, e3.symm.trans hb₁, (e3.trans e11).symm.trans hb₁, e13.symm.trans hb₁]
+  · rintro i (rfl | rfl | rfl | rfl)
+    exacts [hb₂, e6.symm.trans hb₂, (e6.trans e8).symm.trans hb₂,
+      ((e6.trans e8).trans e10).symm.trans hb₂]
+  · exact real _ ⟨by linarith, by linarith⟩
+      (g 0 13 (hp _ _ rfl) 0 1 14 rfl rfl rfl ⟨by linarith, by linarith⟩ (by linarith))
+  · exact g 1 2 (hp _ _ rfl) 1 2 3 rfl rfl rfl ⟨by linarith, by linarith⟩ (by linarith)
+  · exact real _ ⟨by linarith, by linarith⟩
+      (g 3 10 (hp _ _ rfl) 3 4 11 rfl rfl rfl ⟨by linarith, by linarith⟩ (by linarith))
+  · exact g 4 5 (hp _ _ rfl) 4 5 6 rfl rfl rfl ⟨by linarith, by linarith⟩ (by linarith)
+  · exact real _ ⟨by linarith, by linarith⟩
+      (g 6 7 (hp _ _ rfl) 6 7 8 rfl rfl rfl ⟨by linarith, by linarith⟩ (by linarith))
 
 /-- **The system of Section 4.2, second configuration.** The cut points are `0, β₁¹, β₁², α₁, β₂²,
 α₂, β₃², β₂¹, α₃, β₃¹, β₁³, α₄, β₂³, α₅, β₃³, β₄¹, 2π`. In the fourth equation the paper has `β₃²`
@@ -287,7 +386,64 @@ theorem sixPoint_system_two {P : NestedPartition 8} {f : ℂ → ℂ} {fb : ℂ 
       fb (cis ((P.cut 5 + P.cut 4) / 2)) = fb (cis ((P.cut 5 + P.cut 6) / 2)) ∧
       (∃ x : ℝ, fb (cis ((P.cut 8 + P.cut 7) / 2)) = (x : ℂ)) ∧
       fb (cis ((P.cut 1 + P.cut 2) / 2)) = fb (cis ((P.cut 6 + P.cut 7) / 2)) := by
-  sorry
+  have hm : StrictMono P.cut := P.strictMono_cut
+  have hp : ∀ k j, ![15, 6, 3, 2, 5, 4, 1, 8, 7, 14, 11, 10, 13, 12, 9, 0] k = j →
+      P.pair k = j := fun k j e ↦ by rw [hpair]; exact e
+  have l1 : P.cut 7 - P.cut 6 = P.cut 2 - P.cut 1 :=
+    P.length_index 1 6 (hp _ _ rfl) 1 2 6 7 rfl rfl rfl rfl
+  have l2 : P.cut 4 - P.cut 3 = P.cut 3 - P.cut 2 :=
+    P.length_index 2 3 (hp _ _ rfl) 2 3 3 4 rfl rfl rfl rfl
+  have l4 : P.cut 6 - P.cut 5 = P.cut 5 - P.cut 4 :=
+    P.length_index 4 5 (hp _ _ rfl) 4 5 5 6 rfl rfl rfl rfl
+  have h16 : P.cut 16 = P.cut 0 + 2 * π := P.cut_last
+  have r1 : P.cut 15 = 2 * π - P.cut 1 := hcut 1
+  have r2 : P.cut 14 = 2 * π - P.cut 2 := hcut 2
+  have r4 : P.cut 12 = 2 * π - P.cut 4 := hcut 4
+  have r6 : P.cut 10 = 2 * π - P.cut 6 := hcut 6
+  have r7 : P.cut 9 = 2 * π - P.cut 7 := hcut 7
+  have r8 : P.cut 8 = 2 * π - P.cut 8 := hcut 8
+  have m01 : P.cut 0 < P.cut 1 := hm (by decide)
+  have m12 : P.cut 1 < P.cut 2 := hm (by decide)
+  have m23 : P.cut 2 < P.cut 3 := hm (by decide)
+  have m45 : P.cut 4 < P.cut 5 := hm (by decide)
+  have m78 : P.cut 7 < P.cut 8 := hm (by decide)
+  have h8 : P.cut 8 = π := by linarith
+  have fin : ∀ θ ∈ Ioo 0 (2 * π), fb (cis θ) ≠ OnePoint.infty := fun θ hθ ↦
+    h.ne_infty h0 hinf 0 rfl (by rw [hp 0 15 rfl]; rfl) hθ
+  have g := h.glue_index
+  have real : ∀ θ ∈ Ioo 0 (2 * π), fb (cis θ) = fb (cis (2 * π - θ)) →
+      ∃ x : ℝ, fb (cis θ) = (x : ℂ) := fun θ hθ ↦ h.exists_eq_real hsymm (fin θ hθ)
+  have e15 : fb (cis (P.cut 1)) = fb (cis (P.cut 15)) :=
+    g 0 15 (hp _ _ rfl) 0 1 16 rfl rfl rfl ⟨m01.le, le_rfl⟩ (by linarith)
+  have e7 : fb (cis (P.cut 1)) = fb (cis (P.cut 7)) :=
+    g 1 6 (hp _ _ rfl) 1 2 7 rfl rfl rfl ⟨le_rfl, m12.le⟩ rfl
+  have e9 : fb (cis (P.cut 7)) = fb (cis (P.cut 9)) :=
+    g 7 8 (hp _ _ rfl) 7 8 9 rfl rfl rfl ⟨le_rfl, m78.le⟩ rfl
+  have e6 : fb (cis (P.cut 2)) = fb (cis (P.cut 6)) :=
+    g 1 6 (hp _ _ rfl) 1 2 7 rfl rfl rfl ⟨m12.le, le_rfl⟩ (by linarith)
+  have e4 : fb (cis (P.cut 2)) = fb (cis (P.cut 4)) :=
+    g 2 3 (hp _ _ rfl) 2 3 4 rfl rfl rfl ⟨le_rfl, m23.le⟩ rfl
+  obtain ⟨b₁, hb₁⟩ := real (P.cut 1) ⟨by linarith, by linarith⟩ (by rw [← r1]; exact e15)
+  obtain ⟨b₂, hb₂⟩ := OnePoint.ne_infty_iff_exists.1
+    (fin (P.cut 2) ⟨by linarith, by linarith⟩)
+  have conj : ∀ {θ φ : ℝ}, φ = 2 * π - θ → fb (cis θ) = (b₂ : OnePoint ℂ) →
+      fb (cis φ) = ((starRingEnd ℂ b₂ : ℂ) : OnePoint ℂ) := fun hφ hθ ↦ by
+    rw [h.apply_cis_of_add hsymm hφ, hθ, OnePoint.map_some]
+  refine ⟨h8, by linarith, ⟨b₁, b₂, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩
+  · rintro i (rfl | rfl | rfl | rfl)
+    exacts [hb₁, e7.symm.trans hb₁, (e7.trans e9).symm.trans hb₁, e15.symm.trans hb₁]
+  · rintro i (rfl | rfl | rfl)
+    exacts [hb₂.symm, e4.symm.trans hb₂.symm, e6.symm.trans hb₂.symm]
+  · rintro i (rfl | rfl | rfl)
+    exacts [conj r6 (e6.symm.trans hb₂.symm), conj r4 (e4.symm.trans hb₂.symm),
+      conj r2 hb₂.symm]
+  · exact real _ ⟨by linarith, by linarith⟩
+      (g 0 15 (hp _ _ rfl) 0 1 16 rfl rfl rfl ⟨by linarith, by linarith⟩ (by linarith))
+  · exact g 2 3 (hp _ _ rfl) 2 3 4 rfl rfl rfl ⟨by linarith, by linarith⟩ (by linarith)
+  · exact g 4 5 (hp _ _ rfl) 4 5 6 rfl rfl rfl ⟨by linarith, by linarith⟩ (by linarith)
+  · exact real _ ⟨by linarith, by linarith⟩
+      (g 7 8 (hp _ _ rfl) 7 8 9 rfl rfl rfl ⟨by linarith, by linarith⟩ (by linarith))
+  · exact g 1 6 (hp _ _ rfl) 1 2 7 rfl rfl rfl ⟨by linarith, by linarith⟩ (by linarith)
 
 /-- **Remark 4.1.** The solution of Problem 2 depends continuously on the points: if `a j k → a j`,
 the extremal maps with positive derivative at the origin converge, uniformly on compact subsets of
@@ -298,7 +454,8 @@ theorem tendsto_isExtremalMap {m : ℕ} (hm : 0 < m) {a : Fin m → ℂ} {ak : �
     (hfk : ∀ k, IsExtremalMap (range (ak k)) (fk k)) (hpos : ∃ r : ℝ, 0 < r ∧ deriv f 0 = r)
     (hposk : ∀ k, ∃ r : ℝ, 0 < r ∧ deriv (fk k) 0 = r) :
     TendstoLocallyUniformlyOn fk f atTop (ball 0 1) := by
-  sorry
+  exact tendstoLocallyUniformlyOn_of_isExtremalMap hm hlim hf hfk hpos hposk fun g hg ↦
+    (isExtremalMap_unique (finite_range a) ⟨a ⟨0, hm⟩, mem_range_self _⟩ hf hg).1
 
 /-! ## Section 5: applications -/
 
@@ -306,11 +463,13 @@ theorem tendsto_isExtremalMap {m : ℕ} (hm : 0 < m) {a : Fin m → ℂ} {ak : �
 `λ_D ≥ a / R_D²` for every simply connected domain `D`. (The proof gives `a = 1/16`.) -/
 theorem makai : ∃ a : ℝ≥0, 0 < a ∧ ∀ D : Set ℂ, IsOpen D → IsSimplyConnected D →
     a / inradius D ^ 2 ≤ dirichletEigenvalue D := by
-  sorry
+  refine ⟨1 / 16, by norm_num, fun D hD hs ↦ ?_⟩
+  rw [ENNReal.coe_div (by norm_num), ENNReal.coe_one, ENNReal.coe_ofNat]
+  exact dirichletEigenvalue_ge hD hs
 
 /-- The function `J₀` has a positive zero, and `besselZero` is the smallest one. -/
 theorem isLeast_besselZero : IsLeast {x : ℝ | 0 < x ∧ besselJZero x = 0} besselZero := by
-  sorry
+  exact isLeast_besselZero_aux
 
 /-- **Lemma 5.2 (Bañuelos, Carroll).** If `F z = ∑ a_n z^n` maps the unit disc conformally onto `D`
 then `λ_D ∑ |a_n|² δ_n ≤ j₀²`. The paper takes the infimum of `j₀² / ∑ |a_n|² δ_n` over all these
@@ -320,7 +479,7 @@ theorem dirichletEigenvalue_mul_le {D : Set ℂ} {F : ℂ → ℂ} (hF : Differe
     dirichletEigenvalue D *
         ∑' n : ℕ, ENNReal.ofReal (‖iteratedDeriv n F 0 / n.factorial‖ ^ 2 * besselDelta n) ≤
       ENNReal.ofReal (besselZero ^ 2) := by
-  sorry
+  exact dirichletEigenvalue_mul_tsum_le hF hbij
 
 /-- **Lemma 5.2**, as in the paper, with the infimum over all the conformal maps onto `D`. -/
 theorem dirichletEigenvalue_le {D : Set ℂ} :
@@ -343,27 +502,27 @@ theorem lintegral_exitTime {Ω : Type*} [MeasurableSpace Ω] {B : ℝ≥0 → Ω
     (hF : DifferentiableOn ℂ F (ball 0 1)) (hbij : BijOn F (ball 0 1) D) :
     ∫⁻ ω, exitTime B (F 0) D ω ∂P =
       2⁻¹ * ∑' n : ℕ, ‖iteratedDeriv (n + 1) F 0 / (n + 1).factorial‖ₑ ^ 2 := by
-  sorry
+  exact lintegral_exitTime_eq_tsum hB hF hbij
 
 /-- The expected lifetime in a disc; the largest value is `R² / 2`, at the center. -/
 theorem lintegral_exitTime_ball_eq {Ω : Type*} [MeasurableSpace Ω] {B : ℝ≥0 → Ω → ℂ}
     {P : Measure Ω} (hB : IsPlanarBrownianMotion B P) {R : ℝ} {z : ℂ} (hz : z ∈ ball (0 : ℂ) R) :
     ∫⁻ ω, exitTime B z (ball 0 R) ω ∂P = ENNReal.ofReal ((R ^ 2 - ‖z‖ ^ 2) / 2) := by
-  sorry
+  exact lintegral_exitTime_ball_eq_aux hB hz
 
 /-- **Inequality (5.2).** There is a universal constant `b` such that the expected lifetime of the
 Brownian motion in a simply connected domain `D` is at most `b R_D²`. -/
 theorem exists_lintegral_exitTime_le : ∃ b : ℝ≥0, ∀ {Ω : Type*} [MeasurableSpace Ω]
     {B : ℝ≥0 → Ω → ℂ} {P : Measure Ω}, IsPlanarBrownianMotion B P → ∀ D : Set ℂ, IsOpen D →
     IsSimplyConnected D → ⨆ z ∈ D, ∫⁻ ω, exitTime B z D ω ∂P ≤ b * inradius D ^ 2 := by
-  sorry
+  exact ⟨32, fun hB _ hD hs ↦ iSup_lintegral_exitTime_le hB hD hs⟩
 
 /-- **Inequality (5.3)**, with the bound `𝒰 ≥ 1/4` that follows from Koebe's theorem: the image of
 the disc by a conformal map `f` has inradius at least `𝒰 |f' 0|`. -/
 theorem blochLandau_mul_le : 1 / 4 ≤ blochLandau ∧ blochLandau ≠ ⊤ ∧
     ∀ f : ℂ → ℂ, DifferentiableOn ℂ f (ball 0 1) → InjOn f (ball 0 1) →
       blochLandau * ‖deriv f 0‖ₑ ≤ inradius (f '' ball 0 1) := by
-  sorry
+  exact one_div_four_le_blochLandau_and_mul_le
 
 /-- **Inequality (5.4)**: the density of the hyperbolic metric is at least `𝒰 / R_D`. -/
 theorem blochLandau_div_inradius_le {D : Set ℂ} {f : ℂ → ℂ}
@@ -395,6 +554,6 @@ theorem proposition_5_4 {R : ℝ} (hR : 2 < R) {w₁ w₂ : ℂ} (h₁ : w₁ �
     ∀ f : ℂ → ℂ, DifferentiableOn ℂ f (ball 0 1) → BijOn f (ball 0 1) (domainD R K) → f 0 = 0 →
       1 / ‖deriv f 0‖ =
         1 / R * (‖psi R (-8) - psi R 1‖ * logCapacity K) ^ (1 / 3 : ℝ) := by
-  sorry
+  exact exists_domainD_map_and_norm_deriv hR hK
 
 end PolyaTchebotarev
