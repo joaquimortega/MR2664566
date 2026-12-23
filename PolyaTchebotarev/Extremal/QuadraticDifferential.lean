@@ -596,7 +596,7 @@ private lemma eventually_differentiableAt_nodeCoordinate (h : IsExteriorWelding 
   obtain ⟨hu, hGu, -⟩ := hy.2 hgt
   have hy0 : y ≠ 0 := by
     rintro rfl
-    simp at hgt
+    rw [norm_zero] at hgt
     linarith
   have hζ0 : ζ ≠ 0 := ne_zero_of_mem_unit_sphere ⟨ζ, hζ⟩
   have hζ₁0 : ζ₁ ≠ 0 := ne_zero_of_mem_unit_sphere ⟨ζ₁, hζ1'⟩

@@ -685,7 +685,7 @@ private lemma eq_one_of_area_le {p : ℂ → ℂ} (hp : DifferentiableOn ℂ p (
   obtain ⟨z, hz, he⟩ := hsub hin
   have h1 := congrArg Complex.im he
   rw [hreal z hz.1 hz.2, add_im, hreal _ hmem.1 hmem.2] at h1
-  simp at h1
+  simp only [mul_im, ofReal_re, ofReal_im, I_re, I_im, mul_one, mul_zero, add_zero, zero_add] at h1
   linarith
 
 private lemma isPreconnected_punctured : IsPreconnected (ball (0 : ℂ) 1 \ {0}) := by

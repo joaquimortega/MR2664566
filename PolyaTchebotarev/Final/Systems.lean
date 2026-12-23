@@ -108,7 +108,6 @@ private lemma eq_one_of_apply_eq_zero {F : ℂ → ℂ} {c : ℂ} (hF : IsExteri
     (h0 : P.cut 0 = 0) (k : Fin (2 * n)) (hk : k.castSucc = 0)
     (hlast : (P.pair k).succ = Fin.last (2 * n)) (hF1 : F 1 = 0) {ζ : ℂ} (hζ : ‖ζ‖ = 1)
     (hζ0 : F ζ = 0) : ζ = 1 := by
-  classical
   have hG := hF.isGluedMap
   have himg := hG.image_sphere
   have hleafsub : F '' P.leafPoints ⊆ omitted F := by
