@@ -15,6 +15,10 @@ Elementary properties of the partitions of Definition 2.2 and of the involution 
 the partition has to be nested.
 
 See `blueprint/M01_Partition.md`.
+
+## Implementation notes
+
+`cis_refl_ne` is placed after `arc_subset` and `disjoint_arc`, which its proof uses.
 -/
 
 open Complex Metric Set Filter MeasureTheory
