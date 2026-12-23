@@ -1,0 +1,309 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+# formalization.yaml (v0.4): repo-root metadata for this formalization project.
+
+version: "v0.4"
+
+project:
+  name: "The Pólya–Tchebotaröv problem (Ortega-Cerdà and Pridhnani 2010)"
+  description: >-
+    A Lean 4 / Mathlib / Tau Ceti formalization of J. Ortega-Cerdà and B. Pridhnani, "The
+    Pólya–Tchebotaröv problem", Contemp. Math. 505 (2010), 153–170 (MR2664566).
+
+    Proved here: existence, uniqueness and structure of the continuum of least logarithmic capacity that
+    contains a finite set (Theorems 1.1 and 1.2, of Laurentiev and Goluzin), the welding theorem for
+    partitions of the circle (Theorem 2.3) and its relation with the extremal maps, the differential
+    equation of the extremal maps, the systems of equations for three points and for six points with
+    symmetry, the continuity of the solution in the points, and the results of Section 5 on the first
+    Dirichlet eigenvalue, the lifetime of Brownian motion and the Bloch–Landau constant (Theorem 5.1,
+    Lemmas 5.2 and 5.3, inequalities (5.2)–(5.4), Proposition 5.4). The quoted theorems are proved too:
+    there is no literature hypothesis.
+
+    Theorem 1.1 is proved in a corrected form: for collinear points the given points are not all end
+    points of arcs.
+
+    Not formalized: the homeomorphism between planar trees and partitions, the quasiconformal Lemmas 3.1
+    and 3.2 (not correct in the generality stated, and not needed), the numerical method and its results,
+    the geometric construction of Section 5.2, and the numerical bounds quoted from the literature.
+
+    Techniques: a linear problem in a Hilbert space and the argument principle for the welding theorem,
+    inner variations for Goluzin's theorem, trajectories of quadratic differentials, a length–area
+    argument, the Chebyshev constant, Hardy's inequality, Bessel functions, optional stopping.
+
+    The formalization was directed by one of the authors of the paper. NOTEBOOK.md records the
+    corrections, gaps, clarifications and simplifications; a corrected version of the paper is
+    fixed/polya_tchebotarev_fixed.pdf.
+  authors:
+    - "Claude Opus 5.6 and Claude Sonnet 5.6 (Anthropic), multi-agent run in Claude Code"
+    - "Joaquim Ortega-Cerdà (direction)"
+  responsible_maintainers:
+    - "Joaquim Ortega-Cerdà"
+  license: "Apache-2.0"
+
+repository:
+  role: "substantive-development"
+
+sources:
+  - title: "The Pólya–Tchebotaröv problem"
+    authors: ["Joaquim Ortega-Cerdà", "Bharti Pridhnani"]
+    id: "arXiv:0809.2483"
+    type: "article"
+    location: "Sections 1, 2, 4 and 5, except the numerical results and the construction of Section 5.2"
+    relationship: "formalizes"
+    note: >-
+      The printed version (Contemp. Math. 505, 2010) is authoritative; the arXiv version differs from it
+      in details. The errors are recorded in NOTEBOOK.md.
+    author_endorsement: "participated"
+
+related_formalizations:
+  - id: "https://github.com/TauCetiProject/TauCeti"
+    relationship: "builds-on"
+    note: >-
+      Lake dependency, through AnalysisToolkit v0.3.0: Riemann mapping theorem, filled hulls, area
+      formula, Jordan curves.
+
+classification:
+  arxiv: ["math.CV"]
+  msc2020: ["30C25", "30C30", "30C85", "31A15", "60J65"]
+
+status:
+  scope: >-
+    Proved: the results listed in README.md, as corrected in NOTEBOOK.md. About 14700 lines in
+    PolyaTchebotarev/ (39 files); no sorry, axiom or native_decide; no linter warning with the Mathlib
+    standard set; 30 main theorems checked by lake comparator.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: ["propext", "Classical.choice", "Quot.sound"]
+  main_results:
+    - declaration: "PolyaTchebotarev.exists_welding"
+      file: "PolyaTchebotarev/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "PolyaTchebotarev.welding_unique"
+      file: "PolyaTchebotarev/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "PolyaTchebotarev.exists_welding_not_affine"
+      file: "PolyaTchebotarev/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "PolyaTchebotarev.logCapacity_eq_conformalRadius"
+      file: "PolyaTchebotarev/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "PolyaTchebotarev.isExtremalMap_iff_isExtremalContinuum"
+      file: "PolyaTchebotarev/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "PolyaTchebotarev.existsUnique_isExtremalContinuum"
+      file: "PolyaTchebotarev/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "PolyaTchebotarev.exists_isExtremalMap"
+      file: "PolyaTchebotarev/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "PolyaTchebotarev.isExtremalMap_unique"
+      file: "PolyaTchebotarev/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "PolyaTchebotarev.IsExtremalMap.structure"
+      file: "PolyaTchebotarev/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "PolyaTchebotarev.isExtremalMap_iff_isWelding"
+      file: "PolyaTchebotarev/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "PolyaTchebotarev.IsWelding.isExtremalMap"
+      file: "PolyaTchebotarev/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "PolyaTchebotarev.IsWelding.refl_unique"
+      file: "PolyaTchebotarev/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "PolyaTchebotarev.goluzin"
+      file: "PolyaTchebotarev/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "PolyaTchebotarev.IsExtremalMap.differentialEquation"
+      file: "PolyaTchebotarev/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "PolyaTchebotarev.eqOn_of_differentialEquation"
+      file: "PolyaTchebotarev/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "PolyaTchebotarev.threePoint_system"
+      file: "PolyaTchebotarev/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "PolyaTchebotarev.IsExtremalMap.symmetric"
+      file: "PolyaTchebotarev/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "PolyaTchebotarev.sixPoint_system_one"
+      file: "PolyaTchebotarev/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "PolyaTchebotarev.sixPoint_system_two"
+      file: "PolyaTchebotarev/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "PolyaTchebotarev.tendsto_isExtremalMap"
+      file: "PolyaTchebotarev/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "PolyaTchebotarev.makai"
+      file: "PolyaTchebotarev/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "PolyaTchebotarev.isLeast_besselZero"
+      file: "PolyaTchebotarev/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "PolyaTchebotarev.dirichletEigenvalue_mul_le"
+      file: "PolyaTchebotarev/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "PolyaTchebotarev.dirichletEigenvalue_le"
+      file: "PolyaTchebotarev/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "PolyaTchebotarev.lintegral_exitTime"
+      file: "PolyaTchebotarev/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "PolyaTchebotarev.lintegral_exitTime_ball_eq"
+      file: "PolyaTchebotarev/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "PolyaTchebotarev.exists_lintegral_exitTime_le"
+      file: "PolyaTchebotarev/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "PolyaTchebotarev.blochLandau_mul_le"
+      file: "PolyaTchebotarev/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "PolyaTchebotarev.blochLandau_div_inradius_le"
+      file: "PolyaTchebotarev/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "PolyaTchebotarev.proposition_5_4"
+      file: "PolyaTchebotarev/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+
+automation:
+  methods:
+    - method: "agent"
+      models: ["claude-opus-5-6"]
+      framework: "Claude Code"
+      tool_setup: >-
+        One coordinator session: design, definitions, statements, a proof document per module, merging,
+        the corrected paper. Independent referee agents for the statements, the proof documents and the
+        corrected paper (reviews/rv1–rv5). Each agent worked in its own git worktree with a memory-capped
+        build wrapper; a script checked at every merge that no reviewed statement changed.
+      cost:
+        wall_time: "@WALL@"
+        spend_usd: "subscription-based usage"
+        hardware: "API-only; Lean builds on one Linux workstation"
+      prompting_notes: >-
+        One proof document per module (blueprint/); statements frozen after review.
+    - method: "agent"
+      models: ["claude-sonnet-5-6"]
+      framework: "Claude Code"
+      tool_setup: "Implementers: proofs of the reviewed scaffold from the module documents."
+      cost:
+        wall_time: "included above"
+        spend_usd: "subscription-based usage"
+        hardware: "API-only"
+  spend_usd: "subscription-based usage"
+
+fidelity:
+  divergences: >-
+    The combinatorial data of the paper (planar trees) are represented by the equivalent partitions of the
+    circle. The logarithmic capacity is the Chebyshev constant, and it is proved that it is the conformal
+    radius. Theorem 1.1 says that all the given points and infinity are on the arcs and that the free ends
+    are among them. Theorem 2.3 fixes the end point that is sent to infinity. The number of parameters of
+    equation (4.1) depends on the number of points of the circle sent to infinity. The first eigenvalue is
+    the infimum of Rayleigh quotients of smooth functions with compact support. Theorem 5.1 is proved with
+    the constant 1/16 and inequality (5.2) with the constant 32. NOTEBOOK.md has the details.
+
+review:
+  status: "agent-reviewed"
+  reviewers:
+    - "Independent Claude Opus 5.6 referee agents (reviews/rv1–rv5)"
+  notes: >-
+    The definitions, the statements and the proof documents were reviewed before implementation, and the
+    corrected paper after it. The main statements are checked by lake comparator against the self-contained
+    PolyaTchebotarevChallenge.lean.
+
+alignment:
+  namespace: "PolyaTchebotarev"
+  note: "Definitions: PolyaTchebotarev/Defs.lean. Statements: PolyaTchebotarev/Main.lean. Correspondence with the paper: README.md."
+
+acknowledgements: >-
+  Mathlib; Tau Ceti (TauCetiProject); leanprover/comparator; the formalization.yaml schema of the
+  mathlib-initiative.
