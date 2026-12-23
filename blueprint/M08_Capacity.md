@@ -15,3 +15,8 @@ So `|p_n(w)| ≤ (|c|/r)^n L_r`, `L_r=r max_{|z|=r}|F'|/dist(F(|z|=r),O)`. Hence
 **`logCapacity_pos`**: `logCapacity K=logCapacity(filledHull K)=|c|>0`, by `exists_isExteriorMap`.
 **`logCapacity_eq_conformalRadius_aux`.** `filledHull K=K`. With `F,c>0` of M07, `f(w)=c/F^{-1}(w)` maps `ℂ∖K` onto `{|w|>c}`; `F(z)=c/z+h(z)` gives `f(w)-w=-h(z)→-h(0)`. Uniqueness: for `f,R` as in the statement `F_1(z)=f^{-1}(R/z)` is an exterior map with omitted set `K` and residue `R`:
 `f^{-1}` is holomorphic, and `1/F_1` tends to `0`, so it extends, with derivative `lim 1/(zF_1)=1/R`. By `exists_rotation`, `F_2(z)=F_1(uz)`, so `S=R\bar u`; both positive: `u=1`, `R=S`, `f=g`.
+
+## Implementation notes
+* The upper bound is proved for `‖c‖/r` with `L_r+1` in place of `L_r`, so that the constant is positive (`logCapacity_omitted_le_div`). The lower bound is `pow_norm_le_sSup_norm_eval`.
+* Uniqueness of the conformal radius: `R` and `S` are identified with the capacity by `IsExteriorMap.logCapacity_omitted`; `exists_rotation` is only used for the equality of the maps.
+* The simple pole of `z ↦ f^{-1}(R/z)` comes from the removable singularity theorem applied to `f^{-1}v-v`.

@@ -24,3 +24,9 @@ Goluzin's method of variations, by an explicit comparison of harmonic functions.
 
 Maximum principle: `TauCeti.exists_mem_frontier_isMaxOn_of_harmonicOnNhd` (`TauCeti.Analysis.InnerProductSpace.Laplacian.Comparison`), `TauCeti.le_of_laplacian_nonneg_le_frontier` (`….WeakMaximumPrinciple`), with `AnalyticAt.harmonicAt_log_norm`: (i) on `closedBall 0 r_1`, (ii) on `r_0≤|z|≤s`, `s→1`, including the term `a|ε|²log|z|`.
 Split the file in: Laurent splitting; geometry of `V_ε` (steps 2, 3); the comparison (4, 5) as a lemma about abstract functions; the end.
+
+## Implementation notes
+* Step 1: the integrals of `dslope Φ z` on the two circles are compared by `circleIntegral_eq_of_differentiableOn_annulus`.
+* Step 5: no suprema `m_1`, `m_2` and no function `g_ε` with a boundary limit superior. With `χ=Ψ_ε∘V_ε∘F`, the maximum of `s_1-g_ε∘F` on `closedBall 0 r_1` and the maximum of `s_2'-g_ε∘V_ε∘F` on the circle of radius `r_0` suffice (`variation_comparison`, `le_of_harmonicAt_annulus`).
+* The set `E` need not be finite. For `E=∅` the hypothesis on the minimality cannot hold.
+* Names of the steps: `exists_eventually_moved_points` (steps 3, 4), `exists_moved_functions` (steps 2, 3), `exists_inner_point` and `exists_outer_point` (the two inequalities of step 5), `re_mul_le_of_moved_points` (steps 5, 6).

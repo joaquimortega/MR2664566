@@ -39,13 +39,11 @@ theorem abs_log_norm_one_add_sub_re_le {x : ℂ} (hx : ‖x‖ ≤ 1 / 2) :
 theorem exists_lipschitz_closedBall {f : ℂ → ℂ} {R s : ℝ} (hf : DifferentiableOn ℂ f (ball 0 R))
     (hs : s < R) : ∃ L ≥ 0, ∀ x ∈ closedBall (0 : ℂ) s, ∀ y ∈ closedBall (0 : ℂ) s,
       ‖f y - f x‖ ≤ L * ‖y - x‖ := by
-  have han : AnalyticOnNhd ℂ f (ball 0 R) := hf.analyticOnNhd isOpen_ball
-  obtain ⟨L, hL⟩ := (isCompact_closedBall (0 : ℂ) s).exists_bound_of_continuousOn
-    (han.deriv.continuousOn.mono (closedBall_subset_ball hs))
-  refine ⟨max L 0, le_max_right _ _, fun x hx y hy ↦ ?_⟩
-  exact (convex_closedBall (0 : ℂ) s).norm_image_sub_le_of_norm_deriv_le
-    (fun v hv ↦ (han v (closedBall_subset_ball hs hv)).differentiableAt)
-    (fun v hv ↦ (hL v hv).trans (le_max_left _ _)) hx hy
+  have hf' : ContDiffOn ℝ 1 f (closedBall 0 s) :=
+    ((hf.contDiffOn isOpen_ball).restrict_scalars ℝ).mono (closedBall_subset_ball hs)
+  obtain ⟨L, hL⟩ := hf'.exists_lipschitzOnWith one_ne_zero (convex_closedBall 0 s)
+    (isCompact_closedBall 0 s)
+  exact ⟨L, L.property, fun x hx y hy ↦ hL.norm_sub_le hy hx⟩
 
 /-- The estimate of the first order at one point: if `ζ = z (1 + x)` with `x = ε Φ + O(‖ε‖²)` and
 `Φ = P z + Q z`, then `-log ‖ζ‖ + Re (ε P ζ) + Re (ε̄ Qs ζ)` differs from

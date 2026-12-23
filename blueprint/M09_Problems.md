@@ -11,3 +11,7 @@ Depends on M06–M08, `TauCeti…Hurwitz`, `Montel.Basic`.
 (⇐) If `g` is admissible, `omitted(1/g)⊇E'` is a continuum, with capacity `1/|g'(0)|≥logCapacity O=1/|f'(0)|`.
 **`exists_isExtremalContinuum`.** `E={a}`: `K={a}`, capacity `0`. Otherwise translate (`logCapacity_image_add`) to have `0∈E`, and `E=insert 0 (E_1^{-1})` with `E_1=(E∖{0})^{-1}`; use the two previous theorems.
 **`exists_isExteriorMap`**: `K⊇E` is nontrivial; M07 and `logCapacity_filledHull`. **`isExtremalContinuum`**: for `K⊇E`, the exterior map `G` of `filledHull K` has `‖c‖≤‖d‖=logCapacity K`.
+
+## Implementation notes
+* The proofs follow the document.
+* The paper (p. 153) calls Problem 2 an equivalent formulation of Problem 1 and uses the same letters for the points of both. Problem 2 for `E` is Problem 1 for `{0}∪E^{-1}`, so `n` points of Problem 2 give `n+1` points of Problem 1.
