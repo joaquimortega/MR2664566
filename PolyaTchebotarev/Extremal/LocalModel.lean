@@ -6,6 +6,7 @@ Authors: Joaquim Ortega-Cerdà
 module
 
 public import PolyaTchebotarev.Extremal.BoundaryExtension
+public import PolyaTchebotarev.Welding.Partition
 public import TauCeti.Analysis.Complex.BranchLogRoot
 public import TauCeti.Analysis.Complex.Conformal.LocalDegree
 public import TauCeti.Analysis.Complex.Conformal.Removability.Basic
@@ -43,11 +44,6 @@ namespace PolyaTchebotarev
 arcs that end at `w`. -/
 def localOrder (E : Finset ℂ) (P : ℂ[X]) (w : ℂ) : ℕ :=
   P.rootMultiplicity w + 2 - if w ∈ E then 1 else 0
-
-/-- A point of the unit circle is `cis` of its argument. -/
-lemma cis_arg_of_norm_eq_one {ζ : ℂ} (hζ : ‖ζ‖ = 1) : cis ζ.arg = ζ := by
-  have := norm_mul_exp_arg_mul_I ζ
-  rwa [hζ, Complex.ofReal_one, one_mul] at this
 
 /-- A function analytic at `w₀` that does not vanish there has an analytic square root. -/
 lemma exists_analytic_sqrt {u : ℂ → ℂ} {w₀ : ℂ} (hu : AnalyticAt ℂ u w₀) (h0 : u w₀ ≠ 0) :
@@ -887,7 +883,7 @@ theorem exists_partner (h : IsGoluzinMap E P F c)
   have hζ₁Z : ζ₁ ∈ {ζ ∈ sphere (0 : ℂ) 1 | F ζ = w} := hZ' ▸ Or.inr rfl
   have hζ₁ : ‖ζ₁‖ = 1 := mem_sphere_zero_iff_norm.1 hζ₁Z.1
   have hFζ₁ : F ζ₁ = w := hζ₁Z.2
-  have hφ : cis ζ₁.arg = ζ₁ := cis_arg_of_norm_eq_one hζ₁
+  have hφ : cis ζ₁.arg = ζ₁ := cis_arg hζ₁
   refine ⟨ζ₁.arg, hφ.symm ▸ hne, hφ.symm ▸ hZ', ?_⟩
   obtain ⟨s, N, hN, hsN, hsign⟩ := h.exists_sqrt_coordinate hcont hm
   obtain ⟨σ₀, hσ₀, h₀⟩ := hsign (cis θ) (hcis θ) rfl

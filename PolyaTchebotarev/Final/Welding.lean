@@ -13,7 +13,6 @@ public import PolyaTchebotarev.Welding.Univalence
 
 Statements about welding maps (`IsWelding`) used for Theorem 2.3 and Remark 2.4 of the paper:
 
-* a translate of a welding map is a welding map (`IsWelding.sub_const`);
 * two welding maps which send the same cut point to infinity differ by an affine map
   (`IsWelding.exists_affine`), by the uniqueness of the glued map applied to `1 / (f - f 0)`;
 * for `s = ±1` the map `z / (1 - s z)²` welds the two half circles (`isWelding_halfPartition`),
@@ -29,18 +28,6 @@ open scoped Real Topology
 namespace PolyaTchebotarev
 
 variable {n m : ℕ} {P : NestedPartition n} {f : ℂ → ℂ} {fb : ℂ → OnePoint ℂ}
-
-/-- A translate of a welding map is a welding map. -/
-lemma IsWelding.sub_const (h : IsWelding P f fb) (a : ℂ) :
-    IsWelding P (fun z ↦ f z - a) (fun ζ ↦ (Homeomorph.addRight (-a)).onePointCongr (fb ζ)) where
-  differentiableOn := h.differentiableOn.sub_const a
-  injOn x hx y hy hxy := h.injOn hx hy (sub_left_injective hxy)
-  continuousOn := (Homeomorph.addRight (-a)).onePointCongr.continuous.comp_continuousOn
-    h.continuousOn
-  eq_coe z hz := by
-    rw [h.eq_coe z hz]
-    exact congrArg _ (sub_eq_add_neg (f z) a).symm
-  glue k θ hθ := by rw [h.glue k θ hθ]
 
 /-- Two welding maps that send the same cut point to infinity differ by an affine map. -/
 theorem IsWelding.exists_affine {g : ℂ → ℂ} {gb : ℂ → OnePoint ℂ} (hf : IsWelding P f fb)
@@ -202,7 +189,7 @@ theorem IsWelding.cis_refl_eq {Q : NestedPartition m} {gb : ℂ → OnePoint ℂ
   obtain ⟨F, hF, -, hFb⟩ := (hP.sub_const (f 0)).exists_isExteriorWelding (sub_self _)
   have hFeq : ∀ ζ ∈ sphere (0 : ℂ) 1, ∀ ξ ∈ sphere (0 : ℂ) 1, fb ζ = fb ξ → F ζ = F ξ := by
     intro ζ hζ ξ hξ heq
-    rcases hx : (Homeomorph.addRight (-f 0)).onePointCongr (fb ζ) with _ | w
+    rcases hx : (fb ζ).map (· - f 0) with _ | w
     · rw [(hFb ζ hζ).1.1 hx, (hFb ξ hξ).1.1 (by rw [← heq]; exact hx)]
     · rw [(((hFb ζ hζ).2 w).1 hx).2, (((hFb ξ hξ).2 w).1 (by rw [← heq]; exact hx)).2]
   have hQθ : fb (cis (Q.refl k φ)) = fb (cis θ) := by

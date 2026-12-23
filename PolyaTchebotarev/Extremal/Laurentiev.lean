@@ -232,14 +232,14 @@ private lemma IsWelding.fb_ne_zero {n : ℕ} {P : NestedPartition n} {f : ℂ �
   rw [mem_ball_zero_iff, this] at hy
   exact lt_irrefl _ (hy.trans hz2)
 
-/-- A welding map can be translated so that it vanishes at `0`. -/
-private lemma IsWelding.sub_apply_zero {n : ℕ} {P : NestedPartition n} {f : ℂ → ℂ}
-    {fb : ℂ → OnePoint ℂ} (h : IsWelding P f fb) :
-    IsWelding P (fun z ↦ f z - f 0) (fun z ↦ (fb z).map (· - f 0)) := by
+/-- A translate of a welding map is a welding map. -/
+lemma IsWelding.sub_const {n : ℕ} {P : NestedPartition n} {f : ℂ → ℂ} {fb : ℂ → OnePoint ℂ}
+    (h : IsWelding P f fb) (a : ℂ) :
+    IsWelding P (fun z ↦ f z - a) (fun z ↦ (fb z).map (· - a)) := by
   refine ⟨h.differentiableOn.sub_const _, fun x hx y hy he ↦ h.injOn hx hy (sub_left_inj.1 he),
     ?_, fun z hz ↦ by simp only [h.eq_coe z hz, OnePoint.map_some],
     fun k θ hθ ↦ by simp only [h.glue k θ hθ]⟩
-  exact (Homeomorph.addRight (-f 0)).onePointCongr.continuous.comp_continuousOn h.continuousOn
+  exact (Homeomorph.addRight (-a)).onePointCongr.continuous.comp_continuousOn h.continuousOn
 
 /-- From a welding map `f` with `f 0 = 0` to the exterior welding `1 / f`. -/
 theorem IsWelding.exists_isExteriorWelding {n : ℕ} {P : NestedPartition n} {f : ℂ → ℂ}
@@ -367,7 +367,7 @@ sent to infinity. -/
 theorem IsWelding.hasAnalyticArcs {n : ℕ} {P : NestedPartition n} {f : ℂ → ℂ}
     {fb : ℂ → OnePoint ℂ} (h : IsWelding P f fb) (hj : ∃ j, fb (P.node j) = OnePoint.infty) :
     HasAnalyticArcs P fb := by
-  obtain ⟨F, hF, -, hFb⟩ := h.sub_apply_zero.exists_isExteriorWelding (by simp)
+  obtain ⟨F, hF, -, hFb⟩ := (h.sub_const (f 0)).exists_isExteriorWelding (sub_self _)
   set a := f 0
   obtain ⟨j₀, hj₀⟩ := hj
   have hnode : ∀ j, P.node j ∈ sphere (0 : ℂ) 1 := fun j ↦
@@ -424,7 +424,7 @@ theorem IsWelding.compl_image {n : ℕ} {P : NestedPartition n} {f : ℂ → ℂ
     (h : IsWelding P f fb) :
     (f '' ball 0 1)ᶜ = frontier (f '' ball 0 1) ∧
       frontier (f '' ball 0 1) = {w : ℂ | ∃ ζ ∈ sphere (0 : ℂ) 1, fb ζ = (w : OnePoint ℂ)} := by
-  obtain ⟨F, hF, hFf, hFb⟩ := h.sub_apply_zero.exists_isExteriorWelding (by simp)
+  obtain ⟨F, hF, hFf, hFb⟩ := (h.sub_const (f 0)).exists_isExteriorWelding (sub_self _)
   set a := f 0
   have hg := hF.isGluedMap
   have hcompl : (f '' ball 0 1)ᶜ = {w : ℂ | ∃ ζ ∈ sphere (0 : ℂ) 1, fb ζ = (w : OnePoint ℂ)} := by

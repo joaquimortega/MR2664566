@@ -6,6 +6,7 @@ Authors: Joaquim Ortega-Cerdà
 module
 
 public import PolyaTchebotarev.Extremal.Equation
+public import PolyaTchebotarev.Extremal.Laurentiev
 public import PolyaTchebotarev.Extremal.LocalModel
 public import PolyaTchebotarev.Extremal.BoundaryExtension
 

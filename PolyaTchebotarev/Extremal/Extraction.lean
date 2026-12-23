@@ -118,7 +118,7 @@ private lemma exists_cuts {Z : Set ℂ} (hZ : Z.Finite) (hne : Z.Nonempty)
   set arg' : ℂ → ℝ := fun ζ ↦ toIcoMod hπ α ζ.arg with harg'
   have hmem : ∀ ζ, arg' ζ ∈ Ico α (α + 2 * π) := fun ζ ↦ toIcoMod_mem_Ico hπ _ _
   have hcis : ∀ ζ : ℂ, ‖ζ‖ = 1 → cis (arg' ζ) = ζ := fun ζ hζ ↦ by
-    refine (cis_eq_cis_iff.2 ⟨-toIcoDiv hπ α ζ.arg, ?_⟩).trans (cis_arg_of_norm_eq_one hζ)
+    refine (cis_eq_cis_iff.2 ⟨-toIcoDiv hπ α ζ.arg, ?_⟩).trans (cis_arg hζ)
     rw [harg']
     simp only [toIcoMod, zsmul_eq_mul, Int.cast_neg]
     ring
@@ -134,7 +134,7 @@ private lemma exists_cuts {Z : Set ℂ} (hZ : Z.Finite) (hne : Z.Nonempty)
     exact cis_injOn_Ico α (hmem _) hθ (hcis _ (norm_cis θ))
   have hαA : α ∈ A := by
     refine hZA α ⟨le_rfl, by linarith⟩ ?_
-    rwa [show cis α = ζ₀ from cis_arg_of_norm_eq_one (hZn ζ₀ hζ₀)]
+    rwa [show cis α = ζ₀ from cis_arg (hZn ζ₀ hζ₀)]
   obtain ⟨N, cut, hmono, hlast, h00, hcutA, hsurj, harc, hcov⟩ :=
     exists_strictMono_period hαA fun θ hθ ↦ (hAZ θ hθ).1
   refine ⟨N, cut, hmono, hlast, fun i ↦ ?_, fun ζ hζ ↦ ?_,
@@ -237,7 +237,7 @@ private lemma exists_reflection {E : Finset ℂ} {P : ℂ[X]} {F : ℂ → ℂ} 
   have hgn : ‖g m‖ = 1 := by rw [hg, norm_mul, norm_cis, (hτ m hmI).1, mul_one]
   refine ⟨(g m).arg, fun θ hθ ↦ ?_⟩
   have h1 : cis ((g m).arg - θ) = τ θ := by
-    have h2 : cis (g m).arg = g m := cis_arg_of_norm_eq_one hgn
+    have h2 : cis (g m).arg = g m := cis_arg hgn
     rw [cis_sub, h2, ← hconst θ hθ, hg, mul_div_cancel_left₀ _ (cis_ne_zero θ)]
   rw [h1]
   exact (hτ θ hθ).2

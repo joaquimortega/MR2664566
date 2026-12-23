@@ -24,4 +24,4 @@ If `σ_0=σ_1`, the points `ζ_0e^{-ε}`, `ζ_1e^{-ε}` have the same image: con
 * `V` is the integral `∫₀¹ 2t^{m-1}v(w_0+t²(w-w_0))dt` instead of a power series (`hasDerivAt_weighted_integral`, `weighted_integral_ode`).
 * The square roots come from `TauCeti.exists_eventuallyEq_pow_iff_dvd` (`exists_analytic_sqrt`, public) and `TauCeti.exists_differentiableOn_pow_eq`.
 * `ncard_preimage`: the discs around the preimages need not be disjoint; injectivity of the `N` solutions follows from the injectivity of `F` in the disc.
-* New public lemma `cis_arg_of_norm_eq_one`.
+* `cis_arg` is in `Welding/Partition.lean`.
