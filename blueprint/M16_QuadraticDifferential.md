@@ -8,3 +8,9 @@ Depends on M01, M05. `h.isGluedMap` gives all the results of M05; `V=F(nodes)`; 
 3. *Order.* Let `m≥1` be the order of `S` at `v`. `q=S'²/(4S)` has order `m-2`. If `m≥2`, `q` is bounded near `v` and extends. Suppose `m=1`. For small `x>0`, `S(w)=x` has only one solution near `v`, but the points `F(ζ_ie^{-√x})`, `i≤N`, are different solutions: so `N=1`. Then `ζ_1` is a leaf: let `ζ_1=cis α_{k'}` be the beginning of the interval `k'`; the end of its partner `k=pair k'`, `cis α_{k+1}`, corresponds to it under
    `refl`, so `F(cis α_{k+1})=v` by continuity, and `cis α_{k+1}=ζ_1`. So `ζ_1∈leafPoints`, contradiction.
 4. Conclude with the removable singularity theorem at each of the finitely many points of `V∖F(leafPoints)`; `F(leafPoints)` is finite, so its complement is open.
+
+## Implementation notes
+* Step 1: `q` is `extendFrom (omitted F)ᶜ` of `1/(zF'z)²`; `HasNiceNear` expresses the existence of the local continuations.
+* Step 2 is split into `exists_log_radius` (well-definedness, using `sq_eq_sq_of_apply_eq` on the circle), `exists_isNodeCoordinate`, `continuousAt_nodeCoordinate`,
+  `eventually_differentiableAt_nodeCoordinate` and `eventually_deriv_sq_nodeCoordinate`; `IsNodeCoordinate` is the property `S (F z) = log (z/ζ)²`.
+* Step 3: that a simple zero forces a single preimage is proved with the points `ζ e^{-x}` and the local injectivity of `S`.
