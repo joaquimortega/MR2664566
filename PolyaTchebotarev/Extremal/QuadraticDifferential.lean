@@ -34,7 +34,7 @@ open scoped Real Topology ENNReal NNReal Polynomial
 namespace PolyaTchebotarev
 
 /-- A local inverse of a holomorphic function at a point where the derivative is not zero. -/
-private lemma exists_local_inverse {H : ℂ → ℂ} {z₀ : ℂ} (hH : AnalyticAt ℂ H z₀)
+lemma exists_local_inverse {H : ℂ → ℂ} {z₀ : ℂ} (hH : AnalyticAt ℂ H z₀)
     (h' : deriv H z₀ ≠ 0) :
     ∃ ψ : ℂ → ℂ, ψ (H z₀) = z₀ ∧ ContinuousAt ψ (H z₀) ∧
       ∀ᶠ w in 𝓝 (H z₀), H (ψ w) = w ∧ DifferentiableAt ℂ ψ w := by
