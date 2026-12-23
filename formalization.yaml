@@ -67,8 +67,8 @@ classification:
 
 status:
   scope: >-
-    Proved: the results listed in README.md, as corrected in NOTEBOOK.md. About 20400 lines in
-    PolyaTchebotarev/ (45 files); no sorry, axiom or native_decide; no linter warning with the Mathlib
+    Proved: the results listed in README.md, as corrected in NOTEBOOK.md. About 21300 lines in
+    PolyaTchebotarev/ (49 files); no sorry, axiom or native_decide; no linter warning with the Mathlib
     standard set; 30 main theorems checked by lake comparator.
   sorry_count: 0
   sorry_in_definitions: 0
@@ -266,7 +266,7 @@ automation:
         corrected paper (reviews/rv1–rv6). Each agent worked in its own git worktree with a memory-capped
         build wrapper; a script checked at every merge that no reviewed statement changed.
       cost:
-        wall_time: "@WALL@"
+        wall_time: "about 5 hours, including a pause for a usage limit"
         spend_usd: "subscription-based usage"
         hardware: "API-only; Lean builds on one Linux workstation"
       prompting_notes: >-

@@ -80,7 +80,10 @@ from Goluzin's equation; and the converse is a length–area argument. [`bluepri
 
 ## Checks
 
-@CHECKS@
+- No `sorry`, no axioms beyond `propext`, `Classical.choice` and `Quot.sound` (all the constants of the project were checked), and no hypotheses taken from the literature.
+- The build has no warnings, and no linter is switched off.
+- [comparator](https://github.com/leanprover/comparator) accepts the 30 main theorems in one run ([`comparator/last_run.log`](comparator/last_run.log)): they are stated exactly as in the self-contained file `PolyaTchebotarevChallenge.lean`, which imports only Mathlib.
+- [`blueprint/QUALITY_PASS.md`](blueprint/QUALITY_PASS.md) describes the final quality pass.
 
 ## Building
 

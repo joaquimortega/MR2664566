@@ -3,7 +3,13 @@
 Final pass (2026-12-23) on the finished formalization, with the criteria of [`GUIDE_quality.md`](GUIDE_quality.md). Five groups of files: welding (M01–M05), capacity and variation (M06–M10), Goluzin's theorem and the extraction of the partition (M11–M15, M19, M20), Laurentiev's theorem and the final files (M16–M18, M21, M28), applications (M22–M27). Details are in the "Implementation notes" of the documents M01–M28.
 
 ## Mechanical checks on the final tree
-@FINAL@
+* `scripts/lbuild PolyaTchebotarev PolyaTchebotarevSolution`: success, no warnings; `PolyaTchebotarevChallenge` has the 30 intended `sorry`s.
+* `#lint in PolyaTchebotarev` (14 linters): 922 declarations and 659 generated ones, no error.
+* Axioms of all the 1581 constants of the project modules: `propext`, `Classical.choice`, `Quot.sound` only.
+* `scripts/check_constants.sh`: 149 constants and 30 main theorems of the challenge file, 0 different from the project.
+* `python3 scripts/check_statements.py proved .`: of the main theorems only four differ from the tag `proved`, all after the review rv6 (`logCapacity_eq_conformalRadius`, `IsExtremalMap.differentialEquation`, `makai`, and `lintegral_exitTime_le`, which replaces `exists_lintegral_exitTime_le`). The other differences are auxiliary lemmas that were shared, moved, made public or private, or replaced by library lemmas.
+* `NatBinders` on the comparator list: only numbers of intervals and points, indices and degrees.
+* No `sorry`, `axiom`, `native_decide`, `nolint`, `maxHeartbeats` or `set_option` in `PolyaTchebotarev/`.
 
 ## Q1–Q6
 * **Q1, library duplicates: changed.** Private lemmas were replaced by results of Mathlib and Tau Ceti: arcs of crosscuts, analytic square roots, local inverses, integrals over circles, open images of univalent maps, products of linear factors. The search was by name and keyword, with `exact?` only for some statements. Known duplicates that stay, because the Tau Ceti modules are not compiled in the shared package store: `isJordanCurve_image_segment` (close to `TauCeti.isJordanCurve_image_Icc`), a one-line lemma on products in `Extremal/Equation.lean`, and `exists_conformal` in `Applications` (close to `TauCeti.exists_bijOn_self_apply_eq_of_isSimplyConnected`).
