@@ -10,10 +10,12 @@ public import PolyaTchebotarev.Defs
 /-!
 # The Bessel function of order zero
 
-The function `J₀`: it solves Bessel's equation, it has a smallest positive zero `j₀`, and
-`u z = J₀ (j₀ |z|)` satisfies `∫ |∇u|² = j₀² ∫ u²` in the unit disc.
+The function `J₀` of Section 5 of the paper (Lemma 5.2): it solves Bessel's equation, it has a
+smallest positive zero `j₀`, it is positive before `j₀`, and `u z = J₀ (j₀ |z|)` satisfies
+`∫ |∇u|² = j₀² ∫ u²` in the unit disc.
 
-See `blueprint/M23_Bessel.md`.
+The series of `J₀` is written as a power series in `s = x²` with coefficients bounded by `1 / k!`,
+so that it can be differentiated term by term. See `blueprint/M23_Bessel.md`.
 -/
 
 open Complex Metric Set Filter MeasureTheory
@@ -130,6 +132,7 @@ private lemma besselJZero_eq_powerSum (x : ℝ) : besselJZero x = powerSum besse
   rw [besselCoeff, div_pow x, h, pow_mul]
   ring
 
+/-- The Bessel function `J₀` is smooth. -/
 theorem contDiff_besselJZero {n : ℕ∞} : ContDiff ℝ n besselJZero := by
   rw [funext besselJZero_eq_powerSum]
   exact isFactorialBounded_besselCoeff.contDiff.comp (contDiff_id.pow 2)
@@ -196,7 +199,8 @@ theorem besselJZero_ode (x : ℝ) :
   rw [hdd', hd, besselJZero_eq_powerSum]
   linear_combination x * powerSum_besselCoeff_ode (x ^ 2)
 
-private lemma besselJZero_zero : besselJZero 0 = 1 := by
+/-- The value of `J₀` at the origin. -/
+theorem besselJZero_zero : besselJZero 0 = 1 := by
   rw [besselJZero_eq_powerSum, powerSum, tsum_eq_single 0]
   · simp [besselCoeff]
   · intro k hk
@@ -246,6 +250,7 @@ private lemma besselJZero_three_neg : besselJZero 3 < 0 := by
   rw [← hsum.sum_add_tsum_nat_add 5]
   exact add_neg_of_neg_of_nonpos hhead htail
 
+/-- `J₀` has a positive zero, and `besselZero` is the smallest one. -/
 theorem isLeast_besselZero_aux : IsLeast {x : ℝ | 0 < x ∧ besselJZero x = 0} besselZero := by
   have hcont : Continuous besselJZero := (contDiff_besselJZero (n := 0)).continuous
   have heq : {x : ℝ | 0 < x ∧ besselJZero x = 0} = Ici 0 ∩ besselJZero ⁻¹' {0} := by
@@ -265,6 +270,32 @@ theorem isLeast_besselZero_aux : IsLeast {x : ℝ | 0 < x ∧ besselJZero x = 0}
     rw [heq]
     exact isClosed_Ici.inter (isClosed_singleton.preimage hcont)
   exact hclosed.isLeast_csInf hne hbdd
+
+/-- `J₀` is positive before its first zero. -/
+theorem besselJZero_pos {x : ℝ} (hx0 : 0 ≤ x) (hx : x < besselZero) : 0 < besselJZero x := by
+  have hc : Continuous besselJZero := (contDiff_besselJZero (n := 0)).continuous
+  by_contra h
+  have h0 : (0 : ℝ) ∈ Icc (besselJZero x) (besselJZero 0) := by
+    rw [besselJZero_zero]
+    exact ⟨not_lt.1 h, zero_le_one⟩
+  obtain ⟨y, hy, hy0⟩ := intermediate_value_Icc' hx0 hc.continuousOn h0
+  have hy1 : 0 < y := by
+    refine hy.1.lt_of_ne fun e ↦ ?_
+    rw [← e, besselJZero_zero] at hy0
+    exact one_ne_zero hy0
+  exact (hy.2.trans_lt hx).not_ge (isLeast_besselZero_aux.2 ⟨hy1, hy0⟩)
+
+/-- The square of the norm of `J₀ (j₀ |z|)` in the unit disc, in polar coordinates, is positive. -/
+theorem integral_besselJZero_sq_pos :
+    0 < ∫ r in (0 : ℝ)..1, besselJZero (besselZero * r) ^ 2 * r := by
+  have hc : Continuous besselJZero := (contDiff_besselJZero (n := 0)).continuous
+  have hj := isLeast_besselZero_aux.1.1
+  refine intervalIntegral.intervalIntegral_pos_of_pos_on
+    (Continuous.intervalIntegrable (by fun_prop) _ _) (fun r hr ↦ ?_) one_pos
+  have : 0 < besselJZero (besselZero * r) :=
+    besselJZero_pos (mul_nonneg hj.le hr.1.le) (mul_lt_of_lt_one_right hj hr.2)
+  have := hr.1
+  positivity
 
 /-- The energy of the first eigenfunction of the disc, in polar coordinates. -/
 theorem integral_deriv_besselJZero_sq :

@@ -177,37 +177,6 @@ lemma exists_smooth_cutoff {ε : ℝ} (hε : 0 < ε) :
   rw [abs_le]
   constructor <;> linarith
 
-private lemma besselJZero_zero : besselJZero 0 = 1 := by
-  unfold besselJZero
-  rw [tsum_eq_single 0 fun k hk ↦ by simp [zero_pow (mul_ne_zero two_ne_zero hk)]]
-  simp
-
-private lemma besselJZero_pos {x : ℝ} (hx0 : 0 ≤ x) (hx : x < besselZero) :
-    0 < besselJZero x := by
-  have hc : Continuous besselJZero := (contDiff_besselJZero (n := 0)).continuous
-  by_contra h
-  have h0 : (0 : ℝ) ∈ Icc (besselJZero x) (besselJZero 0) := by
-    rw [besselJZero_zero]
-    exact ⟨not_lt.1 h, zero_le_one⟩
-  obtain ⟨y, hy, hy0⟩ := intermediate_value_Icc' hx0 hc.continuousOn h0
-  have hy1 : 0 < y := by
-    refine hy.1.lt_of_ne fun e ↦ ?_
-    rw [← e, besselJZero_zero] at hy0
-    exact one_ne_zero hy0
-  exact (hy.2.trans_lt hx).not_ge (isLeast_besselZero_aux.2 ⟨hy1, hy0⟩)
-
-/-- The norm of `J₀ (j₀ r)` in the unit disc, in polar coordinates, is positive. -/
-lemma integral_besselJZero_sq_pos :
-    0 < ∫ r in (0 : ℝ)..1, besselJZero (besselZero * r) ^ 2 * r := by
-  have hc : Continuous besselJZero := (contDiff_besselJZero (n := 0)).continuous
-  have hj := isLeast_besselZero_aux.1.1
-  refine intervalIntegral.intervalIntegral_pos_of_pos_on
-    (Continuous.intervalIntegrable (by fun_prop) _ _) (fun r hr ↦ ?_) one_pos
-  have : 0 < besselJZero (besselZero * r) :=
-    besselJZero_pos (mul_nonneg hj.le hr.1.le) (mul_lt_of_lt_one_right hj hr.2)
-  have := hr.1
-  positivity
-
 /-- The inequality of Lemma 5.2 with the test function replaced by `J₀ (j₀ |z|)`. -/
 lemma dirichletEigenvalue_mul_lintegral_le {D : Set ℂ} {F : ℂ → ℂ}
     (hF : DifferentiableOn ℂ F (ball 0 1)) (hbij : BijOn F (ball 0 1) D) :

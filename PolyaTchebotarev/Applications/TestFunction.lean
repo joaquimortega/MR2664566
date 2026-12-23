@@ -7,15 +7,18 @@ module
 
 public import PolyaTchebotarev.Applications.Bessel
 public import PolyaTchebotarev.Applications.Makai
-public import TauCeti.Analysis.Complex.Conformal.Area
+import TauCeti.Analysis.Complex.Conformal.ImageSimplyConnected
 import AnalysisToolkit.Complex.Polar
 import TauCeti.Analysis.Complex.Conformal.Inverse.Function
 
 /-!
 # An upper bound of the first eigenvalue
 
-Lemma 5.2: the first eigenfunction of the disc, transplanted by the conformal map, is a test
-function for the first eigenvalue of the domain.
+The analytic part of Lemma 5.2 of the paper (Bañuelos–Carroll): a radial function of the disc,
+transplanted by the conformal map `F`, is a test function for the first eigenvalue of the domain,
+and the integral of a radial weight against `|F'|²` is a series in the Taylor coefficients of `F`
+(Parseval's identity on circles). The first eigenfunction of the disc is inserted in
+`Final/Applications.lean`.
 
 See `blueprint/M24_TestFunction.md`.
 
@@ -32,28 +35,18 @@ open scoped Real Topology ENNReal NNReal Polynomial
 
 namespace PolyaTchebotarev
 
-/-- A radial function `G (‖z‖²)` of the disc, with `G` smooth and zero near `1`, transplanted by
-`F`, is a test function. -/
-theorem dirichletEigenvalue_mul_le_of_radial {D : Set ℂ} {F : ℂ → ℂ}
+/-- The radial function `G (‖z‖²)` of the disc is `u ∘ F` for a test function `u` of `D`. -/
+private lemma exists_testFunction_of_radial {D : Set ℂ} {F : ℂ → ℂ}
     (hF : DifferentiableOn ℂ F (ball 0 1)) (hbij : BijOn F (ball 0 1) D) {G : ℝ → ℝ}
     (hG : ContDiff ℝ (⊤ : ℕ∞) G) {r : ℝ} (hr : r < 1) (hGr : ∀ t, r ≤ t → G t = 0)
     (hG0 : ∃ t ∈ Ioo (0 : ℝ) 1, G t ≠ 0) :
-    dirichletEigenvalue D *
-        ∫⁻ z in ball (0 : ℂ) 1, ENNReal.ofReal (G (‖z‖ ^ 2) ^ 2 * ‖deriv F z‖ ^ 2) ≤
-      ∫⁻ z in ball (0 : ℂ) 1, ENNReal.ofReal ((2 * ‖z‖ * deriv G (‖z‖ ^ 2)) ^ 2) := by
+    ∃ u : ℂ → ℝ, ContDiff ℝ (⊤ : ℕ∞) u ∧ HasCompactSupport u ∧ tsupport u ⊆ D ∧ u ≠ 0 ∧
+      ∀ z ∈ ball (0 : ℂ) 1, u (F z) = G (‖z‖ ^ 2) := by
   obtain ⟨t, ht, hGt⟩ := hG0
   set H := Function.invFunOn F (ball 0 1)
   have himg : F '' ball 0 1 = D := hbij.image_eq
-  have hDo : IsOpen D := by
-    rcases (hF.analyticOnNhd isOpen_ball).is_constant_or_isOpen
-      (convex_ball (0 : ℂ) 1).isPreconnected with ⟨w, hw⟩ | h
-    · have h0 : (0 : ℂ) ∈ ball (0 : ℂ) 1 := mem_ball_self one_pos
-      have h1 : (1 / 2 : ℂ) ∈ ball (0 : ℂ) 1 := by
-        rw [mem_ball_zero_iff]
-        norm_num
-      have := hbij.injOn h0 h1 ((hw _ h0).trans (hw _ h1).symm)
-      norm_num at this
-    · exact himg ▸ h _ Subset.rfl isOpen_ball
+  have hDo : IsOpen D := himg ▸
+    TauCeti.isOpen_image_of_differentiableOn_of_injOn isOpen_ball hF hbij.injOn
   have hHd : DifferentiableOn ℂ H D := by
     rw [← himg]
     exact _root_.DifferentiableOn.invFunOn hF isOpen_ball hbij.injOn
@@ -106,11 +99,21 @@ theorem dirichletEigenvalue_mul_le_of_radial {D : Set ℂ} {F : ℂ → ℂ}
     rw [h, Complex.norm_real, Real.norm_of_nonneg (Real.sqrt_nonneg _),
       Real.sq_sqrt ht.1.le] at this
     exact hGt this.symm
+  exact ⟨u, hus', huc, hus, hu0, fun z hz ↦ huF hz⟩
+
+/-- The energy of a function of `D` which is radial in the disc. -/
+private lemma lintegral_fderiv_sq_of_radial {D : Set ℂ} {F : ℂ → ℂ}
+    (hF : DifferentiableOn ℂ F (ball 0 1)) (hbij : BijOn F (ball 0 1) D) {G : ℝ → ℝ}
+    (hG : ContDiff ℝ (⊤ : ℕ∞) G) {r : ℝ} (hr : r < 1) (hGr : ∀ t, r ≤ t → G t = 0)
+    {u : ℂ → ℝ} (hu : ContDiff ℝ 1 u) (hus : tsupport u ⊆ D)
+    (huF : ∀ z ∈ ball (0 : ℂ) 1, u (F z) = G (‖z‖ ^ 2)) :
+    ∫⁻ w, ‖fderiv ℝ u w‖ₑ ^ 2 =
+      ∫⁻ z in ball (0 : ℂ) 1, ENNReal.ofReal ((2 * ‖z‖ * deriv G (‖z‖ ^ 2)) ^ 2) := by
   -- the transplanted function is the radial function
   have hv : (ball (0 : ℂ) 1).indicator (u ∘ F) = fun z ↦ G (‖z‖ ^ 2) := by
     funext z
     by_cases hz : z ∈ ball (0 : ℂ) 1
-    · rw [indicator_of_mem hz, Function.comp_apply, huF hz]
+    · rw [indicator_of_mem hz, Function.comp_apply, huF z hz]
     · rw [indicator_of_notMem hz, hGr]
       rw [mem_ball_zero_iff, not_lt] at hz
       exact hr.le.trans (one_le_pow₀ hz)
@@ -123,50 +126,49 @@ theorem dirichletEigenvalue_mul_le_of_radial {D : Set ℂ} {F : ℂ → ℂ}
     rw [h.fderiv, ← ofReal_norm, norm_smul, ← Nat.cast_smul_eq_nsmul ℝ, norm_smul,
       innerSL_apply_norm, Real.norm_eq_abs, Real.norm_natCast, Nat.cast_ofNat, abs_mul, abs_mul,
       abs_two, abs_norm, mul_comm]
-  set A := ∫⁻ w, ‖fderiv ℝ u w‖ₑ ^ 2 with hA
+  rw [← lintegral_fderiv_comp_sq hF hbij hu hus, hv,
+    ← lintegral_indicator measurableSet_ball]
+  refine lintegral_congr fun z ↦ ?_
+  rw [hgrad, ← ENNReal.ofReal_pow (abs_nonneg _), sq_abs]
+  by_cases hz : z ∈ ball (0 : ℂ) 1
+  · rw [indicator_of_mem hz]
+  have hz' : r < ‖z‖ ^ 2 := by
+    rw [mem_ball_zero_iff, not_lt] at hz
+    exact hr.trans_le (one_le_pow₀ hz)
+  have h0 : G =ᶠ[𝓝 (‖z‖ ^ 2)] fun _ ↦ 0 := by
+    filter_upwards [Ioi_mem_nhds hz'] with y hy
+    exact hGr y (le_of_lt hy)
+  rw [indicator_of_notMem hz, h0.deriv_eq]
+  simp
+
+/-- The Rayleigh quotient of a radial function `G (‖z‖²)` of the disc, with `G` smooth and zero
+near `1`, transplanted to `D` by `F`: the first eigenvalue of `D` times the weighted `L²` norm is at
+most the energy in the disc. -/
+theorem dirichletEigenvalue_mul_le_of_radial {D : Set ℂ} {F : ℂ → ℂ}
+    (hF : DifferentiableOn ℂ F (ball 0 1)) (hbij : BijOn F (ball 0 1) D) {G : ℝ → ℝ}
+    (hG : ContDiff ℝ (⊤ : ℕ∞) G) {r : ℝ} (hr : r < 1) (hGr : ∀ t, r ≤ t → G t = 0)
+    (hG0 : ∃ t ∈ Ioo (0 : ℝ) 1, G t ≠ 0) :
+    dirichletEigenvalue D *
+        ∫⁻ z in ball (0 : ℂ) 1, ENNReal.ofReal (G (‖z‖ ^ 2) ^ 2 * ‖deriv F z‖ ^ 2) ≤
+      ∫⁻ z in ball (0 : ℂ) 1, ENNReal.ofReal ((2 * ‖z‖ * deriv G (‖z‖ ^ 2)) ^ 2) := by
+  obtain ⟨u, hus', huc, hus, hu0, huF⟩ :=
+    exists_testFunction_of_radial hF hbij hG hr hGr hG0
+  set A := ∫⁻ w, ‖fderiv ℝ u w‖ₑ ^ 2
   set B := ∫⁻ w, ‖u w‖ₑ ^ 2 with hB
   have hAv : A = ∫⁻ z in ball (0 : ℂ) 1,
-      ENNReal.ofReal ((2 * ‖z‖ * deriv G (‖z‖ ^ 2)) ^ 2) := by
-    rw [hA, ← lintegral_fderiv_comp_sq hF hbij (hus'.of_le (by exact_mod_cast le_top)) hus, hv,
-      ← lintegral_indicator measurableSet_ball]
-    refine lintegral_congr fun z ↦ ?_
-    rw [hgrad, ← ENNReal.ofReal_pow (abs_nonneg _), sq_abs]
-    by_cases hz : z ∈ ball (0 : ℂ) 1
-    · rw [indicator_of_mem hz]
-    have hz' : r < ‖z‖ ^ 2 := by
-      rw [mem_ball_zero_iff, not_lt] at hz
-      exact hr.trans_le (one_le_pow₀ hz)
-    have h0 : G =ᶠ[𝓝 (‖z‖ ^ 2)] fun _ ↦ 0 := by
-      filter_upwards [Ioi_mem_nhds hz'] with y hy
-      exact hGr y (le_of_lt hy)
-    rw [indicator_of_notMem hz, h0.deriv_eq]
-    simp
+      ENNReal.ofReal ((2 * ‖z‖ * deriv G (‖z‖ ^ 2)) ^ 2) :=
+    lintegral_fderiv_sq_of_radial hF hbij hG hr hGr
+      (hus'.of_le (by exact_mod_cast le_top)) hus huF
   have hBv : B = ∫⁻ z in ball (0 : ℂ) 1,
       ENNReal.ofReal (G (‖z‖ ^ 2) ^ 2 * ‖deriv F z‖ ^ 2) := by
-    have h1 : B = ∫⁻ w in F '' ball 0 1, ‖u w‖ₑ ^ 2 := by
-      refine (setLIntegral_eq_of_support_subset fun w hw ↦ ?_).symm
-      rw [himg]
-      refine hus (subset_tsupport u fun h ↦ hw ?_)
-      simp [h]
-    rw [h1, TauCeti.lintegral_image_eq_lintegral_enorm_deriv_sq_mul
-      (fun z hz ↦ hF.differentiableAt (isOpen_ball.mem_nhds hz)) measurableSet_ball hbij.injOn]
+    rw [hB, lintegral_enorm_sq_of_bijOn hF hbij hus]
     refine setLIntegral_congr_fun measurableSet_ball fun z hz ↦ ?_
-    simp only [huF hz]
+    simp only [huF z hz]
     rw [← ofReal_norm, ← ofReal_norm, ← ENNReal.ofReal_pow (norm_nonneg _),
       ← ENNReal.ofReal_pow (norm_nonneg _), ← ENNReal.ofReal_mul (sq_nonneg _),
       Real.norm_eq_abs (G _), sq_abs, mul_comm]
-  have huc' : Continuous u := hus'.continuous
-  have hB0 : B ≠ 0 := by
-    intro h
-    rw [hB, lintegral_eq_zero_iff (by fun_prop)] at h
-    refine hu0 ((Continuous.ae_eq_iff_eq volume huc' continuous_const).1 ?_)
-    filter_upwards [h] with z hz
-    exact (by simpa using hz : u z = 0)
-  have hBtop : B ≠ ⊤ := by
-    have h := (huc'.memLp_of_hasCompactSupport (p := 2) (μ := volume) huc).eLpNorm_lt_top
-    have h' := lintegral_rpow_eNorm_lt_top_of_eLpNorm_lt_top two_ne_zero ENNReal.ofNat_ne_top h
-    refine ne_of_lt (lt_of_eq_of_lt (lintegral_congr fun z ↦ ?_) h')
-    simp
+  have hB0 : B ≠ 0 := lintegral_enorm_sq_ne_zero hus'.continuous hu0
+  have hBtop : B ≠ ⊤ := lintegral_enorm_sq_ne_top hus'.continuous huc
   have hle : dirichletEigenvalue D ≤ A / B :=
     iInf_le_of_le u <| iInf_le_of_le hus' <| iInf_le_of_le huc <| iInf_le_of_le hus <|
       iInf_le_of_le hu0 le_rfl
