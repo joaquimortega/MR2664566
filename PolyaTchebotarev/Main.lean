@@ -190,7 +190,8 @@ theorem IsExtremalMap.differentialEquation (E : Finset ℂ) (hne : E.Nonempty) {
   obtain ⟨n, P, fb, hw, -⟩ := hf.structure E.finite_toSet hne
   obtain ⟨B, hB0, heq, hcount⟩ := exists_differentialEquation hne hf.toIsAdmissibleMap hw
     ((isExtremalMap_iff_isExtremalContinuum hne hf.toIsAdmissibleMap).1.1 hf)
-  exact ⟨B, hB0, heq, fun γ t ht ↦ radial_equation hf.differentiableOn hf.injOn hf.map_zero heq γ ht,
+  exact ⟨B, hB0, heq,
+    fun γ t ht ↦ radial_equation hf.differentiableOn hf.injOn hf.map_zero heq γ ht,
     fb, hw.continuousOn, hw.eq_coe, hcount⟩
 
 /-- **Section 4.1.** Once the derivative at the origin is fixed, the differential equation (4.1) has
