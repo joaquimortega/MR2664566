@@ -22,11 +22,12 @@ See `blueprint/M06_Koebe.md`.
 
 ## Implementation notes
 
-* Area theorem: the blueprint bounds the complement of the image of the small punctured disc by the
-  maximum of `‖T⁻¹ w‖` on its frontier. Here the same inclusion is proved by connectedness: the
-  exterior of the ellipse `T (closedBall 0 M)` is connected, avoids the image of the circle of radius
-  `ε`, and meets the image of the punctured disc, so it is contained in it.
-* The two Fourier coefficients of Bessel's inequality are computed with the mean value property only.
+* Area theorem: the blueprint bounds the complement of the image of the small punctured disc by
+  the maximum of `‖T⁻¹ w‖` on its frontier. Here the same inclusion is proved by connectedness: the
+  exterior of the ellipse `T (closedBall 0 M)` is connected, avoids the image of the circle of
+  radius `ε`, and meets the image of the punctured disc, so it is contained in it.
+* The two Fourier coefficients of Bessel's inequality are computed with the mean value property
+  only.
 -/
 
 open Complex Metric Set Filter MeasureTheory
@@ -171,7 +172,7 @@ private lemma isPreconnected_norm_gt {M : ℝ} (hM : 0 ≤ M) :
   · exact continuous_smul.continuousOn
 
 /-- A function `c / z + h z` tends to infinity at the origin. -/
-private lemma eventually_lt_norm_div_add {c : ℂ} {h : ℂ → ℂ} (hh : ContinuousAt h 0)
+lemma eventually_lt_norm_div_add {c : ℂ} {h : ℂ → ℂ} (hh : ContinuousAt h 0)
     (hc : c ≠ 0) (R : ℝ) : ∀ᶠ z in 𝓝[≠] (0 : ℂ), R < ‖c / z + h z‖ := by
   have h1 : Tendsto (fun z : ℂ ↦ ‖c / z‖) (𝓝[≠] 0) atTop := by
     simp_rw [norm_div, div_eq_mul_inv]
