@@ -11,20 +11,22 @@ public import TauCeti.Analysis.Complex.Conformal.RiemannMapping.Existence
 /-!
 # The domains of Proposition 5.4
 
-The map `φ` sends the disc of radius `R³` to the complement, in the Riemann sphere, of a segment
-which is contained in the extremal continuum; the domain `D` is a cube root.
+The map `φ` sends the punctured disc of radius `R³` onto the complement, in the Riemann sphere, of a
+segment contained in `(0, 1)` (`phi_bijOn`); the extremal continuum of the six points contains
+`[0, 1]` (`segment_subset`); and the domain `D` of the paper is obtained with a cube root
+(`exists_cube_root`).
 
 See `blueprint/M27_SixPoints.md`.
 
 ## Implementation notes
 
-SIMPLIFICATION (`segment_subset`): the images of `(0, 1)` and of `(-1, 0)` under `F` are not
+For `segment_subset` the images of `(0, 1)` and of `(-1, 0)` under the exterior map `F` are not
 computed, and the monotonicity of `F` there is not needed. A point `x ∈ (0, 1)` outside `K` is
 `F r` with `r` real; by the intermediate value theorem, between `r` and the pole `F` takes the
 value `1` (if `r > 0`) or `0` (if `r < 0`), which is impossible since `0, 1 ∈ K`.
 
-NOTEBOOK (p. 165, p. 167): the paper assumes `R > 4` in one place and `R > 1` in another; `R > 2`
-is what is needed for `-8` to lie in the disc of radius `R³`.
+The paper assumes `R > 4` in one place (p. 165) and `R > 1` in another (p. 167); `R > 2` is what is
+needed for `-8` to lie in the disc of radius `R³`.
 -/
 
 open Complex Metric Set Filter MeasureTheory
@@ -117,6 +119,7 @@ private lemma image_add_inv :
       change b + b⁻¹ = v
       rw [inv_eq_of_mul_eq_one_left hab, add_comm, hsum]
 
+/-- `ψ z = 2 - (u + u⁻¹)` with `u = z / R³`. -/
 private lemma psi_eq {R : ℝ} (hR : R ≠ 0) {z : ℂ} (hz : z ≠ 0) :
     psi R z = 2 - (z / R ^ 3 + (z / R ^ 3)⁻¹) := by
   have h1 : z / (R : ℂ) ^ 3 ≠ 0 := div_ne_zero hz (pow_ne_zero 3 (ofReal_ne_zero.2 hR))
@@ -226,6 +229,7 @@ private lemma phi_conj (R : ℝ) (z : ℂ) :
   have h1 : starRingEnd ℂ (psi R 1) = psi R 1 := by rw [← hpsi, map_one]
   simp [phi, hpsi, h1]
 
+/-- The six points are symmetric with respect to the real axis. -/
 private lemma image_conj_sixPoints (R : ℝ) (z₁ z₂ : ℂ) :
     starRingEnd ℂ '' sixPoints R z₁ z₂ = sixPoints R z₁ z₂ := by
   have h : ∀ w, starRingEnd ℂ (phi R (starRingEnd ℂ w)) = phi R w := fun w ↦ by
@@ -244,28 +248,24 @@ private lemma exists_eq_of_le_of_tendsto {g : ℝ → ℝ} {ρ y : ℝ} (hρ : 0
   obtain ⟨r, hr, h⟩ := intermediate_value_Icc' hr₀ρ.2 (hg.mono hsub) ⟨hy, hr₀⟩
   exact ⟨r, hsub hr, h⟩
 
-/-- An extremal continuum which is symmetric with respect to the real axis and contains `0` and `1`
-contains the segment between them. -/
-theorem segment_subset {R : ℝ} {z₁ z₂ : ℂ} {K : Set ℂ}
-    (hK : IsExtremalContinuum (sixPoints R z₁ z₂) K) : ∀ x ∈ Icc (0 : ℝ) 1, (x : ℂ) ∈ K := by
-  set E := sixPoints R z₁ z₂ with hEdef
-  have hfin : E.Finite := by
-    rw [hEdef, sixPoints]
-    exact Set.toFinite _
-  have h0E : (0 : ℂ) ∈ E := mem_insert _ _
-  have h1E : (1 : ℂ) ∈ E := mem_insert_of_mem _ (mem_insert _ _)
-  have hnt : E.Nontrivial := ⟨0, h0E, 1, h1E, zero_ne_one⟩
+/-- The extremal continuum of a finite set which is symmetric with respect to the real axis is
+symmetric. -/
+private lemma image_conj_of_isExtremalContinuum {E K : Set ℂ} (hfin : E.Finite) (hne : E.Nonempty)
+    (hEc : starRingEnd ℂ '' E = E) (hK : IsExtremalContinuum E K) : starRingEnd ℂ '' K = K := by
   have himg : ∀ L : Set ℂ, IsContinuum L → IsContinuum (starRingEnd ℂ '' L) := fun L hL ↦
     ⟨hL.isCompact.image continuous_conj, hL.isConnected.image _ continuous_conj.continuousOn⟩
-  have hEc : starRingEnd ℂ '' E = E := image_conj_sixPoints R z₁ z₂
   have hconj : IsExtremalContinuum E (starRingEnd ℂ '' K) := by
     refine ⟨himg K hK.isContinuum, hEc.symm.subset.trans (image_mono hK.subset),
       fun L hL hEL ↦ ?_⟩
     rw [logCapacity_image_conj]
     exact hK.logCapacity_le L hL hEL
-  have hKc : starRingEnd ℂ '' K = K := hconj.unique hfin ⟨0, h0E⟩ hK
-  obtain ⟨F, c, hc, hF, hFK, -⟩ := hK.exists_isExteriorMap hnt
-  obtain ⟨hKF, -⟩ := hK.exists_isExteriorWelding hfin hnt hF hFK
+  exact hconj.unique hfin hne hK
+
+/-- An exterior map with positive residue whose omitted set is symmetric with respect to the real
+axis commutes with the conjugation. -/
+private lemma apply_conj_of_image_conj_omitted {F : ℂ → ℂ} {c : ℝ} (hc : 0 < c)
+    (hF : IsExteriorMap F c) (hsymm : starRingEnd ℂ '' omitted F = omitted F) :
+    ∀ z ∈ ball (0 : ℂ) 1 \ {0}, F (starRingEnd ℂ z) = starRingEnd ℂ (F z) := by
   -- `F` commutes with the conjugation
   set G : ℂ → ℂ := fun z ↦ starRingEnd ℂ (F (starRingEnd ℂ z))
   have hconjD : ∀ z ∈ ball (0 : ℂ) 1 \ {0}, starRingEnd ℂ z ∈ ball (0 : ℂ) 1 \ {0} := by
@@ -298,7 +298,7 @@ theorem segment_subset {R : ℝ} {z₁ z₂ : ℂ} {K : Set ℂ}
         simp only [G, conj_conj]
     have h2 : Function.Bijective (starRingEnd ℂ) :=
       Function.Involutive.bijective fun z ↦ conj_conj z
-    rw [omitted, omitted, h1, ← image_compl_eq h2, ← omitted, ← hKF, hKc]
+    rw [omitted, omitted, h1, ← image_compl_eq h2, ← omitted, hsymm]
   obtain ⟨u, hunorm, hu⟩ := hF.exists_rotation hG hGO
   have hmemD : ∀ᶠ z in 𝓝[≠] (0 : ℂ), z ∈ ball (0 : ℂ) 1 \ {0} :=
     inter_mem (mem_nhdsWithin_of_mem_nhds (ball_mem_nhds _ one_pos)) self_mem_nhdsWithin
@@ -332,12 +332,24 @@ theorem segment_subset {R : ℝ} {z₁ z₂ : ℂ} {K : Set ℂ}
         _ = c / u + z * h (u * z) := by field_simp
     rw [eq_div_iff hu0] at h3
     exact mul_left_cancel₀ hc0 (h3.trans (mul_one _).symm)
-  have hsymm : ∀ z ∈ ball (0 : ℂ) 1 \ {0}, F (starRingEnd ℂ z) = starRingEnd ℂ (F z) := by
-    intro z hz
-    have h1 := hu z hz
-    rw [hu1, one_mul] at h1
-    rw [← h1]
-    simp only [G, conj_conj]
+  intro z hz
+  have h1 := hu z hz
+  rw [hu1, one_mul] at h1
+  rw [← h1]
+  simp only [G, conj_conj]
+
+/-- A symmetric exterior map with positive residue which takes a value `x ∈ (0, 1)` on the
+punctured disc also takes the value `0` or the value `1` there. -/
+private lemma exists_apply_eq_zero_or_one {F : ℂ → ℂ} {c x : ℝ} (hc : 0 < c)
+    (hF : IsExteriorMap F c)
+    (hsymm : ∀ z ∈ ball (0 : ℂ) 1 \ {0}, F (starRingEnd ℂ z) = starRingEnd ℂ (F z))
+    (hx : x ∈ Ioo (0 : ℝ) 1) {z : ℂ} (hz : z ∈ ball (0 : ℂ) 1 \ {0}) (hzx : F z = x) :
+    ∃ w ∈ ball (0 : ℂ) 1 \ {0}, F w = 0 ∨ F w = 1 := by
+  obtain ⟨-, h, hh, hFh⟩ := hF.hasSimplePole
+  have hconjD : ∀ z ∈ ball (0 : ℂ) 1 \ {0}, starRingEnd ℂ z ∈ ball (0 : ℂ) 1 \ {0} := by
+    rintro z ⟨hz, hz0⟩
+    refine ⟨?_, (map_ne_zero _).2 hz0⟩
+    rwa [mem_ball_zero_iff, norm_conj, ← mem_ball_zero_iff]
   -- the values of `F` on the real axis
   set g : ℝ → ℝ := fun r ↦ (F r).re
   have hmemR : ∀ r : ℝ, r ≠ 0 → |r| < 1 → (r : ℂ) ∈ ball (0 : ℂ) 1 \ {0} := fun r hr0 hr1 ↦
@@ -375,18 +387,6 @@ theorem segment_subset {R : ℝ} {z₁ z₂ : ℂ} {K : Set ℂ}
     rw [hgh (-r) (neg_ne_zero.2 (ne_of_gt hr0)) (by rwa [abs_neg]), inv_neg]
     simp only [Function.comp_apply]
     ring
-  -- conclusion
-  have hKomit : ∀ w ∈ E, ∀ z ∈ ball (0 : ℂ) 1 \ {0}, F z ≠ w := fun w hw z hz hzw ↦
-    (hKF ▸ hK.subset hw : w ∈ omitted F) ⟨z, hz, hzw⟩
-  intro x hx
-  rcases hx.1.eq_or_lt with rfl | hx0
-  · rw [ofReal_zero]
-    exact hK.subset h0E
-  rcases hx.2.eq_or_lt with rfl | hx1
-  · rw [ofReal_one]
-    exact hK.subset h1E
-  rw [hKF]
-  rintro ⟨z, hz, hzx⟩
   have hzr : (z.re : ℂ) = z := by
     refine conj_eq_iff_re.1 (hF.injOn (hconjD z hz) hz ?_)
     rw [hsymm z hz, hzx, conj_ofReal]
@@ -405,17 +405,47 @@ theorem segment_subset {R : ℝ} {z₁ z₂ : ℂ} {K : Set ℂ}
         (mapsTo_image _ _)).neg hleft (by
         change -g (- -r) ≤ 0
         rw [neg_neg, hgr]
-        exact neg_nonpos.2 hx0.le)
-    refine hKomit 0 h0E _ (hmemR _ (h1 s hs).1 (h1 s hs).2) ?_
+        exact neg_nonpos.2 hx.1.le)
+    refine ⟨_, hmemR _ (h1 s hs).1 (h1 s hs).2, Or.inl ?_⟩
     rw [hreal _ (h1 s hs).1 (h1 s hs).2, show g (-s) = 0 from neg_eq_zero.1 hs0, ofReal_zero]
   · have h1 : ∀ s ∈ Ioc 0 r, s ≠ 0 ∧ |s| < 1 := fun s hs ↦ by
       refine ⟨hs.1.ne', ?_⟩
       rw [abs_of_pos hs.1]
       exact hs.2.trans_lt ((le_abs_self r).trans_lt hr1)
     obtain ⟨s, hs, hs1⟩ := exists_eq_of_le_of_tendsto (y := 1) hpos (hcont _ h1) hright
-      (by rw [hgr]; exact hx1.le)
-    refine hKomit 1 h1E _ (hmemR _ (h1 s hs).1 (h1 s hs).2) ?_
+      (by rw [hgr]; exact hx.2.le)
+    refine ⟨_, hmemR _ (h1 s hs).1 (h1 s hs).2, Or.inr ?_⟩
     rw [hreal _ (h1 s hs).1 (h1 s hs).2, hs1, ofReal_one]
+
+/-- An extremal continuum which is symmetric with respect to the real axis and contains `0` and `1`
+contains the segment between them. -/
+theorem segment_subset {R : ℝ} {z₁ z₂ : ℂ} {K : Set ℂ}
+    (hK : IsExtremalContinuum (sixPoints R z₁ z₂) K) : ∀ x ∈ Icc (0 : ℝ) 1, (x : ℂ) ∈ K := by
+  set E := sixPoints R z₁ z₂ with hEdef
+  have hfin : E.Finite := by
+    rw [hEdef, sixPoints]
+    exact Set.toFinite _
+  have h0E : (0 : ℂ) ∈ E := mem_insert _ _
+  have h1E : (1 : ℂ) ∈ E := mem_insert_of_mem _ (mem_insert _ _)
+  have hnt : E.Nontrivial := ⟨0, h0E, 1, h1E, zero_ne_one⟩
+  have hKc : starRingEnd ℂ '' K = K :=
+    image_conj_of_isExtremalContinuum hfin ⟨0, h0E⟩ (image_conj_sixPoints R z₁ z₂) hK
+  obtain ⟨F, c, hc, hF, hFK, -⟩ := hK.exists_isExteriorMap hnt
+  obtain ⟨hKF, -⟩ := hK.exists_isExteriorWelding hfin hnt hF hFK
+  have hsymm := apply_conj_of_image_conj_omitted hc hF (hKF ▸ hKc)
+  have hKomit : ∀ w ∈ E, ∀ z ∈ ball (0 : ℂ) 1 \ {0}, F z ≠ w := fun w hw z hz hzw ↦
+    (hKF ▸ hK.subset hw : w ∈ omitted F) ⟨z, hz, hzw⟩
+  intro x hx
+  rcases hx.1.eq_or_lt with rfl | hx0
+  · rw [ofReal_zero]
+    exact hK.subset h0E
+  rcases hx.2.eq_or_lt with rfl | hx1
+  · rw [ofReal_one]
+    exact hK.subset h1E
+  rw [hKF]
+  rintro ⟨z, hz, hzx⟩
+  obtain ⟨w, hw, h0 | h1⟩ := exists_apply_eq_zero_or_one hc hF hsymm ⟨hx0, hx1⟩ hz hzx
+  exacts [hKomit 0 h0E w hw h0, hKomit 1 h1E w hw h1]
 
 /-- The cube root of a conformal map onto a domain with `ω D = D`. -/
 theorem exists_cube_root {g : ℂ → ℂ} (hg : DifferentiableOn ℂ g (ball 0 1))
