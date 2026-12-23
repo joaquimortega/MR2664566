@@ -9,4 +9,3 @@ Equation (4.3): `z(t)=f(te^{iγ})`, `z'(t)=e^{iγ}f'(te^{iγ})`; multiply (4.1) 
 ## Implementation notes
 * The function `zΦ'(f z)/Φ(f z)` is handled through `k z=Φ(f z)/z=dslope f 0 z·exp(ψ(f z))`, which is analytic at `0` and has derivative zero.
 * Steps: `eventually_deriv_div_dslope_eq` (`zf'/f=S(f)`), `eventually_linearised`, `exists_sqrt_and_primitive`.
-* The module imports `Extremal/LocalModel` (for `exists_analytic_sqrt`), not `Extremal/Laurentiev`.
