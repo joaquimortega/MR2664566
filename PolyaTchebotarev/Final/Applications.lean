@@ -21,8 +21,6 @@ Helper lemmas for `PolyaTchebotarev.Main`: Remark 4.1, Lemmas 5.2 and 5.3, the i
 
 ## Implementation notes
 
-* The hypotheses `w_j ∈ ball 0 R \ {0}` of `proposition_5_4` are not used: the conclusion holds for
-  the extremal continuum of `sixPoints R z₁ z₂` for all `z₁`, `z₂`.
 * SIMPLIFICATION: in Proposition 5.4 the surjectivity of the cube root onto `D` follows from a
   count of the roots of `X³ - z³`, without the identity `f (ω z) = ω f z`; and `g → 0` at the origin
   from the boundedness of `u φ u`.

@@ -545,9 +545,9 @@ theorem blochLandau_div_inradius_le {D : Set ℂ} {f : ℂ → ℂ}
 
 /-- **Proposition 5.4.** Let `K` be the extremal continuum for the six points `0, 1, φ(z₁), φ(z̄₁),
 φ(z₂), φ(z̄₂)`, where `z_j = w_j³`. There is a conformal map `f` of the unit disc onto `D_{w₁,w₂,R}`
-with `f 0 = 0`, and every such map satisfies `1 / |f' 0| = R⁻¹ (|ψ(-8) - ψ(1)| cap K)^{1/3}`. -/
-theorem proposition_5_4 {R : ℝ} (hR : 2 < R) {w₁ w₂ : ℂ} (h₁ : w₁ ∈ ball (0 : ℂ) R \ {0})
-    (h₂ : w₂ ∈ ball (0 : ℂ) R \ {0}) {K : Set ℂ}
+with `f 0 = 0`, and every such map satisfies `1 / |f' 0| = R⁻¹ (|ψ(-8) - ψ(1)| cap K)^{1/3}`. In the
+paper `0 < |w_j| < R`; the formulas make sense, and the result is true, for all `w₁, w₂`. -/
+theorem proposition_5_4 {R : ℝ} (hR : 2 < R) {w₁ w₂ : ℂ} {K : Set ℂ}
     (hK : IsExtremalContinuum (sixPoints R (w₁ ^ 3) (w₂ ^ 3)) K) :
     (∃ f : ℂ → ℂ, DifferentiableOn ℂ f (ball 0 1) ∧ BijOn f (ball 0 1) (domainD R K) ∧
       f 0 = 0) ∧
