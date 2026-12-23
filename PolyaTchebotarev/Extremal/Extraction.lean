@@ -12,8 +12,17 @@ public import PolyaTchebotarev.Welding.Univalence
 /-!
 # The partition of an extremal continuum
 
-From the differential equation to the nested partition: the cut points are the points of the circle
-that are sent to `E` or to the zeros of `P`.
+From the differential equation to the nested partition (Theorem 1.1 of J. Ortega-Cerdà and
+B. Pridhnani, *The Pólya–Tchebotaröv problem*): if `F` is a solution of Goluzin's differential
+equation, continuous up to the circle, then `F` is the welding map of a nested partition whose
+nodes are the points of the circle that are sent to `E` or to the zeros of `P`, and whose leaves are
+sent to points of `E` that are not zeros of `P` (`IsGoluzinMap.exists_partition`).
+
+The proof orders the finitely many such points along the circle. Each point of an open arc between
+them has exactly one partner with the same value. On each arc the partner is a reflection
+`θ ↦ s - θ` modulo `2π` (`exists_reflection`). The arc that contains the image and the real constant
+`s` are found from the midpoint of the arc (`exists_reflected_arc`). The arcs are then paired, and
+the pairs are nested by `IsExteriorMap.not_crossing`.
 
 See `blueprint/M15_Extraction.md`.
 -/
@@ -25,11 +34,74 @@ open scoped Real Topology ENNReal NNReal Polynomial
 
 namespace PolyaTchebotarev
 
-private lemma castSucc_or_last {n : ℕ} (i : Fin (n + 1)) :
-    (∃ j : Fin n, i = j.castSucc) ∨ i = Fin.last n := by
-  induction i using Fin.lastCases with
-  | last => exact Or.inr rfl
-  | cast j => exact Or.inl ⟨j, rfl⟩
+/-- The elements of a finite set `A` of reals in a period `[α, α + 2π)` that contains `α`, in
+increasing order, followed by `α + 2π`, subdivide the period in open arcs that do not meet `A`. -/
+private lemma exists_strictMono_period {α : ℝ} {A : Finset ℝ} (hαA : α ∈ A)
+    (hA : ∀ θ ∈ A, θ ∈ Ico α (α + 2 * π)) :
+    ∃ (N : ℕ) (cut : Fin (N + 1) → ℝ), StrictMono cut ∧ cut (Fin.last N) = cut 0 + 2 * π ∧
+      cut 0 = α ∧ (∀ k : Fin N, cut k.castSucc ∈ A) ∧ (∀ θ ∈ A, ∃ k : Fin N, cut k.castSucc = θ) ∧
+      (∀ k : Fin N, ∀ θ ∈ Ioo (cut k.castSucc) (cut k.succ), θ ∈ Ico α (α + 2 * π) ∧ θ ∉ A) ∧
+      ∀ θ ∈ Ico α (α + 2 * π), θ ∉ A → ∃ k : Fin N, θ ∈ Ioo (cut k.castSucc) (cut k.succ) := by
+  set N := A.card with hN
+  have hN0 : 0 < N := Finset.card_pos.2 ⟨α, hαA⟩
+  set e := A.orderEmbOfFin hN.symm with he
+  have heA : ∀ i, e i ∈ A := fun i ↦ A.orderEmbOfFin_mem _ i
+  have hAe : ∀ θ ∈ A, ∃ i, e i = θ := by
+    intro θ hθ
+    rw [← Set.mem_range, he, Finset.range_orderEmbOfFin]
+    exact hθ
+  have he0 : e ⟨0, hN0⟩ = α := by
+    obtain ⟨j, hj⟩ := hAe α hαA
+    refine le_antisymm ?_ (hA _ (heA _)).1
+    rw [← hj]
+    exact e.monotone (Fin.le_def.2 (Nat.zero_le _))
+  set cut : Fin (N + 1) → ℝ := Fin.snoc e (α + 2 * π) with hcut
+  have hc : ∀ i : Fin N, cut i.castSucc = e i := fun i ↦ by rw [hcut, Fin.snoc_castSucc]
+  have hl : cut (Fin.last N) = α + 2 * π := by rw [hcut, Fin.snoc_last]
+  have h00 : cut 0 = α := by
+    rw [← he0, ← hc]
+    rfl
+  have hmono : StrictMono cut := by
+    refine Fin.strictMono_iff_lt_succ.2 fun i ↦ ?_
+    rw [hc]
+    rcases i.succ.eq_castSucc_or_eq_last with ⟨j, hj⟩ | hj
+    · rw [hj, hc]
+      refine e.strictMono ?_
+      rw [← Fin.castSucc_lt_castSucc_iff, ← hj]
+      exact Fin.castSucc_lt_succ
+    · rw [hj, hl]
+      exact (hA _ (heA i)).2
+  have hge : ∀ i, α ≤ cut i := fun i ↦ h00 ▸ hmono.monotone (Fin.zero_le _)
+  have hle : ∀ i, cut i ≤ α + 2 * π := fun i ↦ hl ▸ hmono.monotone (Fin.le_last _)
+  refine ⟨N, cut, hmono, by rw [hl, h00], h00, fun k ↦ (hc k).symm ▸ heA k, ?_, ?_, ?_⟩
+  · intro θ hθ
+    obtain ⟨i, hi⟩ := hAe θ hθ
+    exact ⟨i, by rw [hc, hi]⟩
+  · intro k θ hθ
+    refine ⟨⟨(hge _).trans hθ.1.le, hθ.2.trans_le (hle _)⟩, fun hθA ↦ ?_⟩
+    obtain ⟨j, hj⟩ := hAe θ hθA
+    rw [← hj, ← hc] at hθ
+    have h1 := Fin.castSucc_lt_castSucc_iff.1 (hmono.lt_iff_lt.1 hθ.1)
+    have h2 := Fin.le_castSucc_iff.2 (hmono.lt_iff_lt.1 hθ.2)
+    exact absurd (Fin.castSucc_le_castSucc_iff.1 h2) (not_le.2 h1)
+  · intro θ hθ hθA
+    set S := Finset.univ.filter (fun k : Fin N ↦ cut k.castSucc ≤ θ)
+    have hS : S.Nonempty := by
+      refine ⟨⟨0, hN0⟩, Finset.mem_filter.2 ⟨Finset.mem_univ _, ?_⟩⟩
+      rw [hc, he0]
+      exact hθ.1
+    set k := S.max' hS
+    have hk1 : cut k.castSucc ≤ θ := (Finset.mem_filter.1 (S.max'_mem hS)).2
+    refine ⟨k, lt_of_le_of_ne hk1 fun h1 ↦ ?_, ?_⟩
+    · exact hθA (h1 ▸ (hc k).symm ▸ heA k)
+    · rcases k.succ.eq_castSucc_or_eq_last with ⟨j, hj⟩ | hj
+      · rw [hj]
+        by_contra h1
+        have h2 : j ≤ k := S.le_max' j (Finset.mem_filter.2 ⟨Finset.mem_univ _, not_lt.1 h1⟩)
+        have h3 : k.castSucc < j.castSucc := hj ▸ Fin.castSucc_lt_succ
+        exact absurd (Fin.castSucc_lt_castSucc_iff.1 h3) (not_lt.2 h2)
+      · rw [hj, hl]
+        exact hθ.2
 
 /-- The points of a finite subset `Z` of the circle, ordered along one turn: they cut the circle
 in open arcs that do not meet `Z`. -/
@@ -46,10 +118,7 @@ private lemma exists_cuts {Z : Set ℂ} (hZ : Z.Finite) (hne : Z.Nonempty)
   set arg' : ℂ → ℝ := fun ζ ↦ toIcoMod hπ α ζ.arg with harg'
   have hmem : ∀ ζ, arg' ζ ∈ Ico α (α + 2 * π) := fun ζ ↦ toIcoMod_mem_Ico hπ _ _
   have hcis : ∀ ζ : ℂ, ‖ζ‖ = 1 → cis (arg' ζ) = ζ := fun ζ hζ ↦ by
-    have h1 : cis ζ.arg = ζ := by
-      have := Complex.norm_mul_exp_arg_mul_I ζ
-      rwa [hζ, ofReal_one, one_mul] at this
-    refine (cis_eq_cis_iff.2 ⟨-toIcoDiv hπ α ζ.arg, ?_⟩).trans h1
+    refine (cis_eq_cis_iff.2 ⟨-toIcoDiv hπ α ζ.arg, ?_⟩).trans (cis_arg_of_norm_eq_one hζ)
     rw [harg']
     simp only [toIcoMod, zsmul_eq_mul, Int.cast_neg]
     ring
@@ -65,77 +134,20 @@ private lemma exists_cuts {Z : Set ℂ} (hZ : Z.Finite) (hne : Z.Nonempty)
     exact cis_injOn_Ico α (hmem _) hθ (hcis _ (norm_cis θ))
   have hαA : α ∈ A := by
     refine hZA α ⟨le_rfl, by linarith⟩ ?_
-    have h1 : cis α = ζ₀ := by
-      have := Complex.norm_mul_exp_arg_mul_I ζ₀
-      rwa [hZn ζ₀ hζ₀, ofReal_one, one_mul] at this
-    rwa [h1]
-  set N := A.card with hN
-  have hN0 : 0 < N := Finset.card_pos.2 ⟨α, hαA⟩
-  set e := A.orderEmbOfFin hN.symm with he
-  have heA : ∀ i, e i ∈ A := fun i ↦ A.orderEmbOfFin_mem _ i
-  have hAe : ∀ θ ∈ A, ∃ i, e i = θ := by
-    intro θ hθ
-    rw [← Set.mem_range, he, Finset.range_orderEmbOfFin]
-    exact hθ
-  have he0 : e ⟨0, hN0⟩ = α := by
-    obtain ⟨j, hj⟩ := hAe α hαA
-    refine le_antisymm ?_ (hAZ _ (heA _)).1.1
-    rw [← hj]
-    exact e.monotone (Fin.le_def.2 (Nat.zero_le _))
-  set cut : Fin (N + 1) → ℝ := Fin.snoc e (α + 2 * π) with hcut
-  have hc : ∀ i : Fin N, cut i.castSucc = e i := fun i ↦ by rw [hcut, Fin.snoc_castSucc]
-  have hl : cut (Fin.last N) = α + 2 * π := by rw [hcut, Fin.snoc_last]
-  have h00 : cut 0 = α := by
-    rw [← he0, ← hc]
-    rfl
-  have hmono : StrictMono cut := by
-    refine Fin.strictMono_iff_lt_succ.2 fun i ↦ ?_
-    rw [hc]
-    rcases castSucc_or_last i.succ with ⟨j, hj⟩ | hj
-    · rw [hj, hc]
-      refine e.strictMono ?_
-      rw [← Fin.castSucc_lt_castSucc_iff, ← hj]
-      exact Fin.castSucc_lt_succ
-    · rw [hj, hl]
-      exact (hAZ _ (heA i)).1.2
-  have hcutZ : ∀ i, cis (cut i) ∈ Z := by
-    intro i
-    rcases castSucc_or_last i with ⟨j, rfl⟩ | rfl
-    · rw [hc]
-      exact (hAZ _ (heA j)).2
-    · rw [hl, cis_add_two_pi]
+    rwa [show cis α = ζ₀ from cis_arg_of_norm_eq_one (hZn ζ₀ hζ₀)]
+  obtain ⟨N, cut, hmono, hlast, h00, hcutA, hsurj, harc, hcov⟩ :=
+    exists_strictMono_period hαA fun θ hθ ↦ (hAZ θ hθ).1
+  refine ⟨N, cut, hmono, hlast, fun i ↦ ?_, fun ζ hζ ↦ ?_,
+    fun k θ hθ hθZ ↦ (harc k θ hθ).2 (hZA θ (harc k θ hθ).1 hθZ), fun ζ hζ hζZ ↦ ?_⟩
+  · rcases i.eq_castSucc_or_eq_last with ⟨j, rfl⟩ | rfl
+    · exact (hAZ _ (hcutA j)).2
+    · rw [hlast, h00, cis_add_two_pi]
       exact (hAZ _ hαA).2
-  have hge : ∀ i, α ≤ cut i := fun i ↦ h00 ▸ hmono.monotone (Fin.zero_le _)
-  have hle : ∀ i, cut i ≤ α + 2 * π := fun i ↦ hl ▸ hmono.monotone (Fin.le_last _)
-  refine ⟨N, cut, hmono, by rw [hl, h00], hcutZ, ?_, ?_, ?_⟩
-  · intro ζ hζ
-    obtain ⟨i, hi⟩ := hAe (arg' ζ) (Finset.mem_image_of_mem _ (hZ.mem_toFinset.2 hζ))
-    exact ⟨i, by rw [hc, hi, hcis ζ (hZn ζ hζ)]⟩
-  · intro k θ hθ hθZ
-    obtain ⟨j, hj⟩ := hAe θ (hZA θ ⟨(hge _).trans hθ.1.le, hθ.2.trans_le (hle _)⟩ hθZ)
-    rw [← hj, ← hc] at hθ
-    have h1 := Fin.castSucc_lt_castSucc_iff.1 (hmono.lt_iff_lt.1 hθ.1)
-    have h2 := Fin.le_castSucc_iff.2 (hmono.lt_iff_lt.1 hθ.2)
-    exact absurd (Fin.castSucc_le_castSucc_iff.1 h2) (not_le.2 h1)
-  · intro ζ hζ hζZ
-    set θ := arg' ζ with hθ
-    set S := Finset.univ.filter (fun k : Fin N ↦ cut k.castSucc ≤ θ)
-    have hS : S.Nonempty := by
-      refine ⟨⟨0, hN0⟩, Finset.mem_filter.2 ⟨Finset.mem_univ _, ?_⟩⟩
-      rw [hc, he0]
-      exact (hmem ζ).1
-    set k := S.max' hS
-    have hk1 : cut k.castSucc ≤ θ := (Finset.mem_filter.1 (S.max'_mem hS)).2
-    refine ⟨k, θ, ⟨lt_of_le_of_ne hk1 fun h1 ↦ ?_, ?_⟩, (hcis ζ hζ).symm⟩
-    · exact hζZ (hcis ζ hζ ▸ hθ ▸ h1 ▸ hcutZ _)
-    · rcases castSucc_or_last k.succ with ⟨j, hj⟩ | hj
-      · rw [hj]
-        by_contra h1
-        have h2 : j ≤ k := S.le_max' j (Finset.mem_filter.2 ⟨Finset.mem_univ _, not_lt.1 h1⟩)
-        have h3 : k.castSucc < j.castSucc := hj ▸ Fin.castSucc_lt_succ
-        exact absurd (Fin.castSucc_lt_castSucc_iff.1 h3) (not_lt.2 h2)
-      · rw [hj, hl]
-        exact (hmem ζ).2
+  · obtain ⟨k, hk⟩ := hsurj (arg' ζ) (Finset.mem_image_of_mem _ (hZ.mem_toFinset.2 hζ))
+    exact ⟨k, by rw [hk, hcis ζ (hZn ζ hζ)]⟩
+  · have hθA : arg' ζ ∉ A := fun h ↦ hζZ (hcis ζ hζ ▸ (hAZ _ h).2)
+    obtain ⟨k, hk⟩ := hcov _ (hmem ζ) hθA
+    exact ⟨k, arg' ζ, hk, (hcis ζ hζ).symm⟩
 
 /-- The arcs of a subdivision of one turn lie in the turn, and two of them that meet are equal. -/
 private lemma arcs_disjoint {N : ℕ} {cut : Fin (N + 1) → ℝ} (hcut : StrictMono cut)
@@ -225,12 +237,59 @@ private lemma exists_reflection {E : Finset ℂ} {P : ℂ[X]} {F : ℂ → ℂ} 
   have hgn : ‖g m‖ = 1 := by rw [hg, norm_mul, norm_cis, (hτ m hmI).1, mul_one]
   refine ⟨(g m).arg, fun θ hθ ↦ ?_⟩
   have h1 : cis ((g m).arg - θ) = τ θ := by
-    have h2 : cis (g m).arg = g m := by
-      have := Complex.norm_mul_exp_arg_mul_I (g m)
-      rwa [hgn, ofReal_one, one_mul] at this
+    have h2 : cis (g m).arg = g m := cis_arg_of_norm_eq_one hgn
     rw [cis_sub, h2, ← hconst θ hθ, hg, mul_div_cancel_left₀ _ (cis_ne_zero θ)]
   rw [h1]
   exact (hτ θ hθ).2
+
+/-- The reflection that takes the arc `k` into another arc. -/
+private lemma exists_reflected_arc {E : Finset ℂ} {P : ℂ[X]} {F : ℂ → ℂ} {c : ℂ}
+    (h : IsGoluzinMap E P F c) (hcont : ContinuousOn F (closedBall 0 1 \ {0}))
+    {N : ℕ} {cut : Fin (N + 1) → ℝ} (hcut : StrictMono cut)
+    (hnode : ∀ i, F (cis (cut i)) ∈ E ∨ P.IsRoot (F (cis (cut i))))
+    (harc : ∀ k : Fin N, ∀ θ ∈ Ioo (cut k.castSucc) (cut k.succ),
+      F (cis θ) ∉ E ∧ ¬ P.IsRoot (F (cis θ)))
+    (hcov : ∀ θ : ℝ, F (cis θ) ∉ E → ¬ P.IsRoot (F (cis θ)) →
+      ∃ k : Fin N, ∃ φ ∈ Ioo (cut k.castSucc) (cut k.succ), cis θ = cis φ) (k : Fin N) :
+    ∃ (k' : Fin N) (s : ℝ), ∀ θ ∈ Ioo (cut k.castSucc) (cut k.succ),
+      s - θ ∈ Ioo (cut k'.castSucc) (cut k'.succ) ∧ F (cis (s - θ)) = F (cis θ) ∧
+        cis (s - θ) ≠ cis θ := by
+  have hlt : cut k.castSucc < cut k.succ := hcut Fin.castSucc_lt_succ
+  obtain ⟨s₀, hs₀⟩ := exists_reflection h hcont hlt (harc k)
+  set m := (cut k.castSucc + cut k.succ) / 2
+  have hm : m ∈ Ioo (cut k.castSucc) (cut k.succ) := ⟨left_lt_add_div_two.2 hlt,
+    add_div_two_lt_right.2 hlt⟩
+  obtain ⟨k', φ, hφ, hφm⟩ := hcov (s₀ - m) ((hs₀ m hm).1.symm ▸ (harc k m hm).1)
+    ((hs₀ m hm).1.symm ▸ (harc k m hm).2)
+  set s := φ + m with hs
+  have hcis : ∀ θ, cis (s - θ) = cis (s₀ - θ) := by
+    intro θ
+    have h1 : s - θ = φ + (m - θ) := by rw [hs]; ring
+    have h2 : s₀ - θ = (s₀ - m) + (m - θ) := by ring
+    rw [h1, h2, cis_add, cis_add (s₀ - m), hφm]
+  refine ⟨k', s, fun θ hθ ↦ ?_⟩
+  have hF := hs₀ θ hθ
+  rw [← hcis θ] at hF
+  refine ⟨?_, hF⟩
+  -- the reflected arc does not meet the cut points
+  have havoid : ∀ i, cut i ∉ Ioo (s - cut k.succ) (s - cut k.castSucc) := by
+    intro i hi
+    have h1 : s - cut i ∈ Ioo (cut k.castSucc) (cut k.succ) :=
+      ⟨by linarith [hi.2], by linarith [hi.1]⟩
+    have h2 := (hs₀ _ h1).1
+    rw [← hcis, sub_sub_cancel] at h2
+    rcases hnode i with h3 | h3
+    · exact (harc k _ h1).1 (h2 ▸ h3)
+    · exact (harc k _ h1).2 (h2 ▸ h3)
+  have hφJ : φ ∈ Ioo (s - cut k.succ) (s - cut k.castSucc) :=
+    ⟨by linarith [hm.2], by linarith [hm.1]⟩
+  have hθJ : s - θ ∈ Ioo (s - cut k.succ) (s - cut k.castSucc) :=
+    ⟨by linarith [hθ.2], by linarith [hθ.1]⟩
+  constructor
+  · by_contra hcon
+    exact havoid k'.castSucc ⟨hθJ.1.trans_le (not_lt.1 hcon), hφ.1.trans hφJ.2⟩
+  · by_contra hcon
+    exact havoid k'.succ ⟨hφJ.1.trans hφ.2, (not_lt.1 hcon).trans_lt hθJ.2⟩
 
 /-- The pairing of the arcs cut by the points of the circle over `E` and the roots of `P`. -/
 private lemma exists_pairing {E : Finset ℂ} {P : ℂ[X]} {F : ℂ → ℂ} {c : ℂ}
@@ -251,46 +310,7 @@ private lemma exists_pairing {E : Finset ℂ} {P : ℂ[X]} {F : ℂ → ℂ} {c 
   have hmid : ∀ k : Fin N, (cut k.castSucc + cut k.succ) / 2 ∈
       Ioo (cut k.castSucc) (cut k.succ) := fun k ↦
     ⟨by linarith [hlt k], by linarith [hlt k]⟩
-  -- the reflection that takes the arc `k` into another arc
-  have key : ∀ k : Fin N, ∃ (k' : Fin N) (s : ℝ), ∀ θ ∈ Ioo (cut k.castSucc) (cut k.succ),
-      s - θ ∈ Ioo (cut k'.castSucc) (cut k'.succ) ∧ F (cis (s - θ)) = F (cis θ) ∧
-        cis (s - θ) ≠ cis θ := by
-    intro k
-    obtain ⟨s₀, hs₀⟩ := exists_reflection h hcont (hlt k) (harc k)
-    set m := (cut k.castSucc + cut k.succ) / 2
-    have hm : m ∈ Ioo (cut k.castSucc) (cut k.succ) := hmid k
-    obtain ⟨k', φ, hφ, hφm⟩ := hcov (s₀ - m) ((hs₀ m hm).1.symm ▸ (harc k m hm).1)
-      ((hs₀ m hm).1.symm ▸ (harc k m hm).2)
-    set s := φ + m with hs
-    have hcis : ∀ θ, cis (s - θ) = cis (s₀ - θ) := by
-      intro θ
-      have h1 : s - θ = φ + (m - θ) := by rw [hs]; ring
-      have h2 : s₀ - θ = (s₀ - m) + (m - θ) := by ring
-      rw [h1, h2, cis_add, cis_add (s₀ - m), hφm]
-    refine ⟨k', s, fun θ hθ ↦ ?_⟩
-    have hF := hs₀ θ hθ
-    rw [← hcis θ] at hF
-    refine ⟨?_, hF⟩
-    -- the reflected arc does not meet the cut points
-    have havoid : ∀ i, cut i ∉ Ioo (s - cut k.succ) (s - cut k.castSucc) := by
-      intro i hi
-      have h1 : s - cut i ∈ Ioo (cut k.castSucc) (cut k.succ) :=
-        ⟨by linarith [hi.2], by linarith [hi.1]⟩
-      have h2 := (hs₀ _ h1).1
-      rw [← hcis, sub_sub_cancel] at h2
-      rcases hnode i with h3 | h3
-      · exact (harc k _ h1).1 (h2 ▸ h3)
-      · exact (harc k _ h1).2 (h2 ▸ h3)
-    have hφJ : φ ∈ Ioo (s - cut k.succ) (s - cut k.castSucc) :=
-      ⟨by linarith [hm.2], by linarith [hm.1]⟩
-    have hθJ : s - θ ∈ Ioo (s - cut k.succ) (s - cut k.castSucc) :=
-      ⟨by linarith [hθ.2], by linarith [hθ.1]⟩
-    constructor
-    · by_contra hcon
-      exact havoid k'.castSucc ⟨hθJ.1.trans_le (not_lt.1 hcon), hφ.1.trans hφJ.2⟩
-    · by_contra hcon
-      exact havoid k'.succ ⟨hφJ.1.trans hφ.2, (not_lt.1 hcon).trans_lt hθJ.2⟩
-  choose pair s hps using key
+  choose pair s hps using exists_reflected_arc h hcont hcut hnode harc hcov
   -- it is an involution
   have hinv : ∀ k, pair (pair k) = k ∧ s (pair k) = s k := by
     intro k
@@ -353,6 +373,15 @@ private lemma sub_eq_pi_of_zero_mem_segment {θ φ : ℝ} (h1 : θ < φ) (h2 : �
     rw [cis_sub, h6, h7, neg_div, div_self (cis_ne_zero θ)]
   exact cis_injOn_Ico 0 ⟨by linarith, by linarith⟩ ⟨hπ.le, by linarith⟩ h5
 
+/-- Each arc has a point whose chord to its partner does not pass through the origin. -/
+private lemma exists_mem_arc_sub_ne_pi {a b s : ℝ} (hab : a < b) :
+    ∃ θ ∈ Ioo a b, s - θ - θ ≠ π ∧ θ - (s - θ) ≠ π := by
+  have hsub : (Ioo a b \ {(s - π) / 2, (s + π) / 2}).Nonempty :=
+    ((Ioo_infinite hab).sdiff (toFinite _)).nonempty
+  obtain ⟨θ, hθ, hθ'⟩ := hsub
+  rw [mem_insert_iff, mem_singleton_iff, not_or] at hθ'
+  refine ⟨θ, hθ, fun h1 ↦ hθ'.1 ?_, fun h1 ↦ hθ'.2 ?_⟩ <;> linarith
+
 /-- **The pairs of the arcs are nested.** -/
 private lemma nested_pairing {E : Finset ℂ} {P : ℂ[X]} {F : ℂ → ℂ} {c : ℂ}
     (h : IsGoluzinMap E P F c) (hcont : ContinuousOn F (closedBall 0 1 \ {0}))
@@ -375,18 +404,6 @@ private lemma nested_pairing {E : Finset ℂ} {P : ℂ[X]} {F : ℂ → ℂ} {c 
       cut i.castSucc + cut (pair i).succ - θ ∈
         Ioo (cut (pair i).castSucc) (cut (pair i).succ) := fun i θ hθ ↦
     ⟨by linarith [hθ.2, hlen i], by linarith [hθ.1]⟩
-  -- a point of each arc whose chord avoids the origin
-  have hpick : ∀ i : Fin N, ∃ θ ∈ Ioo (cut i.castSucc) (cut i.succ),
-      cut i.castSucc + cut (pair i).succ - θ - θ ≠ π ∧
-      θ - (cut i.castSucc + cut (pair i).succ - θ) ≠ π := by
-    intro i
-    have hsub : (Ioo (cut i.castSucc) (cut i.succ) \
-        {(cut i.castSucc + cut (pair i).succ - π) / 2,
-          (cut i.castSucc + cut (pair i).succ + π) / 2}).Nonempty :=
-      ((Ioo_infinite (hlt i)).sdiff (toFinite _)).nonempty
-    obtain ⟨θ, hθ, hθ'⟩ := hsub
-    rw [mem_insert_iff, mem_singleton_iff, not_or] at hθ'
-    refine ⟨θ, hθ, fun h1 ↦ hθ'.1 ?_, fun h1 ↦ hθ'.2 ?_⟩ <;> linarith
   have h1 : pair k ≠ j := fun he ↦ by
     rw [← he, hpp] at hkj
     exact lt_irrefl _ hkj
@@ -394,8 +411,10 @@ private lemma nested_pairing {E : Finset ℂ} {P : ℂ[X]} {F : ℂ → ℂ} {c 
     have := congrArg pair he
     rw [hpp, hpp] at this
     exact hjk.ne' this
-  obtain ⟨θ₁, hθ₁, hπ₁, -⟩ := hpick j
-  obtain ⟨θ₂, hθ₂, hπ₂, hπ₂'⟩ := hpick k
+  obtain ⟨θ₁, hθ₁, hπ₁, -⟩ := exists_mem_arc_sub_ne_pi
+    (s := cut j.castSucc + cut (pair j).succ) (hlt j)
+  obtain ⟨θ₂, hθ₂, hπ₂, hπ₂'⟩ := exists_mem_arc_sub_ne_pi
+    (s := cut k.castSucc + cut (pair k).succ) (hlt k)
   have hφ₁ := hmem j θ₁ hθ₁
   have hφ₂ := hmem k θ₂ hθ₂
   have hr₁ := hrefl j θ₁ hθ₁
@@ -436,7 +455,18 @@ private lemma nested_pairing {E : Finset ℂ} {P : ℂ[X]} {F : ℂ → ℂ} {c 
     exact hfalse (h.toIsExteriorMap.not_crossing hcont h.interior_eq hθθ hθφ h4 h5 h6 hr₁.1.symm
       hr₂.1.symm)
 
-/-- **The partition of a solution of the differential equation.** -/
+/-- A finite set `Fin N` with a fixed point free involution has even cardinality. -/
+private lemma even_of_involutive_of_ne {N : ℕ} {pair : Fin N → Fin N} (hpp : ∀ k, pair (pair k) = k)
+    (hne : ∀ k, pair k ≠ k) : Even N := by
+  have h1 : ∑ _k : Fin N, (1 : ZMod 2) = 0 :=
+    Finset.sum_involution (fun a _ ↦ pair a) (fun _ _ ↦ by decide) (fun a _ _ ↦ hne a)
+      (fun _ _ ↦ Finset.mem_univ _) (fun a _ ↦ hpp a)
+  rw [even_iff_two_dvd, ← CharP.cast_eq_zero_iff (ZMod 2)]
+  simpa using h1
+
+/-- **The partition of a solution of the differential equation**: `F` is the welding map of a
+nested partition whose nodes are the points of the circle sent to `E` or to the zeros of `P`, and
+whose leaves are sent to points of `E` which are not zeros of `P`. -/
 theorem IsGoluzinMap.exists_partition {E : Finset ℂ} {P : ℂ[X]} {F : ℂ → ℂ} {c : ℂ}
     (h : IsGoluzinMap E P F c) (hcont : ContinuousOn F (closedBall 0 1 \ {0})) :
     ∃ (n : ℕ) (Q : NestedPartition n), IsExteriorWelding Q F c ∧
@@ -464,12 +494,7 @@ theorem IsGoluzinMap.exists_partition {E : Finset ℂ} {P : ℂ[X]} {F : ℂ →
   obtain ⟨pair, hpp, hne, hlen, hrefl⟩ := exists_pairing h hcont hcut hlast
     (fun i ↦ (hcutZ i).2) harc fun θ hE hr ↦
       hcovZ (cis θ) (norm_cis θ) fun h1 ↦ h1.2.elim hE hr
-  have heven : Even N := by
-    have h1 : ∑ _k : Fin N, (1 : ZMod 2) = 0 :=
-      Finset.sum_involution (fun a _ ↦ pair a) (fun _ _ ↦ by decide) (fun a _ _ ↦ hne a)
-        (fun _ _ ↦ Finset.mem_univ _) (fun a _ ↦ hpp a)
-    rw [even_iff_two_dvd, ← CharP.cast_eq_zero_iff (ZMod 2)]
-    simpa using h1
+  have heven : Even N := even_of_involutive_of_ne hpp hne
   obtain ⟨n, rfl⟩ : ∃ n, N = 2 * n := heven.two_dvd
   set Q : NestedPartition n :=
     { cut := cut
@@ -504,13 +529,5 @@ theorem IsGoluzinMap.exists_partition {E : Finset ℂ} {P : ℂ[X]} {F : ℂ →
       · rw [h1, neg_zero]
       · exact hpos t ⟨h1, ht.2⟩
     exact (localOrder_eq_one_iff hP).1 (h.localOrder_eq_one_of_even hcont hζ1 heven)
-
-/-!
-## Implementation notes
-
-The proof follows `blueprint/M15_Extraction.md`.  The partner `τ` of a point of the circle is first
-shown to be a reflection `θ ↦ s - θ` modulo `2π` on each arc (`exists_reflection`); the arc that
-contains the image and the real constant `s` are then found from the midpoint of the arc.
--/
 
 end PolyaTchebotarev

@@ -8,3 +8,8 @@
 `(0,1)` is connected, so `T=(0,1)`.
 **`omitted_eq_iUnion`.** `⊇`: `O` is closed. `⊆`: M15 gives a partition with nodes `Z`. For each `k` let `γ_k(t)=F(cis(α_k+t(α_{k+1}-α_k)))`. By M05 the boundary function is `G_k(cis θ)`, `d/dθ=iζG_k'(ζ)`, and `A(G_k)=P(G_k)(ζG_k')²` on the arc by continuity from inside, with `A,P≠0` there. So `Q(∂_θF)²=(-P/A)·(-(ζG_k')²)=1`, and `Q(γ_k)γ_k'²=(α_{k+1}-α_k)²>0`. `γ_k(0^+)=F(ζ_k)∈E∪roots`.
 So `γ_k` is critical, and its closure contains `F(I_k)` and `F(ζ_k)`. All of `O=F(circle)` is covered.
+
+## Implementation notes
+* Only the implication `S(w)∈(-∞,0] ⇒ w∈O` of the local description is proved and used (`eventually_mem_omitted`), by compactness, without the finiteness of the preimages.
+* `trajectory_subset` shows that the set of times `t` with `γ t∈O` near `t` is closed and open: `exists_mem_omitted_of_trajectory`, `eventually_trajectory_mem_omitted`, `exists_sqrt_localCoordinate`.
+* `omitted_eq_iUnion`: `goluzin_ode_on_arc`, `isCriticalTrajectory_arc`.

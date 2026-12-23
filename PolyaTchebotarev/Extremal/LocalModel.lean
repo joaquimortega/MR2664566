@@ -14,8 +14,20 @@ public import TauCeti.Analysis.Convex.SimplyConnected
 /-!
 # The local model of the boundary
 
-Near each point `w₀` of the plane there is a holomorphic function `S`, a square of `∫ √q dw`, with
-`S (F z) = (log (z / ζ₀))²` near each point `ζ₀` of the circle with `F ζ₀ = w₀`.
+Let `F` be a solution of Goluzin's differential equation (Theorem 1.2 of J. Ortega-Cerdà and
+B. Pridhnani, *The Pólya–Tchebotaröv problem*), continuous up to the circle. Near each point `w₀`
+there is a holomorphic function `S` with a zero of order
+`localOrder E P w₀ = mult_{w₀} P + 2 - 1_{w₀ ∈ E}` such that `S (F z) = (log (z / ζ₀))²` near each
+point `ζ₀` of the circle with `F ζ₀ = w₀`. Consequently:
+
+* `localOrder E P w` is the number of points of the circle with value `w`;
+* a point of the circle with value outside `E` and the zeros of `P` has one partner, and the
+  identification near the two points reverses the orientation and preserves the length;
+* if `F` is even near a point of the circle, then only one point of the circle has this value.
+
+The function `S` is `(w - w₀) ^ m V²`, where `V` solves `(m / 2) V + (w - w₀) V' = v` and `v` is a
+square root of the holomorphic factor of `P / ∏ (X - a)`. The solution is written as the integral
+`∫₀¹ 2 t^(m-1) v (w₀ + t² (w - w₀)) dt`.
 
 See `blueprint/M13_LocalModel.md`.
 -/
@@ -32,77 +44,145 @@ arcs that end at `w`. -/
 def localOrder (E : Finset ℂ) (P : ℂ[X]) (w : ℂ) : ℕ :=
   P.rootMultiplicity w + 2 - if w ∈ E then 1 else 0
 
-/-- The solution `V` of `(m / 2) V + (w - w₀) V' = v`, for `m ≥ 1`, as an integral. -/
-private lemma exists_weighted_primitive {v : ℂ → ℂ} {w₀ : ℂ} (hv : AnalyticAt ℂ v w₀) {m : ℕ}
-    (hm : 1 ≤ m) :
-    ∃ V : ℂ → ℂ, AnalyticAt ℂ V w₀ ∧ V w₀ = 2 / (m : ℂ) * v w₀ ∧
-      ∀ᶠ w in 𝓝 w₀, (m : ℂ) / 2 * V w + (w - w₀) * deriv V w = v w := by
-  obtain ⟨r, hr, hvr⟩ := hv.exists_ball_analyticOnNhd
+/-- A point of the unit circle is `cis` of its argument. -/
+lemma cis_arg_of_norm_eq_one {ζ : ℂ} (hζ : ‖ζ‖ = 1) : cis ζ.arg = ζ := by
+  have := norm_mul_exp_arg_mul_I ζ
+  rwa [hζ, Complex.ofReal_one, one_mul] at this
+
+/-- A function analytic at `w₀` that does not vanish there has an analytic square root. -/
+lemma exists_analytic_sqrt {u : ℂ → ℂ} {w₀ : ℂ} (hu : AnalyticAt ℂ u w₀) (h0 : u w₀ ≠ 0) :
+    ∃ v : ℂ → ℂ, AnalyticAt ℂ v w₀ ∧ v w₀ ≠ 0 ∧ ∀ᶠ w in 𝓝 w₀, v w ^ 2 = u w := by
+  obtain ⟨v, hv, hvu⟩ := (TauCeti.exists_eventuallyEq_pow_iff_dvd hu two_ne_zero).2
+    (by rw [hu.analyticOrderAt_eq_zero.2 h0]; exact dvd_zero _)
+  refine ⟨v, hv, fun h ↦ h0 ?_, hvu.mono fun w hw ↦ hw.symm⟩
+  rw [hvu.self_of_nhds, h, zero_pow two_ne_zero]
+
+/-! ### The solution of `(m / 2) V + (w - w₀) V' = v` -/
+
+/-- The path `t ↦ w₀ + t² (w - w₀)` stays in the disc around `w₀` that contains `w`. -/
+private lemma add_sq_mul_sub_mem_closedBall {w₀ w : ℂ} {ρ t : ℝ} (hw : w ∈ closedBall w₀ ρ)
+    (ht : t ∈ Icc (0 : ℝ) 1) : w₀ + (t : ℂ) ^ 2 * (w - w₀) ∈ closedBall w₀ ρ := by
+  rw [mem_closedBall, dist_eq_norm] at hw ⊢
+  have h1 : ‖(t : ℂ) ^ 2‖ ≤ 1 := by
+    rw [norm_pow, Complex.norm_of_nonneg ht.1]
+    exact pow_le_one₀ ht.1 ht.2
+  rw [add_sub_cancel_left, norm_mul]
+  exact (mul_le_of_le_one_left (norm_nonneg _) h1).trans hw
+
+private lemma continuousOn_weighted_integrand {f : ℂ → ℂ} {w₀ w : ℂ} {r : ℝ} (hr : 0 < r)
+    (hf : ContinuousOn f (ball w₀ r)) (hw : w ∈ closedBall w₀ (r / 2)) (k : ℕ) :
+    ContinuousOn (fun t : ℝ ↦ 2 * (t : ℂ) ^ k * f (w₀ + (t : ℂ) ^ 2 * (w - w₀))) (Icc 0 1) := by
+  refine (Continuous.continuousOn (by fun_prop)).mul ?_
+  exact hf.comp (Continuous.continuousOn (by fun_prop)) fun t ht ↦
+    closedBall_subset_ball (half_lt_self hr) (add_sq_mul_sub_mem_closedBall hw ht)
+
+/-- Differentiation under the integral sign. -/
+private lemma hasDerivAt_weighted_integral {v : ℂ → ℂ} {w₀ w : ℂ} {r : ℝ} (hr : 0 < r)
+    (hvr : AnalyticOnNhd ℂ v (ball w₀ r)) {m : ℕ} (hm : 1 ≤ m) (hw : w ∈ ball w₀ (r / 2)) :
+    HasDerivAt
+      (fun x ↦ ∫ t in (0 : ℝ)..1, 2 * (t : ℂ) ^ (m - 1) * v (w₀ + (t : ℂ) ^ 2 * (x - w₀)))
+      (∫ t in (0 : ℝ)..1, 2 * (t : ℂ) ^ (m + 1) * deriv v (w₀ + (t : ℂ) ^ 2 * (w - w₀))) w := by
   set γ : ℂ → ℝ → ℂ := fun w t ↦ w₀ + (t : ℂ) ^ 2 * (w - w₀) with hγ
-  have hmem : ∀ ρ : ℝ, ∀ w ∈ closedBall w₀ ρ, ∀ t ∈ Icc (0 : ℝ) 1, γ w t ∈ closedBall w₀ ρ := by
-    intro ρ w hw t ht
-    rw [mem_closedBall, dist_eq_norm] at hw ⊢
-    have h1 : ‖(t : ℂ) ^ 2‖ ≤ 1 := by
-      rw [norm_pow, Complex.norm_of_nonneg ht.1]
-      exact pow_le_one₀ ht.1 ht.2
-    simp only [hγ, add_sub_cancel_left, norm_mul]
-    exact (mul_le_of_le_one_left (norm_nonneg _) h1).trans hw
   have hsub : closedBall w₀ (r / 2) ⊆ ball w₀ r := closedBall_subset_ball (half_lt_self hr)
-  have hcont : ∀ f : ℂ → ℂ, ContinuousOn f (ball w₀ r) → ∀ w ∈ closedBall w₀ (r / 2), ∀ k : ℕ,
-      ContinuousOn (fun t : ℝ ↦ 2 * (t : ℂ) ^ k * f (γ w t)) (Icc 0 1) := by
-    intro f hf w hw k
-    refine (Continuous.continuousOn (by fun_prop)).mul ?_
-    exact hf.comp (Continuous.continuousOn (by fun_prop)) fun t ht ↦ hsub (hmem _ w hw t ht)
   have hvc : ContinuousOn v (ball w₀ r) := hvr.continuousOn
   have hdvc : ContinuousOn (deriv v) (ball w₀ r) := hvr.deriv.continuousOn
   have huIcc : uIcc (0 : ℝ) 1 = Icc 0 1 := uIcc_of_le zero_le_one
   have huIoc : uIoc (0 : ℝ) 1 ⊆ Icc 0 1 := by
     rw [uIoc_of_le zero_le_one]
     exact Ioc_subset_Icc_self
-  set V : ℂ → ℂ := fun w ↦ ∫ t in (0 : ℝ)..1, 2 * (t : ℂ) ^ (m - 1) * v (γ w t) with hV
-  set V' : ℂ → ℂ := fun w ↦ ∫ t in (0 : ℝ)..1, 2 * (t : ℂ) ^ (m + 1) * deriv v (γ w t)
-  have hderV : ∀ w ∈ ball w₀ (r / 2), HasDerivAt V (V' w) w := by
-    intro w hw
-    obtain ⟨M, hM⟩ := (isCompact_closedBall w₀ (r / 2)).exists_bound_of_continuousOn
-      (hdvc.mono hsub)
-    have hint : ∀ x ∈ closedBall w₀ (r / 2), IntervalIntegrable
-        (fun t : ℝ ↦ 2 * (t : ℂ) ^ (m - 1) * v (γ x t)) volume 0 1 := fun x hx ↦
-      (huIcc ▸ hcont v hvc x hx (m - 1)).intervalIntegrable
-    have hwc := ball_subset_closedBall hw
-    refine (intervalIntegral.hasDerivAt_integral_of_dominated_loc_of_deriv_le
-      (F := fun x t ↦ 2 * (t : ℂ) ^ (m - 1) * v (γ x t))
-      (F' := fun x t ↦ 2 * (t : ℂ) ^ (m + 1) * deriv v (γ x t)) (bound := fun _ ↦ 2 * M)
-      (isOpen_ball.mem_nhds hw) ?_ (hint w hwc) ?_ ?_ intervalIntegrable_const ?_).2
-    · filter_upwards [isOpen_ball.mem_nhds hw] with x hx
-      exact (hint x (ball_subset_closedBall hx)).def'.aestronglyMeasurable
-    · exact (huIcc ▸ hcont (deriv v) hdvc w hwc
-        (m + 1)).intervalIntegrable.def'.aestronglyMeasurable
-    · refine Eventually.of_forall fun t ht x hx ↦ ?_
-      have ht' := huIoc ht
-      have h1 := hM _ (hmem _ x (ball_subset_closedBall hx) t ht')
-      rw [norm_mul, norm_mul, norm_pow, Complex.norm_of_nonneg ht'.1]
-      have h2 : t ^ (m + 1) ≤ 1 := pow_le_one₀ ht'.1 ht'.2
-      rw [Complex.norm_ofNat]
-      exact mul_le_mul (mul_le_of_le_one_right zero_le_two h2) h1 (norm_nonneg _) zero_le_two
-    · refine Eventually.of_forall fun t ht x hx ↦ ?_
-      have hd : DifferentiableAt ℂ v (γ x t) := (hvr _ (hsub
-        (hmem _ x (ball_subset_closedBall hx) t (huIoc ht)))).differentiableAt
-      have hg : HasDerivAt (fun x ↦ γ x t) ((t : ℂ) ^ 2) x := by
-        simpa [hγ] using (((hasDerivAt_id x).sub_const w₀).const_mul ((t : ℂ) ^ 2)).const_add w₀
-      refine ((hd.hasDerivAt.comp x hg).const_mul (2 * (t : ℂ) ^ (m - 1))).congr_deriv ?_
-      have : (t : ℂ) ^ (m + 1) = (t : ℂ) ^ (m - 1) * (t : ℂ) ^ 2 := by
-        rw [← pow_add]
-        congr 1
-        omega
-      rw [this]
-      ring
+  obtain ⟨M, hM⟩ := (isCompact_closedBall w₀ (r / 2)).exists_bound_of_continuousOn
+    (hdvc.mono hsub)
+  have hint : ∀ x ∈ closedBall w₀ (r / 2), IntervalIntegrable
+      (fun t : ℝ ↦ 2 * (t : ℂ) ^ (m - 1) * v (γ x t)) volume 0 1 := fun x hx ↦
+    (huIcc ▸ continuousOn_weighted_integrand hr hvc hx (m - 1)).intervalIntegrable
+  have hwc := ball_subset_closedBall hw
+  refine (intervalIntegral.hasDerivAt_integral_of_dominated_loc_of_deriv_le
+    (F := fun x t ↦ 2 * (t : ℂ) ^ (m - 1) * v (γ x t))
+    (F' := fun x t ↦ 2 * (t : ℂ) ^ (m + 1) * deriv v (γ x t)) (bound := fun _ ↦ 2 * M)
+    (isOpen_ball.mem_nhds hw) ?_ (hint w hwc) ?_ ?_ intervalIntegrable_const ?_).2
+  · filter_upwards [isOpen_ball.mem_nhds hw] with x hx
+    exact (hint x (ball_subset_closedBall hx)).def'.aestronglyMeasurable
+  · exact (huIcc ▸ continuousOn_weighted_integrand hr hdvc hwc
+      (m + 1)).intervalIntegrable.def'.aestronglyMeasurable
+  · refine Eventually.of_forall fun t ht x hx ↦ ?_
+    have ht' := huIoc ht
+    have h1 := hM _ (add_sq_mul_sub_mem_closedBall (ball_subset_closedBall hx) ht')
+    rw [norm_mul, norm_mul, norm_pow, Complex.norm_of_nonneg ht'.1]
+    have h2 : t ^ (m + 1) ≤ 1 := pow_le_one₀ ht'.1 ht'.2
+    rw [Complex.norm_ofNat]
+    exact mul_le_mul (mul_le_of_le_one_right zero_le_two h2) h1 (norm_nonneg _) zero_le_two
+  · refine Eventually.of_forall fun t ht x hx ↦ ?_
+    have hd : DifferentiableAt ℂ v (γ x t) := (hvr _ (hsub
+      (add_sq_mul_sub_mem_closedBall (ball_subset_closedBall hx) (huIoc ht)))).differentiableAt
+    have hg : HasDerivAt (fun x ↦ γ x t) ((t : ℂ) ^ 2) x := by
+      simpa [hγ] using (((hasDerivAt_id x).sub_const w₀).const_mul ((t : ℂ) ^ 2)).const_add w₀
+    refine ((hd.hasDerivAt.comp x hg).const_mul (2 * (t : ℂ) ^ (m - 1))).congr_deriv ?_
+    have : (t : ℂ) ^ (m + 1) = (t : ℂ) ^ (m - 1) * (t : ℂ) ^ 2 := by
+      rw [← pow_add]
+      congr 1
+      omega
+    rw [this]
+    ring
+
+/-- The integral solves the differential equation. -/
+private lemma weighted_integral_ode {v : ℂ → ℂ} {w₀ w : ℂ} {r : ℝ} (hr : 0 < r)
+    (hvr : AnalyticOnNhd ℂ v (ball w₀ r)) {m : ℕ} (hm : 1 ≤ m) (hw : w ∈ closedBall w₀ (r / 2)) :
+    (m : ℂ) / 2 *
+        (∫ t in (0 : ℝ)..1, 2 * (t : ℂ) ^ (m - 1) * v (w₀ + (t : ℂ) ^ 2 * (w - w₀))) +
+      (w - w₀) *
+        (∫ t in (0 : ℝ)..1, 2 * (t : ℂ) ^ (m + 1) * deriv v (w₀ + (t : ℂ) ^ 2 * (w - w₀))) =
+      v w := by
+  set γ : ℂ → ℝ → ℂ := fun w t ↦ w₀ + (t : ℂ) ^ 2 * (w - w₀) with hγ
+  have hsub : closedBall w₀ (r / 2) ⊆ ball w₀ r := closedBall_subset_ball (half_lt_self hr)
+  have huIcc : uIcc (0 : ℝ) 1 = Icc 0 1 := uIcc_of_le zero_le_one
+  have hi1 : IntervalIntegrable (fun t : ℝ ↦ 2 * (t : ℂ) ^ (m - 1) * v (γ w t)) volume 0 1 :=
+    (huIcc ▸ continuousOn_weighted_integrand hr hvr.continuousOn hw (m - 1)).intervalIntegrable
+  have hi2 : IntervalIntegrable
+      (fun t : ℝ ↦ 2 * (t : ℂ) ^ (m + 1) * deriv v (γ w t)) volume 0 1 :=
+    (huIcc ▸ continuousOn_weighted_integrand hr hvr.deriv.continuousOn hw
+      (m + 1)).intervalIntegrable
+  have hftc : (∫ t in (0 : ℝ)..1, ((m : ℂ) / 2 * (2 * (t : ℂ) ^ (m - 1) * v (γ w t)) +
+      (w - w₀) * (2 * (t : ℂ) ^ (m + 1) * deriv v (γ w t)))) =
+      ((1 : ℝ) : ℂ) ^ m * v (γ w 1) - ((0 : ℝ) : ℂ) ^ m * v (γ w 0) := by
+    refine intervalIntegral.integral_eq_sub_of_hasDerivAt
+      (f := fun t : ℝ ↦ (t : ℂ) ^ m * v (γ w t)) (fun t ht ↦ ?_)
+      ((hi1.const_mul _).add (hi2.const_mul _))
+    rw [huIcc] at ht
+    have hd : DifferentiableAt ℂ v (γ w t) :=
+      (hvr _ (hsub (add_sq_mul_sub_mem_closedBall hw ht))).differentiableAt
+    have hg : HasDerivAt (fun z : ℂ ↦ z ^ m * v (w₀ + z ^ 2 * (w - w₀)))
+        ((m : ℂ) * (t : ℂ) ^ (m - 1) * v (γ w t) +
+          (t : ℂ) ^ m * (deriv v (γ w t) * (2 * (t : ℂ) * (w - w₀)))) (t : ℂ) := by
+      have h1 : HasDerivAt (fun z : ℂ ↦ w₀ + z ^ 2 * (w - w₀)) (2 * (t : ℂ) * (w - w₀))
+          (t : ℂ) := by
+        simpa using ((hasDerivAt_pow 2 (t : ℂ)).mul_const (w - w₀)).const_add w₀
+      exact (hasDerivAt_pow m (t : ℂ)).mul (hd.hasDerivAt.comp (t : ℂ) h1)
+    refine hg.comp_ofReal.congr_deriv ?_
+    have : (t : ℂ) ^ (m + 1) = (t : ℂ) ^ m * t := pow_succ _ _
+    rw [this]
+    ring
+  rw [intervalIntegral.integral_add (hi1.const_mul _) (hi2.const_mul _),
+    intervalIntegral.integral_const_mul, intervalIntegral.integral_const_mul] at hftc
+  refine hftc.trans ?_
+  have h1 : γ w 1 = w := by simp [hγ]
+  rw [h1, Complex.ofReal_one, one_pow, one_mul, Complex.ofReal_zero, zero_pow (by omega),
+    zero_mul, sub_zero]
+
+/-- The solution `V` of `(m / 2) V + (w - w₀) V' = v`, for `m ≥ 1`, as an integral. -/
+private lemma exists_weighted_primitive {v : ℂ → ℂ} {w₀ : ℂ} (hv : AnalyticAt ℂ v w₀) {m : ℕ}
+    (hm : 1 ≤ m) :
+    ∃ V : ℂ → ℂ, AnalyticAt ℂ V w₀ ∧ V w₀ = 2 / (m : ℂ) * v w₀ ∧
+      ∀ᶠ w in 𝓝 w₀, (m : ℂ) / 2 * V w + (w - w₀) * deriv V w = v w := by
+  obtain ⟨r, hr, hvr⟩ := hv.exists_ball_analyticOnNhd
   have hr2 : 0 < r / 2 := half_pos hr
+  set V : ℂ → ℂ := fun w ↦
+    ∫ t in (0 : ℝ)..1, 2 * (t : ℂ) ^ (m - 1) * v (w₀ + (t : ℂ) ^ 2 * (w - w₀)) with hV
+  have hderV := fun w (hw : w ∈ ball w₀ (r / 2)) ↦ hasDerivAt_weighted_integral hr hvr hm hw
   refine ⟨V, ?_, ?_, ?_⟩
   · have : DifferentiableOn ℂ V (ball w₀ (r / 2)) := fun w hw ↦
       (hderV w hw).differentiableAt.differentiableWithinAt
     exact this.analyticAt (ball_mem_nhds _ hr2)
-  · have h0 : ∀ t : ℝ, γ w₀ t = w₀ := fun t ↦ by simp [hγ]
-    simp only [hV, h0]
+  · simp only [hV, sub_self, mul_zero, add_zero]
     rw [intervalIntegral.integral_mul_const, intervalIntegral.integral_const_mul]
     have : (∫ t in (0 : ℝ)..1, (t : ℂ) ^ (m - 1)) = 1 / m := by
       simp_rw [← Complex.ofReal_pow]
@@ -115,60 +195,16 @@ private lemma exists_weighted_primitive {v : ℂ → ℂ} {w₀ : ℂ} (hv : Ana
     rw [this]
     ring
   · filter_upwards [ball_mem_nhds w₀ hr2] with w hw
-    have hwc := ball_subset_closedBall hw
-    have hi1 : IntervalIntegrable (fun t : ℝ ↦ 2 * (t : ℂ) ^ (m - 1) * v (γ w t)) volume 0 1 :=
-      (huIcc ▸ hcont v hvc w hwc (m - 1)).intervalIntegrable
-    have hi2 : IntervalIntegrable
-        (fun t : ℝ ↦ 2 * (t : ℂ) ^ (m + 1) * deriv v (γ w t)) volume 0 1 :=
-      (huIcc ▸ hcont (deriv v) hdvc w hwc (m + 1)).intervalIntegrable
-    have hftc : (∫ t in (0 : ℝ)..1, ((m : ℂ) / 2 * (2 * (t : ℂ) ^ (m - 1) * v (γ w t)) +
-        (w - w₀) * (2 * (t : ℂ) ^ (m + 1) * deriv v (γ w t)))) =
-        ((1 : ℝ) : ℂ) ^ m * v (γ w 1) - ((0 : ℝ) : ℂ) ^ m * v (γ w 0) := by
-      refine intervalIntegral.integral_eq_sub_of_hasDerivAt
-        (f := fun t : ℝ ↦ (t : ℂ) ^ m * v (γ w t)) (fun t ht ↦ ?_)
-        ((hi1.const_mul _).add (hi2.const_mul _))
-      rw [huIcc] at ht
-      have hd : DifferentiableAt ℂ v (γ w t) :=
-        (hvr _ (hsub (hmem _ w hwc t ht))).differentiableAt
-      have hg : HasDerivAt (fun z : ℂ ↦ z ^ m * v (w₀ + z ^ 2 * (w - w₀)))
-          ((m : ℂ) * (t : ℂ) ^ (m - 1) * v (γ w t) +
-            (t : ℂ) ^ m * (deriv v (γ w t) * (2 * (t : ℂ) * (w - w₀)))) (t : ℂ) := by
-        have h1 : HasDerivAt (fun z : ℂ ↦ w₀ + z ^ 2 * (w - w₀)) (2 * (t : ℂ) * (w - w₀))
-            (t : ℂ) := by
-          simpa using ((hasDerivAt_pow 2 (t : ℂ)).mul_const (w - w₀)).const_add w₀
-        exact (hasDerivAt_pow m (t : ℂ)).mul (hd.hasDerivAt.comp (t : ℂ) h1)
-      refine hg.comp_ofReal.congr_deriv ?_
-      have : (t : ℂ) ^ (m + 1) = (t : ℂ) ^ m * t := pow_succ _ _
-      rw [this]
-      ring
-    rw [intervalIntegral.integral_add (hi1.const_mul _) (hi2.const_mul _),
-      intervalIntegral.integral_const_mul, intervalIntegral.integral_const_mul] at hftc
     rw [(hderV w hw).deriv]
-    refine hftc.trans ?_
-    have h1 : γ w 1 = w := by simp [hγ]
-    rw [h1, Complex.ofReal_one, one_pow, one_mul, Complex.ofReal_zero, zero_pow (by omega),
-      zero_mul, sub_zero]
+    exact weighted_integral_ode hr hvr hm (ball_subset_closedBall hw)
 
-/-- A holomorphic square root near a point where the function does not vanish. -/
-private lemma exists_analytic_sqrt {u : ℂ → ℂ} {w₀ : ℂ} (hu : AnalyticAt ℂ u w₀)
-    (h0 : u w₀ ≠ 0) :
-    ∃ v : ℂ → ℂ, AnalyticAt ℂ v w₀ ∧ v w₀ ≠ 0 ∧ ∀ᶠ w in 𝓝 w₀, v w ^ 2 = u w := by
-  have h1 : u w₀ / u w₀ = 1 := div_self h0
-  have hsq : ∀ x : ℂ, x ≠ 0 → cexp (log x / 2) ^ 2 = x := by
-    intro x hx
-    rw [← Complex.exp_natCast_mul, Nat.cast_ofNat, mul_div_cancel₀ _ two_ne_zero, exp_log hx]
-  refine ⟨fun w ↦ cexp (log (u w₀) / 2) * cexp (log (u w / u w₀) / 2), ?_,
-    mul_ne_zero (exp_ne_zero _) (exp_ne_zero _), ?_⟩
-  · refine analyticAt_const.mul (AnalyticAt.cexp ?_)
-    exact ((hu.div analyticAt_const h0).clog
-      (by simp only [Pi.div_apply, h1, one_mem_slitPlane])).div analyticAt_const two_ne_zero
-  · filter_upwards [hu.continuousAt.eventually_ne h0] with w hw
-    rw [mul_pow, hsq _ h0, hsq _ (div_ne_zero hw h0), mul_div_cancel₀ _ h0]
+/-! ### The local coordinate -/
 
-/-- The function `S`: it solves `S'² ∏ (w - a) = 4 P S`. -/
-theorem exists_localCoordinate (E : Finset ℂ) {P : ℂ[X]} (hP : P ≠ 0) (w₀ : ℂ) :
-    ∃ S : ℂ → ℂ, AnalyticAt ℂ S w₀ ∧ S w₀ = 0 ∧ analyticOrderAt S w₀ = localOrder E P w₀ ∧
-      ∀ᶠ w in 𝓝 w₀, deriv S w ^ 2 * ∏ a ∈ E, (w - a) = 4 * P.eval w * S w := by
+/-- The square root `v` of the holomorphic factor of `P / ∏ (X - a)`. -/
+private lemma exists_sqrt_eval_div_prod (E : Finset ℂ) {P : ℂ[X]} (hP : P ≠ 0) (w₀ : ℂ) :
+    1 ≤ localOrder E P w₀ ∧ ∃ v : ℂ → ℂ, AnalyticAt ℂ v w₀ ∧ v w₀ ≠ 0 ∧
+      ∀ᶠ w in 𝓝 w₀, v w ^ 2 * (∏ a ∈ E, (w - a)) * (w - w₀) ^ (localOrder E P w₀ - 1) =
+        P.eval w * (w - w₀) := by
   set k := P.rootMultiplicity w₀ with hk
   set e : ℕ := if w₀ ∈ E then 1 else 0 with he
   set m := localOrder E P w₀
@@ -201,6 +237,23 @@ theorem exists_localCoordinate (E : Finset ℂ) {P : ℂ[X]} (hP : P ≠ 0) (w�
     exact P₁.differentiable.analyticAt _
   obtain ⟨v, hvan, hv0, hvsq⟩ := exists_analytic_sqrt (u := fun w ↦ P₁.eval w / A₁ w)
     (hP₁an.div hA₁an hA₁0) (div_ne_zero hP₁0 hA₁0)
+  refine ⟨hm1, v, hvan, hv0, ?_⟩
+  filter_upwards [hvsq, hA₁an.continuousAt.eventually_ne hA₁0] with w h2 h4
+  have h6 : v w ^ 2 * A₁ w = P₁.eval w := by rw [h2, div_mul_cancel₀ _ h4]
+  have h7 : (w - w₀) ^ e * (w - w₀) ^ (m - 1) = (w - w₀) ^ k * (w - w₀) := by
+    rw [← pow_add, ← pow_succ]
+    congr 1
+    omega
+  rw [hA, hPeval]
+  linear_combination ((w - w₀) ^ e * (w - w₀) ^ (m - 1)) * h6 + P₁.eval w * h7
+
+/-- The function `S`: it is analytic at `w₀`, has a zero of order `localOrder E P w₀` there and
+solves `S'² ∏ (w - a) = 4 P S`. -/
+theorem exists_localCoordinate (E : Finset ℂ) {P : ℂ[X]} (hP : P ≠ 0) (w₀ : ℂ) :
+    ∃ S : ℂ → ℂ, AnalyticAt ℂ S w₀ ∧ S w₀ = 0 ∧ analyticOrderAt S w₀ = localOrder E P w₀ ∧
+      ∀ᶠ w in 𝓝 w₀, deriv S w ^ 2 * ∏ a ∈ E, (w - a) = 4 * P.eval w * S w := by
+  obtain ⟨hm1, v, hvan, hv0, hvsq⟩ := exists_sqrt_eval_div_prod E hP w₀
+  set m := localOrder E P w₀
   obtain ⟨V, hVan, hV0, hVd⟩ := exists_weighted_primitive hvan hm1
   have hV00 : V w₀ ≠ 0 := by
     rw [hV0]
@@ -211,8 +264,7 @@ theorem exists_localCoordinate (E : Finset ℂ) {P : ℂ[X]} (hP : P ≠ 0) (w�
   · simp [zero_pow (by omega : m ≠ 0)]
   · exact hSan.analyticOrderAt_eq_natCast.2
       ⟨fun w ↦ V w ^ 2, hVan.pow 2, pow_ne_zero 2 hV00, Eventually.of_forall fun w ↦ rfl⟩
-  · filter_upwards [hVd, hvsq, hVan.eventually_analyticAt,
-      hA₁an.continuousAt.eventually_ne hA₁0] with w h1 h2 h3 h4
+  · filter_upwards [hVd, hvsq, hVan.eventually_analyticAt] with w h1 h2 h3
     obtain ⟨n, hn⟩ : ∃ n, m = n + 1 := ⟨m - 1, by omega⟩
     have hd : deriv (fun w ↦ (w - w₀) ^ m * V w ^ 2) w = 2 * (w - w₀) ^ n * V w * v w := by
       have h5 : HasDerivAt (fun w ↦ (w - w₀) ^ m * V w ^ 2)
@@ -222,15 +274,11 @@ theorem exists_localCoordinate (E : Finset ℂ) {P : ℂ[X]} (hP : P ≠ 0) (w�
       rw [h5.deriv, ← h1, hn]
       simp only [Nat.add_sub_cancel, Nat.cast_ofNat]
       ring
-    have h6 : v w ^ 2 * A₁ w = P₁.eval w := by rw [h2, div_mul_cancel₀ _ h4]
-    have h7 : (w - w₀) ^ n * (w - w₀) ^ n * (w - w₀) ^ e = (w - w₀) ^ m * (w - w₀) ^ k := by
-      rw [← pow_add, ← pow_add, ← pow_add]
-      congr 1
-      omega
-    rw [hd, hA, hPeval]
-    linear_combination (4 * V w ^ 2 * (w - w₀) ^ n * (w - w₀) ^ n * (w - w₀) ^ e) * h6 +
-      (4 * V w ^ 2 * P₁.eval w) * h7
+    rw [hn, Nat.add_sub_cancel] at h2
+    rw [hd, hn, pow_succ]
+    linear_combination (4 * V w ^ 2 * (w - w₀) ^ n) * h2
 
+/-- Exactly one arc ends at `w` if and only if `w` is a point of `E` which is not a root of `P`. -/
 lemma localOrder_eq_one_iff {E : Finset ℂ} {P : ℂ[X]} (hP : P ≠ 0) {w : ℂ} :
     localOrder E P w = 1 ↔ w ∈ E ∧ ¬ P.IsRoot w := by
   rw [localOrder, ← Polynomial.rootMultiplicity_pos hP]
@@ -256,6 +304,8 @@ private lemma eventually_ne_zero_of_ode {E : Finset ℂ} {P : ℂ[X]} (hP : P �
   rw [h0, zero_pow two_ne_zero, zero_mul] at hd
   exact mul_ne_zero (mul_ne_zero (by norm_num : (4 : ℂ) ≠ 0) hr) hw hd.symm
 
+/-! ### Points of the disc near a point of the circle -/
+
 /-- A point of the closed unit disc near a point of the circle is in the closure of the part of
 the disc near this point. -/
 private lemma closedBall_inter_subset_closure (ζ : ℂ) (r : ℝ) :
@@ -267,25 +317,116 @@ private lemma closedBall_inter_subset_closure (ζ : ℂ) (r : ℝ) :
   rw [inter_comm (ball (0 : ℂ) 1)]
   exact isOpen_ball.inter_closure ⟨hz.2, h1⟩
 
-/-- Near a point of the circle the points of the disc are not zero, and the logarithm of
-`z / ζ` is holomorphic. -/
-private lemma norm_div_sub_one_lt {ζ z : ℂ} (hζ : ‖ζ‖ = 1) {r : ℝ} (hz : z ∈ ball ζ r) :
-    ‖z / ζ - 1‖ < r := by
+/-- A point near a point `ζ` of the circle, divided by `ζ`, is in the domain of the logarithm. -/
+private lemma div_mem_slitPlane {ζ z : ℂ} (hζ : ‖ζ‖ = 1) {r : ℝ} (hr : r ≤ 1)
+    (hz : z ∈ ball ζ r) : z / ζ ∈ slitPlane := by
   have hζ0 : ζ ≠ 0 := norm_ne_zero_iff.1 (by rw [hζ]; exact one_ne_zero)
-  rw [div_sub_one hζ0, norm_div, hζ, div_one, ← dist_eq_norm]
-  exact hz
+  have h1 : ‖z / ζ - 1‖ < 1 := by
+    rw [div_sub_one hζ0, norm_div, hζ, div_one, ← dist_eq_norm]
+    exact hz.trans_le hr
+  simpa using mem_slitPlane_of_norm_lt_one h1
 
-private lemma mem_slitPlane_of_norm_sub_one_lt {x : ℂ} (hx : ‖x - 1‖ < 1) : x ∈ slitPlane := by
-  refine Or.inl ?_
-  have h := (Complex.abs_re_le_norm (x - 1)).trans_lt hx
-  rw [Complex.sub_re, Complex.one_re, abs_lt] at h
-  linarith [h.1]
+private lemma continuousAt_log_div {ζ z : ℂ} (hζ : ‖ζ‖ = 1) {r : ℝ} (hr : r ≤ 1)
+    (hz : z ∈ ball ζ r) : ContinuousAt (fun z ↦ log (z / ζ)) z :=
+  (continuousAt_id.div_const ζ).clog (div_mem_slitPlane hζ hr hz)
 
 private lemma ne_zero_of_mem_ball_of_norm_eq_one {ζ z : ℂ} (hζ : ‖ζ‖ = 1) {r : ℝ} (hr : r ≤ 1)
     (hz : z ∈ ball ζ r) : z ≠ 0 := by
   rintro rfl
   rw [mem_ball, dist_eq_norm, zero_sub, norm_neg, hζ] at hz
   linarith
+
+/-- A point of the circle is in the closed punctured disc. -/
+private lemma mem_closedBall_sdiff_of_norm_eq_one {ζ : ℂ} (hζ : ‖ζ‖ = 1) :
+    ζ ∈ closedBall (0 : ℂ) 1 \ {0} :=
+  ⟨mem_closedBall_zero_iff.2 hζ.le, norm_ne_zero_iff.1 (by rw [hζ]; exact one_ne_zero)⟩
+
+/-- A small disc around a point of the circle meets the closed unit disc away from the origin and
+is sent by `F` near the value at this point. -/
+private lemma exists_radius_mapsTo {F : ℂ → ℂ} (hcont : ContinuousOn F (closedBall 0 1 \ {0}))
+    {ζ : ℂ} (hζ : ‖ζ‖ = 1) {ρ : ℝ} (hρ : 0 < ρ) :
+    ∃ r > 0, r ≤ 1 / 2 ∧ closedBall (0 : ℂ) 1 ∩ ball ζ r ⊆ closedBall 0 1 \ {0} ∧
+      MapsTo F (closedBall (0 : ℂ) 1 ∩ ball ζ r) (ball (F ζ) ρ) := by
+  have hF : ∀ᶠ z in 𝓝[closedBall 0 1 \ {0}] ζ, F z ∈ ball (F ζ) ρ :=
+    (hcont ζ (mem_closedBall_sdiff_of_norm_eq_one hζ)).tendsto (ball_mem_nhds _ hρ)
+  obtain ⟨r₁, hr₁, hr₁F⟩ := Metric.mem_nhdsWithin_iff.1 hF
+  have hr2 : min r₁ (1 / 2) ≤ 1 / 2 := min_le_right _ _
+  have hsub : closedBall (0 : ℂ) 1 ∩ ball ζ (min r₁ (1 / 2)) ⊆ closedBall 0 1 \ {0} :=
+    fun z hz ↦
+      ⟨hz.1, ne_zero_of_mem_ball_of_norm_eq_one hζ (hr2.trans (by norm_num)) hz.2⟩
+  exact ⟨_, lt_min hr₁ (by norm_num), hr2, hsub,
+    fun z hz ↦ hr₁F ⟨ball_subset_ball (min_le_left _ _) hz.2, hsub hz⟩⟩
+
+/-- A nonvanishing solution of `(z y')² = 4 y` in a convex domain has a holomorphic square root
+`x` with `z x' = ±1`. -/
+private lemma exists_sqrt_of_mul_deriv_sq {U : Set ℂ} (hUo : IsOpen U) (hUc : Convex ℝ U)
+    (hUne : U.Nonempty) {y : ℂ → ℂ} (hy : DifferentiableOn ℂ y U) (hy0 : ∀ z ∈ U, y z ≠ 0)
+    (hode : ∀ z ∈ U, (z * deriv y z) ^ 2 = 4 * y z) :
+    ∃ x : ℂ → ℂ, DifferentiableOn ℂ x U ∧ (∀ z ∈ U, x z ^ 2 = y z) ∧
+      ∃ σ : ℂ, σ ^ 2 = 1 ∧ ∀ z ∈ U, z * deriv x z = σ := by
+  obtain ⟨x, hxd, hxy⟩ := TauCeti.exists_differentiableOn_pow_eq (hUc.isSimplyConnected hUne) hUo
+    hy (fun ⟨z, hz, h0⟩ ↦ hy0 z hz h0) two_ne_zero
+  have hsq : ∀ z ∈ U, (z * deriv x z) ^ 2 = 1 := by
+    intro z hz
+    have hxz := (hxd.differentiableAt (hUo.mem_nhds hz)).hasDerivAt
+    have h1 : deriv y z = 2 * x z * deriv x z := by
+      have h2 : HasDerivAt y (2 * x z * deriv x z) z := by
+        refine ((hxz.pow 2).congr_of_eventuallyEq ?_).congr_deriv (by simp)
+        filter_upwards [hUo.mem_nhds hz] with t ht
+        exact (hxy ht).symm
+      exact h2.deriv
+    have h3 := hode z hz
+    rw [h1, ← hxy hz] at h3
+    have h4 : x z ^ 2 = y z := hxy hz
+    refine mul_left_cancel₀ (h4 ▸ hy0 z hz : x z ^ 2 ≠ 0) ?_
+    linear_combination h3 / 4
+  refine ⟨x, hxd, fun z hz ↦ hxy hz, ?_⟩
+  have hsign : EqOn (fun z ↦ z * deriv x z) 1 U ∨ EqOn (fun z ↦ z * deriv x z) (-1) U := by
+    refine hUc.isPreconnected.eq_or_eq_neg_of_sq_eq
+      (continuousOn_id.mul (hxd.deriv hUo).continuousOn) continuousOn_const (fun z hz ↦ ?_)
+      fun _ ↦ one_ne_zero
+    simpa using hsq z hz
+  rcases hsign with h1 | h1
+  · exact ⟨1, one_pow 2, fun z hz ↦ h1 hz⟩
+  · exact ⟨-1, neg_one_sq, fun z hz ↦ h1 hz⟩
+
+/-- If `z x' = σ` near a point `ζ` of the circle and `x → 0` at `ζ`, then `x = σ log (z / ζ)`. -/
+private lemma eqOn_mul_log_of_mul_deriv_eq {U : Set ℂ} (hUo : IsOpen U) (hUc : IsPreconnected U)
+    {ζ σ : ℂ} (hζ : ‖ζ‖ = 1) {r : ℝ} (hr : r ≤ 1) (hr0 : 0 < r) (hUr : U ⊆ ball ζ r)
+    (hU0 : ∀ z ∈ U, z ≠ 0) (hζcl : ζ ∈ closure U) {x : ℂ → ℂ} (hx : DifferentiableOn ℂ x U)
+    (hσx : ∀ z ∈ U, z * deriv x z = σ) (hx0 : Tendsto x (𝓝[U] ζ) (𝓝 0)) :
+    EqOn x (fun z ↦ σ * log (z / ζ)) U := by
+  have hζ0 : ζ ≠ 0 := (mem_closedBall_sdiff_of_norm_eq_one hζ).2
+  have hlogd : ∀ z ∈ U, HasDerivAt (fun z ↦ log (z / ζ)) z⁻¹ z := by
+    intro z hz
+    refine (((hasDerivAt_id z).div_const ζ).clog
+      (div_mem_slitPlane hζ hr (hUr hz))).congr_deriv ?_
+    have hz0 : z ≠ 0 := hU0 z hz
+    simp only [id_eq]
+    field_simp
+  set f : ℂ → ℂ := fun z ↦ x z - σ * log (z / ζ)
+  have hfd : ∀ z ∈ U, HasDerivAt f (deriv x z - σ * z⁻¹) z := fun z hz ↦
+    (hx.differentiableAt (hUo.mem_nhds hz)).hasDerivAt.sub ((hlogd z hz).const_mul σ)
+  obtain ⟨κ, hκ⟩ := hUo.exists_is_const_of_deriv_eq_zero hUc
+    (fun z hz ↦ (hfd z hz).differentiableAt.differentiableWithinAt) fun z hz ↦ by
+      have hz0 : z ≠ 0 := hU0 z hz
+      rw [(hfd z hz).deriv, ← hσx z hz]
+      simp [hz0, mul_comm z]
+  have : NeBot (𝓝[U] ζ) := mem_closure_iff_nhdsWithin_neBot.1 hζcl
+  have hlog : Tendsto (fun z ↦ log (z / ζ)) (𝓝[U] ζ) (𝓝 0) := by
+    have h1 := (continuousAt_log_div hζ hr (mem_ball_self hr0)).tendsto.mono_left
+      (nhdsWithin_le_nhds (s := U))
+    rwa [div_self hζ0, log_one] at h1
+  have hκ0 : κ = 0 := by
+    have h1 : Tendsto f (𝓝[U] ζ) (𝓝 (0 - σ * 0)) := hx0.sub (hlog.const_mul σ)
+    rw [mul_zero, sub_zero] at h1
+    refine tendsto_nhds_unique (tendsto_const_nhds.congr' ?_) h1
+    filter_upwards [self_mem_nhdsWithin] with z hz
+    exact (hκ z hz).symm
+  intro z hz
+  have := hκ z hz
+  rw [hκ0] at this
+  exact sub_eq_zero.1 this
 
 namespace IsGoluzinMap
 
@@ -298,13 +439,8 @@ private lemma mem_omitted_of_norm_eq_one (h : IsGoluzinMap E P F c)
   rw [← h.image_sphere hcont]
   exact mem_image_of_mem F (mem_sphere_zero_iff_norm.2 hζ)
 
-/-- A point of the circle is in the closed punctured disc. -/
-private lemma mem_closedBall_sdiff_of_norm_eq_one {ζ : ℂ} (hζ : ‖ζ‖ = 1) :
-    ζ ∈ closedBall (0 : ℂ) 1 \ {0} := by
-  refine ⟨mem_closedBall_zero_iff.2 hζ.le, fun h0 ↦ ?_⟩
-  rw [mem_singleton_iff] at h0
-  simp [h0] at hζ
-
+/-- Near a point `ζ₀` of the circle the local coordinate at `F ζ₀` is the square of the
+logarithm: `S (F z) = (log (z / ζ₀))²`. -/
 theorem eventually_eq_log_sq (h : IsGoluzinMap E P F c)
     (hcont : ContinuousOn F (closedBall 0 1 \ {0})) {ζ₀ : ℂ} (hζ : ‖ζ₀‖ = 1) {S : ℂ → ℂ}
     (hS : AnalyticAt ℂ S (F ζ₀)) (hS0 : S (F ζ₀) = 0)
@@ -319,23 +455,17 @@ theorem eventually_eq_log_sq (h : IsGoluzinMap E P F c)
   obtain ⟨ρ, hρ, hρS⟩ := Metric.eventually_nhds_iff_ball.1
     (hS.eventually_analyticAt.and (hSd.and hne))
   -- a disc around `ζ₀` that is sent into the disc around `w₀`
-  have hF : ∀ᶠ z in 𝓝[closedBall 0 1 \ {0}] ζ₀, F z ∈ ball w₀ ρ :=
-    (hcont ζ₀ hζmem).tendsto (ball_mem_nhds _ hρ)
-  obtain ⟨r₁, hr₁, hr₁F⟩ := Metric.mem_nhdsWithin_iff.1 hF
-  set r := min r₁ (1 / 2)
-  have hr0 : 0 < r := lt_min hr₁ (by norm_num)
-  have hr2 : r ≤ 1 / 2 := min_le_right _ _
+  obtain ⟨r, hr0, hr2, hsub, hrF⟩ := exists_radius_mapsTo hcont hζ hρ
+  have hr1 : r ≤ 1 := hr2.trans (by norm_num)
   set U := ball (0 : ℂ) 1 ∩ ball ζ₀ r
   have hUo : IsOpen U := isOpen_ball.inter isOpen_ball
   have hUc : Convex ℝ U := (convex_ball _ _).inter (convex_ball _ _)
-  have hUD : U ⊆ ball 0 1 \ {0} := fun z hz ↦
-    ⟨hz.1, ne_zero_of_mem_ball_of_norm_eq_one hζ (hr2.trans (by norm_num)) hz.2⟩
+  have hUsub : U ⊆ closedBall 0 1 ∩ ball ζ₀ r := inter_subset_inter_left _ ball_subset_closedBall
+  have hUD : U ⊆ ball 0 1 \ {0} := fun z hz ↦ ⟨hz.1, (hsub (hUsub hz)).2⟩
   have hζcl : ζ₀ ∈ closure U :=
     closedBall_inter_subset_closure ζ₀ r ⟨hζmem.1, mem_ball_self hr0⟩
   have hUne : U.Nonempty := closure_nonempty_iff.1 ⟨ζ₀, hζcl⟩
-  have hUρ : ∀ z ∈ U, F z ∈ ball w₀ ρ := fun z hz ↦
-    hr₁F ⟨ball_subset_ball (min_le_left _ _) hz.2,
-      ball_subset_closedBall hz.1, (hUD hz).2⟩
+  have hUρ : ∀ z ∈ U, F z ∈ ball w₀ ρ := fun z hz ↦ hrF (hUsub hz)
   have hFU : DifferentiableOn ℂ F U := h.toIsExteriorMap.differentiableOn.mono hUD
   set y : ℂ → ℂ := fun z ↦ S (F z)
   have hyd : ∀ z ∈ U, HasDerivAt y (deriv S (F z) * deriv F z) z := fun z hz ↦
@@ -345,8 +475,9 @@ theorem eventually_eq_log_sq (h : IsGoluzinMap E P F c)
     intro z hz
     have hFz : F z ≠ w₀ := fun hc ↦ hw₀O (hc ▸ mem_image_of_mem F (hUD hz))
     exact ((hρS _ (hUρ z hz)).2.2 hFz).1
-  have hode : ∀ z ∈ U, (z * (deriv S (F z) * deriv F z)) ^ 2 = 4 * y z := by
+  have hode : ∀ z ∈ U, (z * deriv y z) ^ 2 = 4 * y z := by
     intro z hz
+    rw [(hyd z hz).deriv]
     have hA : ∏ a ∈ E, (F z - a) ≠ 0 := Finset.prod_ne_zero_iff.2 fun a ha ↦
       sub_ne_zero.2 fun hc ↦ h.subset ha (hc ▸ mem_image_of_mem F (hUD hz))
     have h1 := h.ode z (hUD hz)
@@ -356,65 +487,8 @@ theorem eventually_eq_log_sq (h : IsGoluzinMap E P F c)
     refine mul_left_cancel₀ hP ?_
     change _ = P.eval (F z) * (4 * S (F z))
     linear_combination h2
-  -- a holomorphic square root of `y`
-  obtain ⟨L, hL, hLeq⟩ := TauCeti.exists_differentiableOn_eqOn_exp_comp
-    (hUc.isSimplyConnected hUne) hUo (g := y)
-    (fun z hz ↦ (hyd z hz).differentiableAt.differentiableWithinAt)
-    fun ⟨z, hz, h0⟩ ↦ hy0 z hz h0
-  set x : ℂ → ℂ := fun z ↦ cexp (L z / 2) with hx
-  have hxd : DifferentiableOn ℂ x U := (hL.div_const 2).cexp
-  have hxy : ∀ z ∈ U, x z ^ 2 = y z := by
-    intro z hz
-    rw [← hLeq hz, hx, Function.comp_apply, ← Complex.exp_natCast_mul, Nat.cast_ofNat,
-      mul_div_cancel₀ _ two_ne_zero]
-  have hsq : ∀ z ∈ U, (z * deriv x z) ^ 2 = 1 := by
-    intro z hz
-    have hxz := (hxd.differentiableAt (hUo.mem_nhds hz)).hasDerivAt
-    have h1 : deriv S (F z) * deriv F z = 2 * x z * deriv x z := by
-      have h2 : HasDerivAt y (2 * x z * deriv x z) z := by
-        refine ((hxz.pow 2).congr_of_eventuallyEq ?_).congr_deriv (by simp)
-        filter_upwards [hUo.mem_nhds hz] with t ht
-        exact (hxy t ht).symm
-      exact (hyd z hz).unique h2
-    have h3 := hode z hz
-    rw [h1, ← hxy z hz] at h3
-    refine mul_left_cancel₀ (pow_ne_zero 2 (exp_ne_zero (L z / 2))) ?_
-    change x z ^ 2 * _ = x z ^ 2 * 1
-    linear_combination h3 / 4
-  have hsign : EqOn (fun z ↦ z * deriv x z) 1 U ∨ EqOn (fun z ↦ z * deriv x z) (-1) U := by
-    refine hUc.isPreconnected.eq_or_eq_neg_of_sq_eq
-      (continuousOn_id.mul (hxd.deriv hUo).continuousOn) continuousOn_const (fun z hz ↦ ?_)
-      fun _ ↦ one_ne_zero
-    simpa using hsq z hz
-  obtain ⟨σ, hσ, hσx⟩ : ∃ σ : ℂ, σ ^ 2 = 1 ∧ ∀ z ∈ U, z * deriv x z = σ := by
-    rcases hsign with h1 | h1
-    · exact ⟨1, one_pow 2, fun z hz ↦ h1 hz⟩
-    · exact ⟨-1, neg_one_sq, fun z hz ↦ h1 hz⟩
-  -- compare with the logarithm
-  have hslit : ∀ z ∈ ball ζ₀ r, z / ζ₀ ∈ slitPlane := fun z hz ↦
-    mem_slitPlane_of_norm_sub_one_lt
-      ((norm_div_sub_one_lt hζ hz).trans_le (hr2.trans (by norm_num)))
-  have hζ0 : ζ₀ ≠ 0 := hζmem.2
-  have hlogd : ∀ z ∈ U, HasDerivAt (fun z ↦ log (z / ζ₀)) z⁻¹ z := by
-    intro z hz
-    refine (((hasDerivAt_id z).div_const ζ₀).clog (hslit z hz.2)).congr_deriv ?_
-    have hz0 : z ≠ 0 := (hUD hz).2
-    simp only [id_eq]
-    field_simp
-  set f : ℂ → ℂ := fun z ↦ x z - σ * log (z / ζ₀)
-  have hfd : ∀ z ∈ U, HasDerivAt f (deriv x z - σ * z⁻¹) z := fun z hz ↦
-    (hxd.differentiableAt (hUo.mem_nhds hz)).hasDerivAt.sub ((hlogd z hz).const_mul σ)
-  obtain ⟨κ, hκ⟩ := hUo.exists_is_const_of_deriv_eq_zero hUc.isPreconnected
-    (fun z hz ↦ (hfd z hz).differentiableAt.differentiableWithinAt) fun z hz ↦ by
-      have hz0 : z ≠ 0 := (hUD hz).2
-      rw [(hfd z hz).deriv, ← hσx z hz]
-      simp [hz0, mul_comm z]
-  have : NeBot (𝓝[U] ζ₀) := mem_closure_iff_nhdsWithin_neBot.1 hζcl
-  have hlog : Tendsto (fun z ↦ log (z / ζ₀)) (𝓝[U] ζ₀) (𝓝 0) := by
-    have h1 : ContinuousAt (fun z ↦ log (z / ζ₀)) ζ₀ :=
-      (continuousAt_id.div_const ζ₀).clog (hslit ζ₀ (mem_ball_self hr0))
-    have h2 := h1.tendsto.mono_left (nhdsWithin_le_nhds (s := U))
-    rwa [div_self hζ0, log_one] at h2
+  obtain ⟨x, hxd, hxy, σ, hσ, hσx⟩ := exists_sqrt_of_mul_deriv_sq hUo hUc hUne
+    (fun z hz ↦ (hyd z hz).differentiableAt.differentiableWithinAt) hy0 hode
   have hFlim : Tendsto F (𝓝[U] ζ₀) (𝓝 w₀) :=
     (hcont ζ₀ hζmem).mono_left (nhdsWithin_mono _ fun z hz ↦
       ⟨ball_subset_closedBall (hUD hz).1, (hUD hz).2⟩)
@@ -428,33 +502,20 @@ theorem eventually_eq_log_sq (h : IsGoluzinMap E P F c)
     rw [tendsto_zero_iff_norm_tendsto_zero]
     have h3 := h1.norm.sqrt
     simpa using h3
-  have hκ0 : κ = 0 := by
-    have h1 : Tendsto f (𝓝[U] ζ₀) (𝓝 (0 - σ * 0)) := hx0.sub (hlog.const_mul σ)
-    rw [mul_zero, sub_zero] at h1
-    refine tendsto_nhds_unique (tendsto_const_nhds.congr' ?_) h1
-    filter_upwards [self_mem_nhdsWithin] with z hz
-    exact (hκ z hz).symm
+  have hlog := eqOn_mul_log_of_mul_deriv_eq hUo hUc.isPreconnected hζ hr1 hr0 inter_subset_right
+    (fun z hz ↦ (hUD hz).2) hζcl hxd hσx hx0
   have hU_eq : EqOn (fun z ↦ S (F z)) (fun z ↦ log (z / ζ₀) ^ 2) U := by
     intro z hz
-    have h1 : x z = σ * log (z / ζ₀) := by
-      have := hκ z hz
-      rw [hκ0] at this
-      exact sub_eq_zero.1 this
     change y z = _
-    rw [← hxy z hz, h1, mul_pow, hσ, one_mul]
+    rw [← hxy z hz, hlog hz, mul_pow, hσ, one_mul]
   -- extend to the closed disc by continuity
   have hclosed : EqOn (fun z ↦ S (F z)) (fun z ↦ log (z / ζ₀) ^ 2)
       (closedBall 0 1 ∩ ball ζ₀ r) := by
-    have hsub : closedBall (0 : ℂ) 1 ∩ ball ζ₀ r ⊆ closedBall 0 1 \ {0} := fun z hz ↦
-      ⟨hz.1, ne_zero_of_mem_ball_of_norm_eq_one hζ (hr2.trans (by norm_num)) hz.2⟩
-    refine hU_eq.of_subset_closure ?_ ?_ (inter_subset_inter_left _ ball_subset_closedBall)
-      (closedBall_inter_subset_closure ζ₀ r)
+    refine hU_eq.of_subset_closure ?_ ?_ hUsub (closedBall_inter_subset_closure ζ₀ r)
     · intro z hz
-      have h1 : F z ∈ ball w₀ ρ :=
-        hr₁F ⟨ball_subset_ball (min_le_left _ _) hz.2, hsub hz⟩
-      exact (hρS _ h1).1.continuousAt.comp_continuousWithinAt ((hcont z (hsub hz)).mono hsub)
+      exact (hρS _ (hrF hz)).1.continuousAt.comp_continuousWithinAt ((hcont z (hsub hz)).mono hsub)
     · intro z hz
-      exact (((continuousAt_id.div_const ζ₀).clog (hslit z hz.2)).pow 2).continuousWithinAt
+      exact ((continuousAt_log_div hζ hr1 hz.2).pow 2).continuousWithinAt
   filter_upwards [inter_mem_nhdsWithin (closedBall (0 : ℂ) 1) (ball_mem_nhds ζ₀ hr0)] with z hz
   exact hclosed hz
 
@@ -502,34 +563,24 @@ theorem finite_preimage (h : IsGoluzinMap E P F c)
   obtain ⟨ζ, hζt, hξζ⟩ := mem_iUnion₂.1 (hcov hξ)
   exact (hrZ ζ (ht ζ hζt) ξ hξ hξζ) ▸ hζt
 
-/-- The number of points of the circle with a given value. -/
-theorem ncard_preimage (h : IsGoluzinMap E P F c)
-    (hcont : ContinuousOn F (closedBall 0 1 \ {0})) {w : ℂ} (hw : w ∈ omitted F) :
-    {ζ ∈ sphere (0 : ℂ) 1 | F ζ = w}.ncard = localOrder E P w := by
+/-- Every value is taken by `F` on the closed punctured disc. -/
+private lemma mem_image_closedBall_sdiff (h : IsGoluzinMap E P F c)
+    (hcont : ContinuousOn F (closedBall 0 1 \ {0})) (v : ℂ) :
+    v ∈ F '' (closedBall 0 1 \ {0}) := by
+  by_cases hvO : v ∈ omitted F
+  · rw [← h.image_sphere hcont] at hvO
+    exact image_mono (fun z hz ↦
+      mem_closedBall_sdiff_of_norm_eq_one (mem_sphere_zero_iff_norm.1 hz)) hvO
+  · rw [omitted, notMem_compl_iff] at hvO
+    exact image_mono (sdiff_subset_sdiff_left ball_subset_closedBall) hvO
+
+/-- Values near an omitted value `w` are only taken near the preimages of `w` on the circle. -/
+private lemma eventually_preimage_near (h : IsGoluzinMap E P F c)
+    (hcont : ContinuousOn F (closedBall 0 1 \ {0})) {w : ℂ} (hw : w ∈ omitted F) {ρ : ℝ}
+    (hρ0 : 0 < ρ) :
+    ∀ᶠ v in 𝓝 w, ∀ z ∈ closedBall (0 : ℂ) 1 \ {0}, F z = v →
+      ∃ ζ ∈ {ζ ∈ sphere (0 : ℂ) 1 | F ζ = w}, z ∈ ball ζ ρ := by
   set Z := {ζ ∈ sphere (0 : ℂ) 1 | F ζ = w}
-  have hZfin : Z.Finite := h.finite_preimage hcont w
-  have hZ1 : ∀ ζ ∈ Z, ‖ζ‖ = 1 := fun ζ hζ ↦ mem_sphere_zero_iff_norm.1 hζ.1
-  obtain ⟨S, hS, hS0, hSo, hSd⟩ := exists_localCoordinate E h.monic.ne_zero w
-  have hloc : ∀ ζ ∈ Z, ∃ r > 0, ∀ z ∈ closedBall (0 : ℂ) 1, z ∈ ball ζ r →
-      S (F z) = log (z / ζ) ^ 2 := fun ζ hζ ↦
-    h.exists_radius_eq_log_sq hcont (hZ1 ζ hζ) hζ.2 hS hS0 hSo hSd
-  -- disjoint discs around the preimages
-  have hρ : ∀ᶠ ρ in 𝓝[>] (0 : ℝ), ∀ ζ ∈ Z, (∀ z ∈ closedBall (0 : ℂ) 1, z ∈ ball ζ ρ →
-      S (F z) = log (z / ζ) ^ 2) ∧ ρ ≤ 1 / 2 ∧ ∀ ξ ∈ Z, ξ ≠ ζ → 2 * ρ ≤ dist ζ ξ := by
-    refine (eventually_all_finite hZfin).2 fun ζ hζ ↦ ?_
-    obtain ⟨r, hr, hrS⟩ := hloc ζ hζ
-    have h1 : ∀ᶠ ρ in 𝓝[>] (0 : ℝ), ρ < r ∧ ρ < 1 / 2 :=
-      nhdsWithin_le_nhds ((eventually_lt_nhds hr).and (eventually_lt_nhds (by norm_num)))
-    have h2 : ∀ᶠ ρ in 𝓝[>] (0 : ℝ), ∀ ξ ∈ Z, ξ ≠ ζ → 2 * ρ ≤ dist ζ ξ := by
-      refine (eventually_all_finite hZfin).2 fun ξ _ ↦ ?_
-      by_cases hξ : ξ = ζ
-      · exact Eventually.of_forall fun _ hc ↦ absurd hξ hc
-      have h3 : 0 < dist ζ ξ / 2 := half_pos (dist_pos.2 (Ne.symm hξ))
-      filter_upwards [nhdsWithin_le_nhds (eventually_lt_nhds h3)] with ρ hρ _
-      linarith
-    filter_upwards [h1, h2] with ρ h3 h4
-    exact ⟨fun z hz hzρ ↦ hrS z hz (ball_subset_ball h3.1.le hzρ), h3.2.le, h4⟩
-  obtain ⟨ρ, hρZ, hρ0⟩ := (hρ.and self_mem_nhdsWithin).exists
   -- `F` is large near the origin
   obtain ⟨ε, hε, hεF⟩ : ∃ ε > 0, ∀ z : ℂ, z ≠ 0 → ‖z‖ < ε → F z ∉ ball w 1 := by
     have h1 : ∀ᶠ z in 𝓝[≠] (0 : ℂ), F z ∉ ball w 1 :=
@@ -537,7 +588,6 @@ theorem ncard_preimage (h : IsGoluzinMap E P F c)
         (Bornology.isBounded_def.1 (isBounded_ball (x := w) (r := 1)))
     obtain ⟨ε, hε, hεF⟩ := Metric.mem_nhdsWithin_iff.1 h1
     exact ⟨ε, hε, fun z hz hzε ↦ hεF ⟨mem_ball_zero_iff.2 hzε, hz⟩⟩
-  -- values near `w` are only taken near the preimages
   set K := (closedBall (0 : ℂ) 1 \ ball 0 ε) \ ⋃ ζ ∈ Z, ball ζ ρ
   have hKc : IsCompact K :=
     ((isCompact_closedBall _ _).diff isOpen_ball).diff
@@ -553,44 +603,86 @@ theorem ncard_preimage (h : IsGoluzinMap E P F c)
       exact hz.2 (mem_iUnion₂.2 ⟨z, hzZ, mem_ball_self hρ0⟩)
     · exact hw (hzw ▸ mem_image_of_mem F ⟨mem_ball_zero_iff.2 h1, (hKsub hz).2⟩)
   have hFK : IsClosed (F '' K) := (hKc.image_of_continuousOn (hcont.mono hKsub)).isClosed
+  have h1 : ∀ᶠ v in 𝓝 w, v ∉ F '' K := hFK.isOpen_compl.eventually_mem hwK
+  filter_upwards [h1, ball_mem_nhds w one_pos] with v hvK hv1 z hz hzv
+  have hzε : z ∉ ball (0 : ℂ) ε := fun hc ↦
+    hεF z hz.2 (mem_ball_zero_iff.1 hc) (hzv ▸ hv1)
+  by_contra hc
+  exact hvK ⟨z, ⟨⟨hz.1, hzε⟩, fun hmem ↦ hc (by simpa using mem_iUnion₂.1 hmem)⟩, hzv⟩
+
+/-- The point `ζ e^{-t}`, `t > 0`, is in the punctured disc. -/
+private lemma mul_cexp_neg_mem {ζ : ℂ} (hζ : ‖ζ‖ = 1) {t : ℝ} (ht : 0 < t) :
+    ζ * cexp (-(t : ℂ)) ∈ ball (0 : ℂ) 1 \ {0} := by
+  refine ⟨mem_ball_zero_iff.2 ?_,
+    mul_ne_zero (mem_closedBall_sdiff_of_norm_eq_one hζ).2 (exp_ne_zero _)⟩
+  rw [norm_mul, hζ, one_mul, ← Complex.ofReal_neg, Complex.norm_exp_ofReal]
+  exact Real.exp_lt_one_iff.2 (neg_lt_zero.2 ht)
+
+/-- For small `x > 0` the points `ζ e^{-√x}` are near `ζ` and are sent near `F ζ`. -/
+private lemma eventually_radial_mem {F : ℂ → ℂ} (hcont : ContinuousOn F (closedBall 0 1 \ {0}))
+    {ζ : ℂ} (hζ : ‖ζ‖ = 1) {ρ r : ℝ} (hρ : 0 < ρ) (hr : 0 < r) :
+    ∀ᶠ x : ℝ in 𝓝[>] 0, ζ * cexp (-(√x : ℂ)) ∈ ball ζ ρ ∧
+      F (ζ * cexp (-(√x : ℂ))) ∈ ball (F ζ) r := by
+  have hpt : Tendsto (fun x : ℝ ↦ ζ * cexp (-(√x : ℂ))) (𝓝[>] 0) (𝓝 ζ) := by
+    have h1 : Continuous fun x : ℝ ↦ ζ * cexp (-(√x : ℂ)) := by fun_prop
+    exact (h1.tendsto' 0 ζ (by simp)).mono_left nhdsWithin_le_nhds
+  have h2 : Tendsto (fun x : ℝ ↦ ζ * cexp (-(√x : ℂ))) (𝓝[>] 0)
+      (𝓝[closedBall 0 1 \ {0}] ζ) := by
+    refine tendsto_nhdsWithin_iff.2 ⟨hpt, ?_⟩
+    filter_upwards [self_mem_nhdsWithin] with x hx
+    have := mul_cexp_neg_mem hζ (Real.sqrt_pos.2 hx)
+    exact ⟨ball_subset_closedBall this.1, this.2⟩
+  have h3 := (hcont ζ (mem_closedBall_sdiff_of_norm_eq_one hζ)).tendsto.comp h2
+  exact (hpt.eventually_mem (ball_mem_nhds ζ hρ)).and (h3 (ball_mem_nhds _ hr))
+
+/-- If `log² (z / ζ) = x > 0` and `z` is in the closed disc, then `z = ζ e^{-√x}`. -/
+private lemma eq_mul_cexp_neg_sqrt {ζ z : ℂ} (hζ : ‖ζ‖ = 1) (hz : ‖z‖ ≤ 1) (hz0 : z ≠ 0) {x : ℝ}
+    (hx : 0 < x) (h : log (z / ζ) ^ 2 = x) : z = ζ * cexp (-(√x : ℂ)) := by
+  have hζ0 : ζ ≠ 0 := (mem_closedBall_sdiff_of_norm_eq_one hζ).2
+  have hre : (log (z / ζ)).re ≤ 0 := by
+    rw [log_re, norm_div, hζ, div_one]
+    exact Real.log_nonpos (norm_nonneg _) hz
+  have hsqrt : (√x : ℂ) ^ 2 = x := by rw [← Complex.ofReal_pow, Real.sq_sqrt hx.le]
+  have h2 : log (z / ζ) = -(√x : ℂ) := by
+    rcases sq_eq_sq_iff_eq_or_eq_neg.1 (h.trans hsqrt.symm) with h3 | h3
+    · rw [h3, Complex.ofReal_re] at hre
+      exact absurd hre (not_le.2 (Real.sqrt_pos.2 hx))
+    · exact h3
+  rw [← h2, exp_log (div_ne_zero hz0 hζ0), mul_div_cancel₀ _ hζ0]
+
+/-- The number of points of the circle with a given value `w` is `localOrder E P w`. -/
+theorem ncard_preimage (h : IsGoluzinMap E P F c)
+    (hcont : ContinuousOn F (closedBall 0 1 \ {0})) {w : ℂ} (hw : w ∈ omitted F) :
+    {ζ ∈ sphere (0 : ℂ) 1 | F ζ = w}.ncard = localOrder E P w := by
+  set Z := {ζ ∈ sphere (0 : ℂ) 1 | F ζ = w}
+  have hZfin : Z.Finite := h.finite_preimage hcont w
+  have hZ1 : ∀ ζ ∈ Z, ‖ζ‖ = 1 := fun ζ hζ ↦ mem_sphere_zero_iff_norm.1 hζ.1
+  obtain ⟨S, hS, hS0, hSo, hSd⟩ := exists_localCoordinate E h.monic.ne_zero w
+  -- a common radius of discs around the preimages
+  have hρ : ∀ᶠ ρ in 𝓝[>] (0 : ℝ), ∀ ζ ∈ Z, ∀ z ∈ closedBall (0 : ℂ) 1, z ∈ ball ζ ρ →
+      S (F z) = log (z / ζ) ^ 2 := by
+    refine (eventually_all_finite hZfin).2 fun ζ hζ ↦ ?_
+    obtain ⟨r, hr, hrS⟩ := h.exists_radius_eq_log_sq hcont (hZ1 ζ hζ) hζ.2 hS hS0 hSo hSd
+    filter_upwards [nhdsWithin_le_nhds (eventually_lt_nhds hr)] with ρ hρ z hz hzρ
+    exact hrS z hz (ball_subset_ball hρ.le hzρ)
+  obtain ⟨ρ, hρZ, hρ0⟩ := (hρ.and self_mem_nhdsWithin).exists
   -- a disc around `w`
   have hne := eventually_ne_zero_of_ode h.monic.ne_zero hS hSo hSd
   rw [eventually_nhdsWithin_iff] at hne
   obtain ⟨r, hr, hrS⟩ := Metric.nhds_basis_closedBall.eventually_iff.1
-    (hS.eventually_analyticAt.and (hne.and ((hFK.isOpen_compl.eventually_mem hwK).and
-      (ball_mem_nhds w one_pos))))
+    (hS.eventually_analyticAt.and (hne.and (h.eventually_preimage_near hcont hw hρ0)))
   obtain ⟨δ, hδ, hcount⟩ := TauCeti.localDegree_card (f := S) (z₀ := w) hr
     (fun x hx ↦ (hrS hx).1)
     (fun x hx hxw ↦ hS0 ▸ ((hrS hx).2.1 hxw).1)
     (fun x hx hxw ↦ ((hrS (ball_subset_closedBall hx)).2.1 hxw).2)
   -- the points over a small positive value
-  set p : ℝ → ℂ → ℂ := fun x ζ ↦ ζ * cexp (-(√x : ℂ)) with hp
-  have hpnorm : ∀ x : ℝ, 0 < x → ∀ ζ ∈ Z, ‖p x ζ‖ < 1 := by
-    intro x hx ζ hζ
-    rw [hp, norm_mul, hZ1 ζ hζ, one_mul, ← Complex.ofReal_neg, Complex.norm_exp_ofReal]
-    exact Real.exp_lt_one_iff.2 (neg_lt_zero.2 (Real.sqrt_pos.2 hx))
-  have hpt : ∀ ζ : ℂ, Tendsto (fun x ↦ p x ζ) (𝓝[>] 0) (𝓝 ζ) := by
-    intro ζ
-    have h1 : Continuous fun x ↦ p x ζ := by
-      simp only [hp]
-      fun_prop
-    have h2 := h1.tendsto 0
-    have h3 : p 0 ζ = ζ := by simp [hp]
-    rw [h3] at h2
-    exact h2.mono_left nhdsWithin_le_nhds
+  set p : ℝ → ℂ → ℂ := fun x ζ ↦ ζ * cexp (-(√x : ℂ))
+  have hpmem : ∀ x : ℝ, 0 < x → ∀ ζ ∈ Z, p x ζ ∈ ball (0 : ℂ) 1 \ {0} := fun x hx ζ hζ ↦
+    mul_cexp_neg_mem (hZ1 ζ hζ) (Real.sqrt_pos.2 hx)
   have hev : ∀ᶠ x in 𝓝[>] (0 : ℝ), ∀ ζ ∈ Z, p x ζ ∈ ball ζ ρ ∧ F (p x ζ) ∈ ball w r := by
     refine (eventually_all_finite hZfin).2 fun ζ hζ ↦ ?_
-    have h1 : ∀ᶠ x in 𝓝[>] (0 : ℝ), p x ζ ∈ ball ζ ρ := hpt ζ (ball_mem_nhds ζ hρ0)
-    have hζmem := mem_closedBall_sdiff_of_norm_eq_one (hZ1 ζ hζ)
-    have h2 : Tendsto (fun x ↦ p x ζ) (𝓝[>] 0) (𝓝[closedBall 0 1 \ {0}] ζ) := by
-      refine tendsto_nhdsWithin_iff.2 ⟨hpt ζ, ?_⟩
-      filter_upwards [self_mem_nhdsWithin] with x hx
-      exact ⟨mem_closedBall_zero_iff.2 (hpnorm x hx ζ hζ).le,
-        mul_ne_zero hζmem.2 (exp_ne_zero _)⟩
-    have h3 := (hcont ζ hζmem).tendsto.comp h2
-    rw [hζ.2] at h3
-    filter_upwards [h1, h3 (ball_mem_nhds w hr)] with x h4 h5
-    exact ⟨h4, h5⟩
+    have h1 := eventually_radial_mem hcont (hZ1 ζ hζ) hρ0 hr
+    rwa [hζ.2] at h1
   have hxδ : ∀ᶠ x in 𝓝[>] (0 : ℝ), x < δ := nhdsWithin_le_nhds (eventually_lt_nhds hδ)
   obtain ⟨x, ⟨hxZ, hxδ'⟩, hx0⟩ := ((hev.and hxδ).and self_mem_nhdsWithin).exists
   have hx0' : (x : ℂ) ≠ S w := by
@@ -606,48 +698,22 @@ theorem ncard_preimage (h : IsGoluzinMap E P F c)
     constructor
     · rintro ⟨hvr, hvx⟩
       have hv := hrS (ball_subset_closedBall hvr)
-      obtain ⟨z, hz, hzv⟩ : v ∈ F '' (closedBall 0 1 \ {0}) := by
-        by_cases hvO : v ∈ omitted F
-        · rw [← h.image_sphere hcont] at hvO
-          exact image_mono (fun z hz ↦
-            mem_closedBall_sdiff_of_norm_eq_one (mem_sphere_zero_iff_norm.1 hz)) hvO
-        · rw [omitted, notMem_compl_iff] at hvO
-          exact image_mono (sdiff_subset_sdiff_left ball_subset_closedBall) hvO
-      have hzε : z ∉ ball (0 : ℂ) ε := fun hc ↦
-        hεF z hz.2 (mem_ball_zero_iff.1 hc) (hzv ▸ hv.2.2.2)
-      have hzK : z ∉ K := fun hc ↦ hv.2.2.1 (hzv ▸ mem_image_of_mem F hc)
-      obtain ⟨ζ, hζ, hzζ⟩ : ∃ ζ ∈ Z, z ∈ ball ζ ρ := by
-        by_contra hc
-        exact hzK ⟨⟨hz.1, hzε⟩, fun hmem ↦ hc (by simpa using mem_iUnion₂.1 hmem)⟩
-      have h1 := (hρZ ζ hζ).1 z hz.1 hzζ
-      rw [hzv, hvx, ← hsqrt] at h1
-      have hζ0 : ζ ≠ 0 := (mem_closedBall_sdiff_of_norm_eq_one (hZ1 ζ hζ)).2
-      have hzζ0 : z / ζ ≠ 0 := div_ne_zero hz.2 hζ0
-      have hre : (log (z / ζ)).re ≤ 0 := by
-        rw [log_re, norm_div, hZ1 ζ hζ, div_one]
-        exact Real.log_nonpos (norm_nonneg _) (mem_closedBall_zero_iff.1 hz.1)
-      have h2 : log (z / ζ) = -(√x : ℂ) := by
-        rcases sq_eq_sq_iff_eq_or_eq_neg.1 h1.symm with h3 | h3
-        · rw [h3, Complex.ofReal_re] at hre
-          exact absurd hre (not_le.2 (Real.sqrt_pos.2 hx0))
-        · exact h3
-      refine ⟨ζ, hζ, ?_⟩
-      have h3 : p x ζ = z := by
-        simp only [hp]
-        rw [← h2, exp_log hzζ0, mul_div_cancel₀ _ hζ0]
-      simp only [h3, hzv]
+      obtain ⟨z, hz, hzv⟩ := h.mem_image_closedBall_sdiff hcont v
+      obtain ⟨ζ, hζ, hzζ⟩ := hv.2.2 z hz hzv
+      have h1 := hρZ ζ hζ z hz.1 hzζ
+      rw [hzv, hvx] at h1
+      have h2 : p x ζ = z :=
+        (eq_mul_cexp_neg_sqrt (hZ1 ζ hζ) (mem_closedBall_zero_iff.1 hz.1) hz.2 hx0 h1.symm).symm
+      exact ⟨ζ, hζ, (congrArg F h2).trans hzv⟩
     · rintro ⟨ζ, hζ, rfl⟩
       refine ⟨(hxZ ζ hζ).2, ?_⟩
-      rw [(hρZ ζ hζ).1 (p x ζ) (mem_closedBall_zero_iff.2 (hpnorm x hx0 ζ hζ).le) (hxZ ζ hζ).1]
+      rw [hρZ ζ hζ (p x ζ) (ball_subset_closedBall (hpmem x hx0 ζ hζ).1) (hxZ ζ hζ).1]
       have hζ0 : ζ ≠ 0 := (mem_closedBall_sdiff_of_norm_eq_one (hZ1 ζ hζ)).2
       have h1 : p x ζ / ζ = cexp (-(√x : ℂ)) := mul_div_cancel_left₀ _ hζ0
       rw [h1, log_exp (by simp [Real.pi_pos]) (by simp [Real.pi_pos.le]), neg_sq, hsqrt]
   have hinj : InjOn (fun ζ ↦ F (p x ζ)) Z := by
     intro ζ hζ ξ hξ heq
-    have hmem : ∀ η ∈ Z, p x η ∈ ball (0 : ℂ) 1 \ {0} := fun η hη ↦
-      ⟨mem_ball_zero_iff.2 (hpnorm x hx0 η hη),
-        mul_ne_zero (mem_closedBall_sdiff_of_norm_eq_one (hZ1 η hη)).2 (exp_ne_zero _)⟩
-    have h1 : p x ζ = p x ξ := h.injOn (hmem ζ hζ) (hmem ξ hξ) heq
+    have h1 : p x ζ = p x ξ := h.injOn (hpmem x hx0 ζ hζ) (hpmem x hx0 ξ hξ) heq
     exact mul_right_cancel₀ (exp_ne_zero _) h1
   have hord : analyticOrderNatAt (fun v ↦ S v - S w) w = localOrder E P w := by
     simp only [hS0, sub_zero]
@@ -662,38 +728,31 @@ private lemma exists_sign {F : ℂ → ℂ} (hcont : ContinuousOn F (closedBall 
     ∃ σ : ℂ, σ ^ 2 = 1 ∧ ∀ᶠ z in 𝓝[closedBall 0 1] ζ, s (F z) = σ * log (z / ζ) := by
   have hζmem := mem_closedBall_sdiff_of_norm_eq_one hζ
   obtain ⟨ρ, hρ, hρs⟩ := Metric.eventually_nhds_iff_ball.1 hs.eventually_analyticAt
-  have hF : ∀ᶠ z in 𝓝[closedBall 0 1 \ {0}] ζ, F z ∈ ball (F ζ) ρ :=
-    (hcont ζ hζmem).tendsto (ball_mem_nhds _ hρ)
-  obtain ⟨r₁, hr₁, hr₁F⟩ := Metric.mem_nhdsWithin_iff.1 hF
+  obtain ⟨r₁, hr₁, hr₁2, hsub₁, hrF⟩ := exists_radius_mapsTo hcont hζ hρ
   obtain ⟨r₂, hr₂, hr₂s⟩ := Metric.mem_nhdsWithin_iff.1 hsq
-  set r := min (min r₁ r₂) (1 / 2)
-  have hr0 : 0 < r := lt_min (lt_min hr₁ hr₂) (by norm_num)
-  have hr2 : r ≤ 1 / 2 := min_le_right _ _
-  have hrr₁ : r ≤ r₁ := (min_le_left _ _).trans (min_le_left _ _)
-  have hrr₂ : r ≤ r₂ := (min_le_left _ _).trans (min_le_right _ _)
+  set r := min r₁ r₂
+  have hr0 : 0 < r := lt_min hr₁ hr₂
+  have hr1 : r ≤ 1 := (min_le_left _ _).trans (hr₁2.trans (by norm_num))
+  have hrr₁ : closedBall (0 : ℂ) 1 ∩ ball ζ r ⊆ closedBall 0 1 ∩ ball ζ r₁ :=
+    inter_subset_inter_right _ (ball_subset_ball (min_le_left _ _))
+  have hsub : closedBall (0 : ℂ) 1 ∩ ball ζ r ⊆ closedBall 0 1 \ {0} := hrr₁.trans hsub₁
   set U := ball (0 : ℂ) 1 ∩ ball ζ r
-  have hsub : closedBall (0 : ℂ) 1 ∩ ball ζ r ⊆ closedBall 0 1 \ {0} := fun z hz ↦
-    ⟨hz.1, ne_zero_of_mem_ball_of_norm_eq_one hζ (hr2.trans (by norm_num)) hz.2⟩
   have hUsub : U ⊆ closedBall 0 1 ∩ ball ζ r := inter_subset_inter_left _ ball_subset_closedBall
   have hUc : Convex ℝ U := (convex_ball _ _).inter (convex_ball _ _)
-  have hslit : ∀ z ∈ ball ζ r, z / ζ ∈ slitPlane := fun z hz ↦
-    mem_slitPlane_of_norm_sub_one_lt
-      ((norm_div_sub_one_lt hζ hz).trans_le (hr2.trans (by norm_num)))
   have hsF : ContinuousOn (fun z ↦ s (F z)) (closedBall 0 1 ∩ ball ζ r) := fun z hz ↦
-    (hρs _ (hr₁F ⟨ball_subset_ball hrr₁ hz.2, hsub hz⟩)).continuousAt.comp_continuousWithinAt
-      ((hcont z (hsub hz)).mono hsub)
+    (hρs _ (hrF (hrr₁ hz))).continuousAt.comp_continuousWithinAt ((hcont z (hsub hz)).mono hsub)
   have hlog : ContinuousOn (fun z ↦ log (z / ζ)) (closedBall 0 1 ∩ ball ζ r) := fun z hz ↦
-    ((continuousAt_id.div_const ζ).clog (hslit z hz.2)).continuousWithinAt
+    (continuousAt_log_div hζ hr1 hz.2).continuousWithinAt
   have hlog0 : ∀ z ∈ U, log (z / ζ) ≠ 0 := by
     intro z hz h0
-    have h1 := exp_log (slitPlane_ne_zero (hslit z hz.2))
+    have h1 := exp_log (slitPlane_ne_zero (div_mem_slitPlane hζ hr1 hz.2))
     rw [h0, Complex.exp_zero] at h1
     have h2 : z = ζ := (div_eq_one_iff_eq hζmem.2).1 h1.symm
     have h3 := mem_ball_zero_iff.1 hz.1
     rw [h2, hζ] at h3
     exact lt_irrefl _ h3
   have hsign := hUc.isPreconnected.eq_or_eq_neg_of_sq_eq (hsF.mono hUsub) (hlog.mono hUsub)
-    (fun z hz ↦ hr₂s ⟨ball_subset_ball hrr₂ hz.2, ball_subset_closedBall hz.1⟩)
+    (fun z hz ↦ hr₂s ⟨ball_subset_ball (min_le_right _ _) hz.2, ball_subset_closedBall hz.1⟩)
     fun {z} hz ↦ hlog0 z hz
   obtain ⟨σ, hσ, hσs⟩ :
       ∃ σ : ℂ, σ ^ 2 = 1 ∧ EqOn (fun z ↦ s (F z)) (fun z ↦ σ * log (z / ζ)) U := by
@@ -706,38 +765,28 @@ private lemma exists_sign {F : ℂ → ℂ} (hcont : ContinuousOn F (closedBall 
   filter_upwards [inter_mem_nhdsWithin (closedBall (0 : ℂ) 1) (ball_mem_nhds ζ hr0)] with z hz
   exact hclosed hz
 
-/-- A point of the circle where `F` is not in `E` nor a root of `P` has exactly one partner, and the
-identification near these two points reverses the orientation and preserves the length. -/
-theorem exists_partner (h : IsGoluzinMap E P F c)
-    (hcont : ContinuousOn F (closedBall 0 1 \ {0})) {θ : ℝ} (hE : F (cis θ) ∉ E)
-    (hP : ¬ P.IsRoot (F (cis θ))) :
-    ∃ φ : ℝ, cis φ ≠ cis θ ∧ {ζ ∈ sphere (0 : ℂ) 1 | F ζ = F (cis θ)} = {cis θ, cis φ} ∧
-      ∀ᶠ t in 𝓝 (0 : ℝ), F (cis (θ + t)) = F (cis (φ - t)) := by
-  set w := F (cis θ)
-  have hcis : ∀ t : ℝ, ‖cis t‖ = 1 := fun t ↦ by rw [cis, norm_exp_ofReal_mul_I]
-  have hm : localOrder E P w = 2 := by
-    rw [localOrder, ite_eq_right hE, Polynomial.rootMultiplicity_eq_zero hP]
-  have hwO : w ∈ omitted F := h.mem_omitted_of_norm_eq_one hcont (hcis θ)
-  have hcard := h.ncard_preimage hcont hwO
+/-- A value of order two has, besides a given preimage, exactly one other on the circle. -/
+private lemma exists_other_preimage (h : IsGoluzinMap E P F c)
+    (hcont : ContinuousOn F (closedBall 0 1 \ {0})) {ζ₀ : ℂ} (hζ : ‖ζ₀‖ = 1)
+    (hm : localOrder E P (F ζ₀) = 2) :
+    ∃ ζ₁, ζ₁ ≠ ζ₀ ∧ {ζ ∈ sphere (0 : ℂ) 1 | F ζ = F ζ₀} = {ζ₀, ζ₁} := by
+  have hcard := h.ncard_preimage hcont (h.mem_omitted_of_norm_eq_one hcont hζ)
   rw [hm, ncard_eq_two] at hcard
   obtain ⟨a, b, hab, hZ⟩ := hcard
-  have hθZ : cis θ ∈ {ζ ∈ sphere (0 : ℂ) 1 | F ζ = w} :=
-    ⟨mem_sphere_zero_iff_norm.2 (hcis θ), rfl⟩
-  obtain ⟨ζ₁, hne, hZ'⟩ : ∃ ζ₁, ζ₁ ≠ cis θ ∧
-      {ζ ∈ sphere (0 : ℂ) 1 | F ζ = w} = {cis θ, ζ₁} := by
-    rw [hZ] at hθZ
-    rcases hθZ with h1 | h1
-    · exact ⟨b, h1 ▸ hab.symm, h1 ▸ hZ⟩
-    · rw [mem_singleton_iff] at h1
-      exact ⟨a, h1 ▸ hab, by rw [hZ, h1, pair_comm]⟩
-  have hζ₁Z : ζ₁ ∈ {ζ ∈ sphere (0 : ℂ) 1 | F ζ = w} := hZ' ▸ Or.inr rfl
-  have hζ₁ : ‖ζ₁‖ = 1 := mem_sphere_zero_iff_norm.1 hζ₁Z.1
-  have hFζ₁ : F ζ₁ = w := hζ₁Z.2
-  have hφ : cis ζ₁.arg = ζ₁ := by
-    have := norm_mul_exp_arg_mul_I ζ₁
-    rwa [hζ₁, Complex.ofReal_one, one_mul] at this
-  refine ⟨ζ₁.arg, hφ.symm ▸ hne, hφ.symm ▸ hZ', ?_⟩
-  -- the square root of the local coordinate
+  have hθZ : ζ₀ ∈ {ζ ∈ sphere (0 : ℂ) 1 | F ζ = F ζ₀} :=
+    ⟨mem_sphere_zero_iff_norm.2 hζ, rfl⟩
+  rw [hZ] at hθZ
+  rcases hθZ with h1 | h1
+  · exact ⟨b, h1 ▸ hab.symm, h1 ▸ hZ⟩
+  · rw [mem_singleton_iff] at h1
+    exact ⟨a, h1 ▸ hab, by rw [hZ, h1, pair_comm]⟩
+
+/-- At a value `w` of order two, a square root `s` of the local coordinate is injective near `w`,
+and `s (F z) = ± log (z / ζ)` near each preimage `ζ` of `w` on the circle. -/
+private lemma exists_sqrt_coordinate (h : IsGoluzinMap E P F c)
+    (hcont : ContinuousOn F (closedBall 0 1 \ {0})) {w : ℂ} (hm : localOrder E P w = 2) :
+    ∃ s : ℂ → ℂ, ∃ N ∈ 𝓝 w, InjOn s N ∧ ∀ ζ : ℂ, ‖ζ‖ = 1 → F ζ = w →
+      ∃ σ : ℂ, σ ^ 2 = 1 ∧ ∀ᶠ z in 𝓝[closedBall 0 1] ζ, s (F z) = σ * log (z / ζ) := by
   obtain ⟨S, hS, -, hSo, hSd⟩ := exists_localCoordinate E h.monic.ne_zero w
   have hSo' := hSo
   rw [hm, hS.analyticOrderAt_eq_natCast] at hSo'
@@ -755,78 +804,96 @@ theorem exists_partner (h : IsGoluzinMap E P F c)
     rw [h1.deriv, sub_self, zero_mul, add_zero, one_mul]
     exact hv0
   obtain ⟨N, hN, hsN⟩ := (TauCeti.exists_injOn_nhds_iff_deriv_ne_zero hsan).2 hsd
-  have hsign : ∀ ζ : ℂ, ‖ζ‖ = 1 → F ζ = w →
-      ∃ σ : ℂ, σ ^ 2 = 1 ∧ ∀ᶠ z in 𝓝[closedBall 0 1] ζ, s (F z) = σ * log (z / ζ) := by
-    intro ζ hζ hFζ
-    refine exists_sign hcont hζ (hFζ.symm ▸ hsan) ?_
-    have hlim : Tendsto F (𝓝[closedBall 0 1] ζ) (𝓝 w) := by
-      have hζmem := mem_closedBall_sdiff_of_norm_eq_one hζ
-      rw [← hFζ]
-      have h1 : 𝓝[closedBall (0 : ℂ) 1 \ {0}] ζ = 𝓝[closedBall 0 1] ζ := by
-        rw [sdiff_eq, nhdsWithin_inter_of_mem']
-        exact mem_nhdsWithin_of_mem_nhds (isOpen_compl_singleton.mem_nhds hζmem.2)
-      exact h1 ▸ (hcont ζ hζmem).tendsto
-    have h2 : ∀ᶠ z in 𝓝[closedBall 0 1] ζ, S (F z) = log (z / ζ) ^ 2 := by
-      obtain ⟨r, hr, hrS⟩ := h.exists_radius_eq_log_sq hcont hζ hFζ hS
-        (apply_eq_zero_of_analyticOrderAt_ne_zero (by rw [hSo, hm]; decide)) hSo hSd
-      filter_upwards [inter_mem_nhdsWithin (closedBall (0 : ℂ) 1) (ball_mem_nhds ζ hr)] with z hz
-      exact hrS z hz.1 hz.2
-    filter_upwards [h2, hlim.eventually hsS] with z h3 h4
-    rw [h4, h3]
+  refine ⟨s, N, hN, hsN, fun ζ hζ hFζ ↦ ?_⟩
+  refine exists_sign hcont hζ (hFζ.symm ▸ hsan) ?_
+  have hlim : Tendsto F (𝓝[closedBall 0 1] ζ) (𝓝 w) := by
+    have hζmem := mem_closedBall_sdiff_of_norm_eq_one hζ
+    rw [← hFζ]
+    have h1 : 𝓝[closedBall (0 : ℂ) 1 \ {0}] ζ = 𝓝[closedBall 0 1] ζ := by
+      rw [sdiff_eq, nhdsWithin_inter_of_mem']
+      exact mem_nhdsWithin_of_mem_nhds (isOpen_compl_singleton.mem_nhds hζmem.2)
+    exact h1 ▸ (hcont ζ hζmem).tendsto
+  have h2 : ∀ᶠ z in 𝓝[closedBall 0 1] ζ, S (F z) = log (z / ζ) ^ 2 := by
+    obtain ⟨r, hr, hrS⟩ := h.exists_radius_eq_log_sq hcont hζ hFζ hS
+      (apply_eq_zero_of_analyticOrderAt_ne_zero (by rw [hSo, hm]; decide)) hSo hSd
+    filter_upwards [inter_mem_nhdsWithin (closedBall (0 : ℂ) 1) (ball_mem_nhds ζ hr)] with z hz
+    exact hrS z hz.1 hz.2
+  filter_upwards [h2, hlim.eventually hsS] with z h3 h4
+  rw [h4, h3]
+
+/-- Along a path in the closed disc that tends to a preimage `ζ` of `w`, the values of `F` are
+eventually in a given neighbourhood of `w`, and `s ∘ F = σ log (· / ζ)`. -/
+private lemma eventually_mem_and_eq_mul_log {F s : ℂ → ℂ}
+    (hcont : ContinuousOn F (closedBall 0 1 \ {0})) {w ζ σ : ℂ} (hζ : ‖ζ‖ = 1) (hFζ : F ζ = w)
+    {N : Set ℂ} (hN : N ∈ 𝓝 w)
+    (hσ : ∀ᶠ z in 𝓝[closedBall 0 1] ζ, s (F z) = σ * log (z / ζ))
+    {l : Filter ℝ} {γ : ℝ → ℂ} (hγ : Tendsto γ l (𝓝 ζ))
+    (hγm : ∀ᶠ t in l, γ t ∈ closedBall (0 : ℂ) 1) :
+    ∀ᶠ t in l, F (γ t) ∈ N ∧ s (F (γ t)) = σ * log (γ t / ζ) := by
+  have hζmem := mem_closedBall_sdiff_of_norm_eq_one hζ
+  have h1 : Tendsto γ l (𝓝[closedBall 0 1] ζ) := tendsto_nhdsWithin_iff.2 ⟨hγ, hγm⟩
+  have h2 : Tendsto γ l (𝓝[closedBall 0 1 \ {0}] ζ) := by
+    refine tendsto_nhdsWithin_iff.2 ⟨hγ, ?_⟩
+    filter_upwards [hγm, hγ.eventually_ne hζmem.2] with t h3 h4
+    exact ⟨h3, h4⟩
+  have h3 := (hcont ζ hζmem).tendsto.comp h2
+  rw [hFζ] at h3
+  exact (h3.eventually_mem hN).and (h1.eventually hσ)
+
+/-- The signs at two different preimages of the same value are opposite: otherwise two radial
+points would have the same image. -/
+private lemma sign_eq_neg (h : IsGoluzinMap E P F c)
+    (hcont : ContinuousOn F (closedBall 0 1 \ {0})) {w ζ₀ ζ₁ σ₀ σ₁ : ℂ} (hne : ζ₁ ≠ ζ₀)
+    (hζ₀ : ‖ζ₀‖ = 1) (hFζ₀ : F ζ₀ = w) (hζ₁ : ‖ζ₁‖ = 1) (hFζ₁ : F ζ₁ = w)
+    {s : ℂ → ℂ} {N : Set ℂ} (hN : N ∈ 𝓝 w) (hsN : InjOn s N)
+    (hσ₀ : σ₀ ^ 2 = 1) (h₀ : ∀ᶠ z in 𝓝[closedBall 0 1] ζ₀, s (F z) = σ₀ * log (z / ζ₀))
+    (hσ₁ : σ₁ ^ 2 = 1) (h₁ : ∀ᶠ z in 𝓝[closedBall 0 1] ζ₁, s (F z) = σ₁ * log (z / ζ₁)) :
+    σ₁ = -σ₀ := by
+  have hσ : σ₁ = σ₀ ∨ σ₁ = -σ₀ := sq_eq_sq_iff_eq_or_eq_neg.1 (hσ₁.trans hσ₀.symm)
+  refine hσ.resolve_left fun heq ↦ ?_
+  have hev : ∀ ζ σ : ℂ, ‖ζ‖ = 1 → F ζ = w →
+      (∀ᶠ z in 𝓝[closedBall 0 1] ζ, s (F z) = σ * log (z / ζ)) →
+      ∀ᶠ t : ℝ in 𝓝[>] 0, F (ζ * cexp (-(t : ℂ))) ∈ N ∧
+        s (F (ζ * cexp (-(t : ℂ)))) = σ * log (ζ * cexp (-(t : ℂ)) / ζ) := by
+    intro ζ σ hζ hFζ hσ
+    have h1 : Continuous fun t : ℝ ↦ ζ * cexp (-(t : ℂ)) := by fun_prop
+    refine eventually_mem_and_eq_mul_log hcont hζ hFζ hN hσ
+      ((h1.tendsto' 0 ζ (by simp)).mono_left nhdsWithin_le_nhds) ?_
+    filter_upwards [self_mem_nhdsWithin] with t ht
+    exact ball_subset_closedBall (mul_cexp_neg_mem hζ ht).1
+  obtain ⟨t, ⟨h2, h3⟩, ht⟩ := (((hev _ _ hζ₀ hFζ₀ h₀).and (hev _ _ hζ₁ hFζ₁ h₁)).and
+    self_mem_nhdsWithin).exists
+  have hl : ∀ ζ : ℂ, ‖ζ‖ = 1 → log (ζ * cexp (-(t : ℂ)) / ζ) = -(t : ℂ) := fun ζ hζ ↦ by
+    rw [mul_div_cancel_left₀ _ (mem_closedBall_sdiff_of_norm_eq_one hζ).2,
+      log_exp (by simp [Real.pi_pos]) (by simp [Real.pi_pos.le])]
+  have h4 : F (ζ₀ * cexp (-(t : ℂ))) = F (ζ₁ * cexp (-(t : ℂ))) := by
+    refine hsN h2.1 h3.1 ?_
+    rw [h2.2, h3.2, hl _ hζ₀, hl _ hζ₁, heq]
+  have h5 := h.injOn (mul_cexp_neg_mem hζ₀ ht) (mul_cexp_neg_mem hζ₁ ht) h4
+  exact hne (mul_right_cancel₀ (exp_ne_zero _) h5).symm
+
+/-- A point of the circle where `F` is not in `E` nor a root of `P` has exactly one partner, and the
+identification near these two points reverses the orientation and preserves the length. -/
+theorem exists_partner (h : IsGoluzinMap E P F c)
+    (hcont : ContinuousOn F (closedBall 0 1 \ {0})) {θ : ℝ} (hE : F (cis θ) ∉ E)
+    (hP : ¬ P.IsRoot (F (cis θ))) :
+    ∃ φ : ℝ, cis φ ≠ cis θ ∧ {ζ ∈ sphere (0 : ℂ) 1 | F ζ = F (cis θ)} = {cis θ, cis φ} ∧
+      ∀ᶠ t in 𝓝 (0 : ℝ), F (cis (θ + t)) = F (cis (φ - t)) := by
+  set w := F (cis θ) with hw
+  have hcis : ∀ t : ℝ, ‖cis t‖ = 1 := fun t ↦ norm_exp_ofReal_mul_I t
+  have hm : localOrder E P w = 2 := by
+    rw [localOrder, ite_eq_right hE, Polynomial.rootMultiplicity_eq_zero hP]
+  obtain ⟨ζ₁, hne, hZ'⟩ := h.exists_other_preimage hcont (hcis θ) (hw ▸ hm)
+  have hζ₁Z : ζ₁ ∈ {ζ ∈ sphere (0 : ℂ) 1 | F ζ = w} := hZ' ▸ Or.inr rfl
+  have hζ₁ : ‖ζ₁‖ = 1 := mem_sphere_zero_iff_norm.1 hζ₁Z.1
+  have hFζ₁ : F ζ₁ = w := hζ₁Z.2
+  have hφ : cis ζ₁.arg = ζ₁ := cis_arg_of_norm_eq_one hζ₁
+  refine ⟨ζ₁.arg, hφ.symm ▸ hne, hφ.symm ▸ hZ', ?_⟩
+  obtain ⟨s, N, hN, hsN, hsign⟩ := h.exists_sqrt_coordinate hcont hm
   obtain ⟨σ₀, hσ₀, h₀⟩ := hsign (cis θ) (hcis θ) rfl
   obtain ⟨σ₁, hσ₁, h₁⟩ := hsign ζ₁ hζ₁ hFζ₁
-  have hFN : ∀ ζ : ℂ, ‖ζ‖ = 1 → F ζ = w → ∀ (l : Filter ℝ) (γ : ℝ → ℂ),
-      Tendsto γ l (𝓝 ζ) → (∀ᶠ t in l, γ t ∈ closedBall (0 : ℂ) 1) →
-      ∀ σ : ℂ, (∀ᶠ z in 𝓝[closedBall 0 1] ζ, s (F z) = σ * log (z / ζ)) →
-      ∀ᶠ t in l, F (γ t) ∈ N ∧ s (F (γ t)) = σ * log (γ t / ζ) := by
-    intro ζ hζ hFζ l γ hγ hγm σ hσ
-    have hζmem := mem_closedBall_sdiff_of_norm_eq_one hζ
-    have h1 : Tendsto γ l (𝓝[closedBall 0 1] ζ) := tendsto_nhdsWithin_iff.2 ⟨hγ, hγm⟩
-    have h2 : Tendsto γ l (𝓝[closedBall 0 1 \ {0}] ζ) := by
-      refine tendsto_nhdsWithin_iff.2 ⟨hγ, ?_⟩
-      filter_upwards [hγm, hγ.eventually_ne hζmem.2] with t h3 h4
-      exact ⟨h3, h4⟩
-    have h3 := (hcont ζ hζmem).tendsto.comp h2
-    rw [hFζ] at h3
-    exact (h3.eventually_mem hN).and (h1.eventually hσ)
-  have hlogexp : ∀ (ζ : ℂ), ‖ζ‖ = 1 → ∀ x : ℂ, -π < x.im → x.im ≤ π →
-      log (ζ * cexp x / ζ) = x := by
-    intro ζ hζ x h1 h2
-    rw [mul_div_cancel_left₀ _ (mem_closedBall_sdiff_of_norm_eq_one hζ).2, log_exp h1 h2]
-  have hsum : σ₁ = -σ₀ := by
-    have hσ : σ₁ = σ₀ ∨ σ₁ = -σ₀ := sq_eq_sq_iff_eq_or_eq_neg.1 (hσ₁.trans hσ₀.symm)
-    refine hσ.resolve_left fun heq ↦ ?_
-    set γ : ℂ → ℝ → ℂ := fun ζ t ↦ ζ * cexp (-(t : ℂ)) with hγ
-    have hγlim : ∀ ζ, Tendsto (γ ζ) (𝓝[>] 0) (𝓝 ζ) := by
-      intro ζ
-      have h1 : Continuous (γ ζ) := by
-        simp only [hγ]
-        fun_prop
-      have h2 := h1.tendsto 0
-      have h3 : γ ζ 0 = ζ := by simp [hγ]
-      rw [h3] at h2
-      exact h2.mono_left nhdsWithin_le_nhds
-    have hγnorm : ∀ ζ : ℂ, ‖ζ‖ = 1 → ∀ t : ℝ, 0 < t → ‖γ ζ t‖ < 1 := by
-      intro ζ hζ t ht
-      rw [hγ, norm_mul, hζ, one_mul, ← Complex.ofReal_neg, Complex.norm_exp_ofReal]
-      exact Real.exp_lt_one_iff.2 (neg_lt_zero.2 ht)
-    have hγm : ∀ ζ : ℂ, ‖ζ‖ = 1 → ∀ᶠ t in 𝓝[>] (0 : ℝ), γ ζ t ∈ closedBall (0 : ℂ) 1 := by
-      intro ζ hζ
-      filter_upwards [self_mem_nhdsWithin] with t ht
-      exact mem_closedBall_zero_iff.2 (hγnorm ζ hζ t ht).le
-    have e₀ := hFN _ (hcis θ) rfl _ _ (hγlim _) (hγm _ (hcis θ)) _ h₀
-    have e₁ := hFN _ hζ₁ hFζ₁ _ _ (hγlim _) (hγm _ hζ₁) _ h₁
-    obtain ⟨t, ⟨h0, h1⟩, ht⟩ := ((e₀.and e₁).and self_mem_nhdsWithin).exists
-    have hl : ∀ ζ : ℂ, ‖ζ‖ = 1 → log (γ ζ t / ζ) = -(t : ℂ) := fun ζ hζ ↦
-      hlogexp ζ hζ _ (by simp [Real.pi_pos]) (by simp [Real.pi_pos.le])
-    have h2 : F (γ (cis θ) t) = F (γ ζ₁ t) := by
-      refine hsN h0.1 h1.1 ?_
-      rw [h0.2, h1.2, hl _ (hcis θ), hl _ hζ₁, heq]
-    have hmem : ∀ ζ : ℂ, ‖ζ‖ = 1 → γ ζ t ∈ ball (0 : ℂ) 1 \ {0} := fun ζ hζ ↦
-      ⟨mem_ball_zero_iff.2 (hγnorm ζ hζ t ht),
-        mul_ne_zero (mem_closedBall_sdiff_of_norm_eq_one hζ).2 (exp_ne_zero _)⟩
-    have h3 : γ (cis θ) t = γ ζ₁ t := h.injOn (hmem _ (hcis θ)) (hmem _ hζ₁) h2
-    exact hne (mul_right_cancel₀ (exp_ne_zero _) h3).symm
+  have hsum : σ₁ = -σ₀ :=
+    h.sign_eq_neg hcont hne (hcis θ) rfl hζ₁ hFζ₁ hN hsN hσ₀ h₀ hσ₁ h₁
   -- the identification
   have hrot : ∀ ζ : ℂ, ‖ζ‖ = 1 → ∀ a : ℝ, ζ * cexp ((a : ℂ) * I) ∈ closedBall (0 : ℂ) 1 := by
     intro ζ hζ a
@@ -837,10 +904,10 @@ theorem exists_partner (h : IsGoluzinMap E P F c)
     have h1 : Continuous fun t : ℝ ↦ ζ * cexp (((ε * t : ℝ) : ℂ) * I) := by fun_prop
     have h2 := h1.tendsto 0
     simpa using h2
-  have e₀ := hFN _ (hcis θ) rfl _ _ (hrotlim (cis θ) 1)
-    (Eventually.of_forall fun t ↦ hrot _ (hcis θ) _) _ h₀
-  have e₁ := hFN _ hζ₁ hFζ₁ _ _ (hrotlim ζ₁ (-1))
-    (Eventually.of_forall fun t ↦ hrot _ hζ₁ _) _ h₁
+  have e₀ := eventually_mem_and_eq_mul_log hcont (hcis θ) hw.symm hN h₀ (hrotlim (cis θ) 1)
+    (Eventually.of_forall fun t ↦ hrot _ (hcis θ) _)
+  have e₁ := eventually_mem_and_eq_mul_log hcont hζ₁ hFζ₁ hN h₁ (hrotlim ζ₁ (-1))
+    (Eventually.of_forall fun t ↦ hrot _ hζ₁ _)
   have hsmall : ∀ᶠ t : ℝ in 𝓝 0, t ∈ Ioo (-1 : ℝ) 1 := Ioo_mem_nhds (by norm_num) one_pos
   filter_upwards [e₀, e₁, hsmall] with t h0 h1 ht
   have hπ := Real.pi_gt_three
@@ -848,7 +915,8 @@ theorem exists_partner (h : IsGoluzinMap E P F c)
       log (ζ * cexp ((a : ℂ) * I) / ζ) = a * I := by
     intro ζ hζ a ha
     rw [abs_lt] at ha
-    refine hlogexp ζ hζ _ ?_ ?_ <;> simp <;> linarith [ha.1, ha.2]
+    rw [mul_div_cancel_left₀ _ (mem_closedBall_sdiff_of_norm_eq_one hζ).2]
+    refine log_exp ?_ ?_ <;> simp <;> linarith [ha.1, ha.2]
   have htabs : |t| < 1 := abs_lt.2 ⟨ht.1, ht.2⟩
   have h2 : F (cis θ * cexp (((1 * t : ℝ) : ℂ) * I)) =
       F (ζ₁ * cexp (((-1 * t : ℝ) : ℂ) * I)) := by
@@ -873,25 +941,14 @@ theorem exists_partner (h : IsGoluzinMap E P F c)
 /-! ### The principal square root `x ^ (1 / 2)` -/
 
 private lemma re_cpow_inv_two_nonneg (x : ℂ) : 0 ≤ (x ^ (2⁻¹ : ℂ)).re := by
-  by_cases hx : x = 0
-  · simp [hx]
-  have him : (log x * 2⁻¹).im = x.arg / 2 := by
-    rw [← div_eq_mul_inv, Complex.div_ofNat_im, log_im]
-  rw [cpow_def_of_ne_zero hx, exp_re, him]
-  refine mul_nonneg (Real.exp_nonneg _) (Real.cos_nonneg_of_mem_Icc ⟨?_, ?_⟩)
-  · linarith [neg_pi_lt_arg x]
-  · linarith [arg_le_pi x]
-
-private lemma norm_cpow_inv_two (x : ℂ) : ‖x ^ (2⁻¹ : ℂ)‖ = √‖x‖ := by
-  rw [eq_comm, Real.sqrt_eq_iff_eq_sq (norm_nonneg _) (norm_nonneg _), ← norm_pow,
-    cpow_ofNat_inv_pow x 2]
+  rw [cpow_inv_two_re]
+  exact Real.sqrt_nonneg _
 
 private lemma tendsto_cpow_inv_two_zero :
     Tendsto (fun x : ℂ ↦ x ^ (2⁻¹ : ℂ)) (𝓝 0) (𝓝 0) := by
-  rw [tendsto_zero_iff_norm_tendsto_zero]
-  simp only [norm_cpow_inv_two]
-  have := (continuous_norm (E := ℂ)).sqrt.tendsto 0
-  simpa using this
+  have h := (continuousAt_cpow_const_of_re_pos (z := 0) (w := 2⁻¹) (Or.inl le_rfl)
+    (by norm_num)).tendsto
+  rwa [zero_cpow (by norm_num : (2⁻¹ : ℂ) ≠ 0)] at h
 
 /-- The boundary value of `x ^ (1 / 2)` at a point of the negative axis, along a set where the
 logarithm has a limit. -/
@@ -931,55 +988,39 @@ private lemma mul_exp_neg_cpow_inv_two_mem {ζ : ℂ} (hζ : ‖ζ‖ = 1) (x : 
     exact Real.exp_le_one_iff.2 (neg_nonpos.2 (re_cpow_inv_two_nonneg x))
   · exact norm_ne_zero_iff.1 (by rw [hζ]; exact one_ne_zero)
 
-/-- If `F` is even near the point `ζ` of the circle, `x ↦ F (ζ e^{-√x})` is continuous also across
-the negative axis. -/
-private lemma continuousOn_comp_exp_neg_cpow {F : ℂ → ℂ}
-    (hcont : ContinuousOn F (closedBall 0 1 \ {0})) {ζ : ℂ} (hζ : ‖ζ‖ = 1) {δ : ℝ}
-    (heven : ∀ a : ℝ, a ^ 2 < δ → F (ζ * cis a) = F (ζ * cis (-a))) :
-    ContinuousOn (fun x ↦ F (ζ * cexp (-x ^ (2⁻¹ : ℂ)))) (ball 0 δ) := by
+/-- If `F` is even near the point `ζ` of the circle, `x ↦ F (ζ e^{-√x})` is continuous at the
+points of the negative axis: the limits from the two sides agree. -/
+private lemma continuousAt_comp_exp_neg_cpow_of_neg {F : ℂ → ℂ}
+    (hcont : ContinuousOn F (closedBall 0 1 \ {0})) {ζ : ℂ} (hζ : ‖ζ‖ = 1) {x₀ : ℂ}
+    (hre' : x₀.re < 0) (him : x₀.im = 0) (heven : F (ζ * cis √‖x₀‖) = F (ζ * cis (-√‖x₀‖))) :
+    ContinuousAt (fun x ↦ F (ζ * cexp (-x ^ (2⁻¹ : ℂ)))) x₀ := by
   set q : ℂ → ℂ := fun x ↦ x ^ (2⁻¹ : ℂ)
   set Λ : ℂ → ℂ := fun x ↦ F (ζ * cexp (-q x))
-  have hΛc : ∀ (x₀ : ℂ) (s : Set ℂ) (v : ℂ), Tendsto q (𝓝[s] x₀) (𝓝 v) →
-      ζ * cexp (-v) ∈ closedBall (0 : ℂ) 1 \ {0} →
-      Tendsto Λ (𝓝[s] x₀) (𝓝 (F (ζ * cexp (-v)))) := by
-    intro x₀ s v hv hmem
-    exact (hcont _ hmem).tendsto.comp (tendsto_nhdsWithin_iff.2 ⟨(hv.neg.cexp).const_mul ζ,
-      Eventually.of_forall fun x ↦ mul_exp_neg_cpow_inv_two_mem hζ x⟩)
-  intro x₀ hx₀
-  refine ContinuousAt.continuousWithinAt ?_
-  by_cases hreg : x₀ ∈ slitPlane ∨ x₀ = 0
-  · have h1 : Tendsto q (𝓝 x₀) (𝓝 (q x₀)) := by
-      rcases hreg with h | rfl
-      · exact (differentiableAt_id.cpow_const h).continuousAt
-      · have h0 : q 0 = 0 := by simp [q]
-        rw [h0]
-        exact tendsto_cpow_inv_two_zero
-    have h2 := hΛc x₀ univ (q x₀) (by rwa [nhdsWithin_univ])
-      (mul_exp_neg_cpow_inv_two_mem hζ x₀)
-    rwa [nhdsWithin_univ] at h2
-  rw [not_or, mem_slitPlane_iff, not_or, not_lt, not_not] at hreg
-  obtain ⟨⟨hre, him⟩, hx00⟩ := hreg
-  have hre' : x₀.re < 0 := lt_of_le_of_ne hre fun h0 ↦ hx00 (Complex.ext h0 him)
+  have hx00 : x₀ ≠ 0 := by
+    rintro rfl
+    exact lt_irrefl _ hre'
   set a := √‖x₀‖ with ha
-  have haδ : a ^ 2 < δ := by
-    rw [ha, Real.sq_sqrt (norm_nonneg _)]
-    exact mem_ball_zero_iff.1 hx₀
   have hval : ∀ ε : ℝ, ζ * cexp (-(a * (ε * I))) = ζ * cis (-(ε * a)) := fun ε ↦ by
     rw [cis]
     push_cast
     ring_nf
   have hmemc : ∀ b : ℝ, ζ * cis b ∈ closedBall (0 : ℂ) 1 \ {0} := fun b ↦
     mem_closedBall_sdiff_of_norm_eq_one
-      (by rw [norm_mul, hζ, one_mul, cis, norm_exp_ofReal_mul_I])
+      (by rw [norm_mul, hζ, one_mul]; exact norm_exp_ofReal_mul_I b)
   -- the limit from a side of the negative axis
   have hside : ∀ (s : Set ℂ) (ε : ℝ), ε = 1 ∨ ε = -1 → (0 : ℂ) ∉ s →
       Tendsto log (𝓝[s] x₀) (𝓝 ((Real.log ‖x₀‖ : ℂ) + ε * π * I)) →
       Tendsto Λ (𝓝[s] x₀) (𝓝 (F (ζ * cis (-(ε * a))))) := by
     intro s ε hε hs hl
-    have := hΛc x₀ s _ (tendsto_cpow_inv_two_of_log hx00 hs hε hl) (by
-      rw [← ha, hval]
-      exact hmemc _)
-    rwa [← ha, hval] at this
+    have hq := tendsto_cpow_inv_two_of_log hx00 hs hε hl
+    rw [← ha] at hq
+    have h1 : Tendsto (fun x ↦ ζ * cexp (-q x)) (𝓝[s] x₀)
+        (𝓝[closedBall 0 1 \ {0}] (ζ * cis (-(ε * a)))) := by
+      refine tendsto_nhdsWithin_iff.2 ⟨?_, Eventually.of_forall fun x ↦
+        mul_exp_neg_cpow_inv_two_mem hζ x⟩
+      rw [← hval]
+      exact (hq.neg.cexp).const_mul ζ
+    exact (hcont _ (hmemc _)).tendsto.comp h1
   have hΛx₀ : Λ x₀ = F (ζ * cis (-a)) := by
     have h1 : q x₀ = a * ((1 : ℝ) * I) := by
       have h2 : Tendsto q (𝓝[{x₀}] x₀) (𝓝 (a * ((1 : ℝ) * I))) := by
@@ -999,7 +1040,7 @@ private lemma continuousOn_comp_exp_neg_cpow {F : ℂ → ℂ}
     exact (tendsto_log_nhdsWithin_im_nonneg_of_re_neg_of_im_zero hre' him).mono_left
       (nhdsWithin_mono _ inter_subset_left)
   have h2 : Tendsto Λ (𝓝[{z | z.im < 0}] x₀) (𝓝 (Λ x₀)) := by
-    rw [hΛx₀, ← heven a haδ, show a = -(-1 * a) by ring]
+    rw [hΛx₀, ← heven, show a = -(-1 * a) by ring]
     refine hside _ (-1) (Or.inr rfl) (fun h0 ↦ by simp at h0) ?_
     have e : (Real.log ‖x₀‖ : ℂ) + ((-1 : ℝ) : ℂ) * π * I = Real.log ‖x₀‖ - π * I := by
       push_cast
@@ -1018,45 +1059,37 @@ private lemma continuousOn_comp_exp_neg_cpow {F : ℂ → ℂ}
   rw [ContinuousAt, h4]
   exact h1.sup h2
 
-/-- If `F` is even near a point of the circle, only one arc ends at its value there. -/
-theorem localOrder_eq_one_of_even (h : IsGoluzinMap E P F c)
-    (hcont : ContinuousOn F (closedBall 0 1 \ {0})) {ζ₀ : ℂ} (hζ : ‖ζ₀‖ = 1)
-    (heven : ∀ᶠ t in 𝓝 (0 : ℝ), F (ζ₀ * cis t) = F (ζ₀ * cis (-t))) :
-    localOrder E P (F ζ₀) = 1 := by
-  set w := F ζ₀ with hw
-  have hζmem := mem_closedBall_sdiff_of_norm_eq_one hζ
-  have hζ0 : ζ₀ ≠ 0 := hζmem.2
-  obtain ⟨S, hS, hS0, hSo, hSd⟩ := exists_localCoordinate E h.monic.ne_zero w
-  obtain ⟨r, hr, hrS⟩ := h.exists_radius_eq_log_sq hcont hζ hw.symm hS hS0 hSo hSd
-  -- the square root with nonnegative real part
-  set q : ℂ → ℂ := fun x ↦ x ^ (2⁻¹ : ℂ) with hq
+/-- If `F` is even near the point `ζ` of the circle, `x ↦ F (ζ e^{-√x})` is continuous also across
+the negative axis. -/
+private lemma continuousOn_comp_exp_neg_cpow {F : ℂ → ℂ}
+    (hcont : ContinuousOn F (closedBall 0 1 \ {0})) {ζ : ℂ} (hζ : ‖ζ‖ = 1) {δ : ℝ}
+    (heven : ∀ a : ℝ, a ^ 2 < δ → F (ζ * cis a) = F (ζ * cis (-a))) :
+    ContinuousOn (fun x ↦ F (ζ * cexp (-x ^ (2⁻¹ : ℂ)))) (ball 0 δ) := by
+  intro x₀ hx₀
+  by_cases hreg : 0 ≤ x₀.re ∨ x₀.im ≠ 0
+  · have h1 : ContinuousAt (fun x ↦ ζ * cexp (-x ^ (2⁻¹ : ℂ))) x₀ :=
+      continuousAt_const.mul
+        (continuousAt_cpow_const_of_re_pos hreg (by norm_num)).neg.cexp
+    exact ((hcont _ (mul_exp_neg_cpow_inv_two_mem hζ x₀)).tendsto.comp
+      (tendsto_nhdsWithin_iff.2 ⟨h1.continuousWithinAt, Eventually.of_forall fun x ↦
+        mul_exp_neg_cpow_inv_two_mem hζ x⟩))
+  rw [not_or, not_le, not_not] at hreg
+  refine (continuousAt_comp_exp_neg_cpow_of_neg hcont hζ hreg.1 hreg.2
+    (heven _ ?_)).continuousWithinAt
+  rw [Real.sq_sqrt (norm_nonneg _)]
+  exact mem_ball_zero_iff.1 hx₀
+
+/-- `x ↦ F (ζ e^{-√x})` is holomorphic near `0` if it is continuous there: it is holomorphic off the
+negative axis, which is removable. -/
+private lemma differentiableOn_comp_exp_neg_cpow (h : IsGoluzinMap E P F c) {ζ₀ : ℂ}
+    (hζ : ‖ζ₀‖ = 1) {δ : ℝ}
+    (hcontΛ : ContinuousOn (fun x ↦ F (ζ₀ * cexp (-x ^ (2⁻¹ : ℂ)))) (ball 0 δ)) :
+    DifferentiableOn ℂ (fun x ↦ F (ζ₀ * cexp (-x ^ (2⁻¹ : ℂ)))) (ball 0 δ) := by
+  set q : ℂ → ℂ := fun x ↦ x ^ (2⁻¹ : ℂ)
   have hq2 : ∀ x, q x ^ 2 = x := fun x ↦ cpow_ofNat_inv_pow x 2
   set p : ℂ → ℂ := fun x ↦ ζ₀ * cexp (-q x) with hp
   have hpmem : ∀ x, p x ∈ closedBall (0 : ℂ) 1 \ {0} := mul_exp_neg_cpow_inv_two_mem hζ
-  set Λ : ℂ → ℂ := fun x ↦ F (p x) with hΛ
-  have hq0 : q 0 = 0 := by simp [hq]
-  have hΛ0 : Λ 0 = w := by
-    have : p 0 = ζ₀ := by simp [hp, hq0]
-    exact congrArg F this
-  -- choose the disc
-  obtain ⟨δ, hδ, hδP⟩ : ∃ δ > 0, (∀ x ∈ ball (0 : ℂ) δ, p x ∈ ball ζ₀ r ∧ ‖q x‖ < 1) ∧
-      ∀ a : ℝ, a ^ 2 < δ → F (ζ₀ * cis a) = F (ζ₀ * cis (-a)) := by
-    obtain ⟨η, hη, hηF⟩ := Metric.eventually_nhds_iff_ball.1 heven
-    have hqlim : Tendsto q (𝓝 0) (𝓝 0) := tendsto_cpow_inv_two_zero
-    have hplim : Tendsto p (𝓝 0) (𝓝 ζ₀) := by
-      have := (hqlim.neg.cexp).const_mul ζ₀
-      simpa [hp] using this
-    have h1 : ∀ᶠ x in 𝓝 (0 : ℂ), p x ∈ ball ζ₀ r ∧ ‖q x‖ < 1 := by
-      refine (hplim.eventually_mem (ball_mem_nhds ζ₀ hr)).and ?_
-      have := hqlim.norm
-      rw [norm_zero] at this
-      exact this.eventually_mem (Iio_mem_nhds one_pos)
-    obtain ⟨δ₁, hδ₁, hδ₁P⟩ := Metric.eventually_nhds_iff_ball.1 h1
-    refine ⟨min δ₁ (η ^ 2), lt_min hδ₁ (by positivity),
-      fun x hx ↦ hδ₁P x (ball_subset_ball (min_le_left _ _) hx), fun a ha ↦ hηF a ?_⟩
-    rw [mem_ball_zero_iff, Real.norm_eq_abs]
-    exact abs_lt_of_sq_lt_sq (ha.trans_le (min_le_right _ _)) hη.le
-  have hcontΛ : ContinuousOn Λ (ball 0 δ) := continuousOn_comp_exp_neg_cpow hcont hζ hδP.2
+  set Λ : ℂ → ℂ := fun x ↦ F (p x)
   -- holomorphy outside the slit
   set T : Set ℂ := {x | x.im = 0 ∧ x.re ≤ 0}
   have hTsub : T ⊆ range (AffineMap.lineMap (k := ℝ) (0 : ℂ) 1) := by
@@ -1096,9 +1129,49 @@ theorem localOrder_eq_one_of_even (h : IsGoluzinMap E P F c)
       ((isOpen_ball.sdiff isClosed_singleton).mem_nhds hpD)
     have hqd : DifferentiableAt ℂ q x := differentiableAt_id.cpow_const hslit
     exact (hFd.comp x ((hqd.neg.cexp).const_mul ζ₀)).differentiableWithinAt
-  have hΛd : DifferentiableOn ℂ Λ (ball 0 δ) :=
-    TauCeti.differentiableOn_of_continuousOn_of_differentiableOn_diff_of_subset_range_lineMap
+  exact TauCeti.differentiableOn_of_continuousOn_of_differentiableOn_diff_of_subset_range_lineMap
       hTsub isOpen_ball hcontΛ hdiff
+
+/-- If `F` is even near a point of the circle, only one arc ends at its value there. -/
+theorem localOrder_eq_one_of_even (h : IsGoluzinMap E P F c)
+    (hcont : ContinuousOn F (closedBall 0 1 \ {0})) {ζ₀ : ℂ} (hζ : ‖ζ₀‖ = 1)
+    (heven : ∀ᶠ t in 𝓝 (0 : ℝ), F (ζ₀ * cis t) = F (ζ₀ * cis (-t))) :
+    localOrder E P (F ζ₀) = 1 := by
+  set w := F ζ₀ with hw
+  have hζmem := mem_closedBall_sdiff_of_norm_eq_one hζ
+  have hζ0 : ζ₀ ≠ 0 := hζmem.2
+  obtain ⟨S, hS, hS0, hSo, hSd⟩ := exists_localCoordinate E h.monic.ne_zero w
+  obtain ⟨r, hr, hrS⟩ := h.exists_radius_eq_log_sq hcont hζ hw.symm hS hS0 hSo hSd
+  -- the square root with nonnegative real part
+  set q : ℂ → ℂ := fun x ↦ x ^ (2⁻¹ : ℂ) with hq
+  have hq2 : ∀ x, q x ^ 2 = x := fun x ↦ cpow_ofNat_inv_pow x 2
+  set p : ℂ → ℂ := fun x ↦ ζ₀ * cexp (-q x) with hp
+  have hpmem : ∀ x, p x ∈ closedBall (0 : ℂ) 1 \ {0} := mul_exp_neg_cpow_inv_two_mem hζ
+  set Λ : ℂ → ℂ := fun x ↦ F (p x) with hΛ
+  have hq0 : q 0 = 0 := by simp [hq]
+  have hΛ0 : Λ 0 = w := by
+    have : p 0 = ζ₀ := by simp [hp, hq0]
+    exact congrArg F this
+  -- choose the disc
+  obtain ⟨δ, hδ, hδP⟩ : ∃ δ > 0, (∀ x ∈ ball (0 : ℂ) δ, p x ∈ ball ζ₀ r ∧ ‖q x‖ < 1) ∧
+      ∀ a : ℝ, a ^ 2 < δ → F (ζ₀ * cis a) = F (ζ₀ * cis (-a)) := by
+    obtain ⟨η, hη, hηF⟩ := Metric.eventually_nhds_iff_ball.1 heven
+    have hqlim : Tendsto q (𝓝 0) (𝓝 0) := tendsto_cpow_inv_two_zero
+    have hplim : Tendsto p (𝓝 0) (𝓝 ζ₀) := by
+      have := (hqlim.neg.cexp).const_mul ζ₀
+      simpa [hp] using this
+    have h1 : ∀ᶠ x in 𝓝 (0 : ℂ), p x ∈ ball ζ₀ r ∧ ‖q x‖ < 1 := by
+      refine (hplim.eventually_mem (ball_mem_nhds ζ₀ hr)).and ?_
+      have := hqlim.norm
+      rw [norm_zero] at this
+      exact this.eventually_mem (Iio_mem_nhds one_pos)
+    obtain ⟨δ₁, hδ₁, hδ₁P⟩ := Metric.eventually_nhds_iff_ball.1 h1
+    refine ⟨min δ₁ (η ^ 2), lt_min hδ₁ (by positivity),
+      fun x hx ↦ hδ₁P x (ball_subset_ball (min_le_left _ _) hx), fun a ha ↦ hηF a ?_⟩
+    rw [mem_ball_zero_iff, Real.norm_eq_abs]
+    exact abs_lt_of_sq_lt_sq (ha.trans_le (min_le_right _ _)) hη.le
+  have hΛd : DifferentiableOn ℂ Λ (ball 0 δ) :=
+    h.differentiableOn_comp_exp_neg_cpow hζ (continuousOn_comp_exp_neg_cpow hcont hζ hδP.2)
   -- `S ∘ Λ` is the identity
   have hSΛ : ∀ x ∈ ball (0 : ℂ) δ, S (Λ x) = x := by
     intro x hx
@@ -1126,13 +1199,4 @@ theorem localOrder_eq_one_of_even (h : IsGoluzinMap E P F c)
 
 end IsGoluzinMap
 
-
 end PolyaTchebotarev
-
-/-!
-## Implementation notes
-
-The proof follows `blueprint/M13_LocalModel.md`. The function `V` with
-`(m / 2) V + (w - w₀) V' = v` is written as the integral `∫₀¹ 2 t^(m-1) v (w₀ + t² (w - w₀)) dt`
-instead of by its power series.
--/

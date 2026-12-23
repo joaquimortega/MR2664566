@@ -19,3 +19,9 @@ If `σ_0=σ_1`, the points `ζ_0e^{-ε}`, `ζ_1e^{-ε}` have the same image: con
 
 **`localOrder_eq_one_of_even`.** `w_0=F(ζ_0)`, `F(ζ_0e^{it})=F(ζ_0e^{-it})` for small `t`. For small `x∉(-∞,0]` let `Λ(x)=F(ζ_0e^{-√x})` (principal root, positive real part); holomorphic in a slit disc. It extends continuously to the slit: from above and below, `√x→±i√|x|`, and the values agree by hypothesis; `Λ(0)=w_0`. By removability of a segment
 (`TauCeti.differentiableOn_of_continuousOn_of_differentiableOn_diff_of_subset_range_lineMap`) `Λ` is holomorphic near `0`. `S(Λ(x))=x`, so `S'(w_0)Λ'(0)=1`, and the order of `S` at `w_0` is `1`.
+
+## Implementation notes
+* `V` is the integral `∫₀¹ 2t^{m-1}v(w_0+t²(w-w_0))dt` instead of a power series (`hasDerivAt_weighted_integral`, `weighted_integral_ode`).
+* The square roots come from `TauCeti.exists_eventuallyEq_pow_iff_dvd` (`exists_analytic_sqrt`, public) and `TauCeti.exists_differentiableOn_pow_eq`.
+* `ncard_preimage`: the discs around the preimages need not be disjoint; injectivity of the `N` solutions follows from the injectivity of `F` in the disc.
+* New public lemma `cis_arg_of_norm_eq_one`.
