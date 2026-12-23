@@ -159,7 +159,8 @@ theorem exists_moveMap_eq {p : ℂ} (hρ : ∀ w ∈ closedBall p (‖ε‖ * M)
   have hcontr : ContractingWith ⟨‖ε‖ * M, hr⟩ (hmaps.restrict T _ _) := by
     refine ⟨hε1, LipschitzWith.of_dist_le_mul fun x y ↦ ?_⟩
     change dist (T x) (T y) ≤ ‖ε‖ * M * dist (x : ℂ) y
-    have := (convex_closedBall p (‖ε‖ * M)).norm_image_sub_le_of_norm_deriv_le hρ hρ'M x.property y.property
+    have := (convex_closedBall p (‖ε‖ * M)).norm_image_sub_le_of_norm_deriv_le hρ hρ'M
+      x.property y.property
     rw [dist_eq_norm, dist_eq_norm, norm_sub_rev (x : ℂ)]
     have e : T x - T y = ε * (ρ y - ρ x) := by
       simp only [hT]
