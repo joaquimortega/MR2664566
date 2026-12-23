@@ -7,6 +7,7 @@ module
 
 public import PolyaTchebotarev.Extremal.Laurentiev
 public import PolyaTchebotarev.Extremal.LocalModel
+public import PolyaTchebotarev.Final.Welding
 
 /-!
 # The systems of equations of Section 4
@@ -93,16 +94,6 @@ lemma exists_eq_real_of_map_conj {x : OnePoint ℂ} (hx : x ≠ OnePoint.infty)
   obtain ⟨r, rfl⟩ := Complex.conj_eq_iff_real.1 h.symm
   exact ⟨r, rfl⟩
 
-/-- Subtracting a constant from a welding map. -/
-lemma IsWelding.sub_const (h : IsWelding P f fb) (a : ℂ) :
-    IsWelding P (fun z ↦ f z - a) (fun z ↦ OnePoint.map (fun w ↦ w - a) (fb z)) where
-  differentiableOn := h.differentiableOn.sub_const a
-  injOn _ hz _ hw he := h.injOn hz hw (sub_left_injective he)
-  continuousOn :=
-    ((Homeomorph.subRight a).onePointCongr.continuous).comp_continuousOn h.continuousOn
-  eq_coe z hz := by rw [h.eq_coe z hz, OnePoint.map_some]
-  glue k θ hθ := by rw [h.glue k θ hθ]
-
 /-- An exterior welding, finite on the circle, with `F 1 = 0`, for a partition in which `1` is a
 leaf between the last interval and the first one, vanishes on the circle only at `1`. -/
 private lemma eq_one_of_apply_eq_zero {F : ℂ → ℂ} {c : ℂ} (hF : IsExteriorWelding P F c)
@@ -178,7 +169,8 @@ lemma IsWelding.ne_infty (h : IsWelding P f fb) (h0 : P.cut 0 = 0) (hinf : fb 1 
   have hzero : ∀ ζ ∈ sphere (0 : ℂ) 1, fb ζ = OnePoint.infty → F ζ = 0 := by
     intro ζ hζ hinfζ
     refine (hFb ζ hζ).1.1 ?_
-    rw [hinfζ, OnePoint.map_infty]
+    rw [hinfζ]
+    rfl
   have h1 := eq_one_of_apply_eq_zero hF h0 k hk hlast (hzero 1 (by simp) hinf)
     (norm_cis θ) (hzero _ (by simp [norm_cis]) hθinf)
   obtain ⟨m, hm⟩ := cis_eq_cis_iff.1 (h1.trans (show (1 : ℂ) = cis 0 by simp [cis]))
