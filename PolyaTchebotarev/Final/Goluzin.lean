@@ -5,7 +5,6 @@ Authors: Joaquim Ortega-Cerdà
 -/
 module
 
-public import PolyaTchebotarev.Capacity.Problems
 public import PolyaTchebotarev.Extremal.BoundaryExtension
 public import PolyaTchebotarev.Extremal.LocalModel
 public import PolyaTchebotarev.Extremal.Trajectories

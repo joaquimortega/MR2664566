@@ -6,7 +6,6 @@ Authors: Joaquim Ortega-Cerdà
 module
 
 public import PolyaTchebotarev.Extremal.QuadraticDifferential
-public import PolyaTchebotarev.Capacity.Problems
 public import TauCeti.Analysis.Complex.Conformal.Area
 public import TauCeti.MeasureTheory.Integral.Circle.LIntegral
 
@@ -750,9 +749,8 @@ private lemma exists_transition {F G : ℂ → ℂ} {c d : ℂ} (hFe : IsExterio
     have := hψG.continuousAt.tendsto
     rwa [hψG0] at this
   have hHan : AnalyticAt ℂ H 0 := by
-    have hφan : AnalyticAt ℂ φ 0 := by
-      have : ∀ᶠ w in 𝓝 (0 : ℂ), DifferentiableAt ℂ φ w := hφ.mono fun w hw ↦ hw.2
-      exact analyticAt_iff_eventually_differentiableAt.2 this
+    have hφan : AnalyticAt ℂ φ 0 :=
+      analyticAt_iff_eventually_differentiableAt.2 (hφ.mono fun w hw ↦ hw.2)
     exact AnalyticAt.comp (g := φ) (f := ψG) (by rwa [hψG0]) hψG
   have hH0 : H 0 = 0 := by rw [hHdef]; simp only [hψG0, hφ0]
   have hHd : deriv H 0 = c / d := by
