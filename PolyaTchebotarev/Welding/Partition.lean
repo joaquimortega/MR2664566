@@ -10,15 +10,18 @@ public import PolyaTchebotarev.Defs
 /-!
 # Nested partitions of the circle
 
-Elementary properties of the partitions of Definition 2.2 and of the involution `τ`. The main one is
-`integral_refl`: the primitive of a function which is odd with respect to `τ` is even; this is where
-the partition has to be nested.
+Elementary properties of the function `cis θ = e^{iθ}` and of the partitions of Definition 2.2 of
+the paper with their involution `τ`:
+
+* the open intervals are disjoint, have length less than `2π`, and together with the cut points
+  cover the circle (`disjoint_arc`, `exists_eq_node_or_mem_arc`);
+* the integral along the circle of a function which is odd with respect to `τ` vanishes, and its
+  primitive is even (`integral_eq_zero`, `integral_refl`); this is where the partition has to be
+  nested;
+* there is a pair of adjacent intervals, and `τ` is a reflection near the common end point
+  (`leafPoints_nonempty`, `exists_of_mem_leafPoints`).
 
 See `blueprint/M01_Partition.md`.
-
-## Implementation notes
-
-`cis_refl_ne` is placed after `arc_subset` and `disjoint_arc`, which its proof uses.
 -/
 
 open Complex Metric Set Filter MeasureTheory
@@ -28,22 +31,27 @@ open scoped Real Topology ENNReal NNReal Polynomial
 
 namespace PolyaTchebotarev
 
+/-- The point `e^{iθ}` is on the unit circle. -/
 lemma norm_cis (θ : ℝ) : ‖cis θ‖ = 1 := by
   exact Complex.norm_exp_ofReal_mul_I θ
 
+/-- `e^{iθ}` is not zero. -/
 lemma cis_ne_zero (θ : ℝ) : cis θ ≠ 0 := by
   exact Complex.exp_ne_zero _
 
+/-- `cis` turns sums into products. -/
 lemma cis_add (θ φ : ℝ) : cis (θ + φ) = cis θ * cis φ := by
   rw [cis, cis, cis, ← Complex.exp_add]
   push_cast
   ring_nf
 
+/-- `cis` turns differences into quotients. -/
 lemma cis_sub (θ φ : ℝ) : cis (θ - φ) = cis θ / cis φ := by
   rw [cis, cis, cis, ← Complex.exp_sub]
   push_cast
   ring_nf
 
+/-- `cis` has period `2π`. -/
 lemma cis_add_two_pi (θ : ℝ) : cis (θ + 2 * π) = cis θ := by
   rw [cis_add]
   have : cis (2 * π) = 1 := by
@@ -52,10 +60,12 @@ lemma cis_add_two_pi (θ : ℝ) : cis (θ + 2 * π) = cis θ := by
     exact Complex.exp_two_pi_mul_I
   rw [this, mul_one]
 
+/-- `cis` is continuous. -/
 lemma continuous_cis : Continuous cis := by
   unfold cis
   fun_prop
 
+/-- Two arguments give the same point if and only if they differ by a multiple of `2π`. -/
 lemma cis_eq_cis_iff {θ φ : ℝ} : cis θ = cis φ ↔ ∃ k : ℤ, θ = φ + k * (2 * π) := by
   rw [cis, cis, Complex.exp_eq_exp_iff_exists_int]
   refine exists_congr fun k ↦ ?_
@@ -85,11 +95,24 @@ lemma cis_injOn_Ico (α : ℝ) : InjOn cis (Ico α (α + 2 * π)) := by
     lia
   simpa [h3] using hk
 
+/-- A point of the unit circle is `cis` of its argument. -/
+lemma cis_arg {z : ℂ} (hz : ‖z‖ = 1) : cis z.arg = z := by
+  have := Complex.norm_mul_exp_arg_mul_I z
+  rwa [hz, ofReal_one, one_mul] at this
+
+/-- Reducing the argument modulo `2π` does not change the point. -/
+lemma cis_toIocMod (a θ : ℝ) : cis (toIocMod Real.two_pi_pos a θ) = cis θ := by
+  refine cis_eq_cis_iff.2 ⟨-toIocDiv Real.two_pi_pos a θ, ?_⟩
+  rw [← self_sub_toIocDiv_zsmul, zsmul_eq_mul]
+  push_cast
+  ring
+
 namespace NestedPartition
 
 variable {n : ℕ} (P : NestedPartition n)
 
 include P in
+/-- A nested partition has at least one pair of intervals. -/
 lemma pos : 0 < n := by
   rcases Nat.eq_zero_or_pos n with h | h
   · subst h
@@ -97,24 +120,29 @@ lemma pos : 0 < n := by
     linarith [P.cut_last, Real.two_pi_pos]
   · exact h
 
+/-- `τ` is an involution. -/
 lemma refl_refl (k : Fin (2 * n)) (θ : ℝ) : P.refl k (P.refl k θ) = θ := by
   simp only [refl]
   linarith [P.length_eq k]
 
+/-- The paired interval has the same reflection. -/
 lemma refl_pair (k : Fin (2 * n)) : P.refl (P.pair k) = P.refl k := by
   funext θ
   simp only [refl, P.pair_pair]
   linarith [P.length_eq k]
 
+/-- `τ` sends an interval to its paired interval. -/
 lemma refl_mem_arc {k : Fin (2 * n)} {θ : ℝ} (h : θ ∈ P.arc k) : P.refl k θ ∈ P.arc (P.pair k) := by
   have := P.length_eq k
   simp only [arc, refl, mem_Ioo] at h ⊢
   constructor <;> linarith [h.1, h.2]
 
+/-- On the circle, `τ` is `z ↦ e^{is} / z`, with `s` the sum of the end points. -/
 lemma cis_refl (k : Fin (2 * n)) (θ : ℝ) :
     cis (P.refl k θ) = cis (P.cut k.castSucc + P.cut (P.pair k).succ) / cis θ := by
   rw [refl, cis_sub]
 
+/-- The open intervals are contained in the turn that starts at the first cut point. -/
 lemma arc_subset (k : Fin (2 * n)) : P.arc k ⊆ Ioo (P.cut 0) (P.cut 0 + 2 * π) := by
   intro θ hθ
   rw [← P.cut_last]
@@ -137,6 +165,7 @@ lemma cut_succ_lt (k : Fin (2 * n)) : P.cut k.succ < P.cut k.castSucc + 2 * π :
       P.strictMono_cut.monotone (Fin.succ_le_castSucc_iff.2 h)
     linarith [h0 k.castSucc, h1 (P.pair k).succ]
 
+/-- Different open intervals are disjoint. -/
 lemma disjoint_arc {j k : Fin (2 * n)} (h : j ≠ k) : Disjoint (P.arc j) (P.arc k) := by
   wlog hlt : j < k generalizing j k
   · exact (this h.symm (lt_of_le_of_ne (not_lt.1 hlt) h.symm)).symm
@@ -145,13 +174,20 @@ lemma disjoint_arc {j k : Fin (2 * n)} (h : j ≠ k) : Disjoint (P.arc j) (P.arc
   refine Set.disjoint_left.2 fun θ hj hk ↦ ?_
   exact lt_irrefl θ (hj.2.trans_le (this.trans hk.1.le))
 
+/-- Points of different intervals, or different points of an interval, are different points of the
+circle. -/
+lemma eq_of_cis_eq {j k : Fin (2 * n)} {θ φ : ℝ} (hθ : θ ∈ P.arc j) (hφ : φ ∈ P.arc k)
+    (h : cis θ = cis φ) : j = k ∧ θ = φ := by
+  have h3 : θ = φ := cis_injOn_Ico (P.cut 0) (Ioo_subset_Ico_self (P.arc_subset j hθ))
+    (Ioo_subset_Ico_self (P.arc_subset k hφ)) h
+  refine ⟨?_, h3⟩
+  by_contra hjk
+  exact Set.disjoint_left.1 (P.disjoint_arc hjk) hθ (h3 ▸ hφ)
+
+/-- The involution has no fixed points on the circle. -/
 lemma cis_refl_ne {k : Fin (2 * n)} {θ : ℝ} (h : θ ∈ P.arc k) : cis (P.refl k θ) ≠ cis θ := by
   intro he
-  have h' := P.refl_mem_arc h
-  have h1 := cis_injOn_Ico (P.cut 0) (Ioo_subset_Ico_self (P.arc_subset _ h'))
-    (Ioo_subset_Ico_self (P.arc_subset _ h)) he
-  rw [h1] at h'
-  exact (P.disjoint_arc (P.pair_ne k)).le_bot ⟨h', h⟩
+  exact P.pair_ne k (P.eq_of_cis_eq (P.refl_mem_arc h) h he).1
 
 /-- The end of each interval is a cut point. -/
 lemma exists_node_eq_cut (i : Fin (2 * n + 1)) : ∃ j, P.node j = cis (P.cut i) := by
@@ -163,15 +199,20 @@ lemma exists_node_eq_cut (i : Fin (2 * n + 1)) : ∃ j, P.node j = cis (P.cut i)
     rfl
   | cast i => exact ⟨i, rfl⟩
 
+/-- The first end points of the intervals are in the turn that starts at the first cut point. -/
+private lemma cut_castSucc_mem_Ico (i : Fin (2 * n)) :
+    P.cut i.castSucc ∈ Ico (P.cut 0) (P.cut 0 + 2 * π) :=
+  ⟨P.strictMono_cut.monotone (Fin.zero_le _),
+    P.cut_last ▸ P.strictMono_cut (Fin.castSucc_lt_last _)⟩
+
+/-- The nodes are on the unit circle. -/
+lemma norm_node (j : Fin (2 * n)) : ‖P.node j‖ = 1 := norm_cis _
+
+/-- The nodes are different. -/
 lemma node_injective : Function.Injective P.node := by
   intro j k h
-  have hmem : ∀ i : Fin (2 * n), P.cut i.castSucc ∈ Ico (P.cut 0) (P.cut 0 + 2 * π) := by
-    intro i
-    refine ⟨P.strictMono_cut.monotone (Fin.zero_le _), ?_⟩
-    rw [← P.cut_last]
-    exact P.strictMono_cut (Fin.castSucc_lt_last _)
-  exact Fin.castSucc_injective _
-    (P.strictMono_cut.injective (cis_injOn_Ico _ (hmem j) (hmem k) h))
+  exact Fin.castSucc_injective _ (P.strictMono_cut.injective
+    (cis_injOn_Ico _ (P.cut_castSucc_mem_Ico j) (P.cut_castSucc_mem_Ico k) h))
 
 /-- Every point of the circle is a cut point or is in one of the open intervals. -/
 lemma exists_eq_node_or_mem_arc {ζ : ℂ} (h : ‖ζ‖ = 1) :
@@ -181,10 +222,7 @@ lemma exists_eq_node_or_mem_arc {ζ : ℂ} (h : ‖ζ‖ = 1) :
   have hθ := toIcoMod_mem_Ico hπ (P.cut 0) ζ.arg
   rw [← hθdef] at hθ
   have hζ : ζ = cis θ := by
-    have h1 : cis ζ.arg = ζ := by
-      have := Complex.norm_mul_exp_arg_mul_I ζ
-      rwa [h, ofReal_one, one_mul] at this
-    rw [← h1, cis_eq_cis_iff]
+    rw [← cis_arg h, cis_eq_cis_iff]
     refine ⟨toIcoDiv hπ (P.cut 0) ζ.arg, ?_⟩
     have := toIcoMod_add_toIcoDiv_zsmul hπ (P.cut 0) ζ.arg
     rw [zsmul_eq_mul, ← hθdef] at this
@@ -210,14 +248,12 @@ lemma exists_eq_node_or_mem_arc {ζ : ℂ} (h : ‖ζ‖ = 1) :
   rw [hj] at this
   exact absurd this (not_le.2 Fin.castSucc_lt_succ)
 
+/-- A node is not a point of an open interval. -/
 lemma node_ne_cis (j : Fin (2 * n)) {k : Fin (2 * n)} {θ : ℝ} (h : θ ∈ P.arc k) :
     P.node j ≠ cis θ := by
   intro he
-  have hmem : P.cut j.castSucc ∈ Ico (P.cut 0) (P.cut 0 + 2 * π) := by
-    refine ⟨P.strictMono_cut.monotone (Fin.zero_le _), ?_⟩
-    rw [← P.cut_last]
-    exact P.strictMono_cut (Fin.castSucc_lt_last _)
-  have h1 := cis_injOn_Ico _ hmem (Ioo_subset_Ico_self (P.arc_subset _ h)) he
+  have h1 := cis_injOn_Ico _ (P.cut_castSucc_mem_Ico j)
+    (Ioo_subset_Ico_self (P.arc_subset _ h)) he
   rw [← h1] at h
   have h2 := P.strictMono_cut.lt_iff_lt.1 h.1
   have h3 := P.strictMono_cut.lt_iff_lt.1 h.2
@@ -388,6 +424,7 @@ lemma leafPoints_nonempty : P.leafPoints.Nonempty := by
   have : k.succ = (P.pair k).castSucc := Fin.ext (by simp [hadj])
   rw [this]
 
+/-- There are finitely many leaves. -/
 lemma leafPoints_finite : P.leafPoints.Finite := by
   refine (Set.finite_range fun i ↦ cis (P.cut i)).subset ?_
   rintro ζ ⟨k, hk, -⟩
@@ -410,6 +447,5 @@ lemma exists_of_mem_leafPoints {ζ : ℂ} (h : ζ ∈ P.leafPoints) :
     rw [this, cis_add, ← h2]
 
 end NestedPartition
-
 
 end PolyaTchebotarev
