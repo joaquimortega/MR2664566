@@ -14,3 +14,11 @@ Summation over the grid gives `E f(z+B_T)-f(z)-2E T→0` for the grid times `T`,
 `Y^n\bar Y^l=r^{2l}Y^{n-l}` has mean `0`, and for `n<l` by conjugation. So `E|X-a_0|²=∑_{n≥1}|a_n|²r^{2n}`, and the exit time has mean `½` of it.
 **`lintegral_exitTime_ball_eq_aux`.** `D=ball 0 R`, `|X|=R` a.s.; `E|X-z|²=R²-2Re(\bar zE X)+|z|²=R²-|z|²`, as `E X=z` (`f=Re,Im`).
 **In `Main`** (`lintegral_exitTime`): `D=⋃_kF(ball 0 (1-1/(k+2)))`; the sup of the series is the series with `r=1` (monotone convergence).
+
+## Implementation notes
+
+* The grid argument is in `BrownianIncrements`, `BrownianGrid` and `BrownianStopping`, for functions with increments `f y + 2 λ δ + O(δ²)`; the main statement of the grid is `exists_stopping_drift`.
+* For the second moment no cut-off near `closure D` and no Gaussian tail estimate is needed: `f = min (‖w‖²) R²` with `D ⊆ B(0, R)`, since the local identity is only used on discs inside `D`.
+* The Tau Ceti martingale route was not used.
+* `mem_closure_of_le_exitTime` and `lintegral_enorm_sq_eq_ofReal_integral` are in `BrownianStopping`.
+* In `lintegral_exitTime_ball` the orthogonality is used for the partial sums (`integral_norm_sum_mul_pow_sq`), followed by dominated convergence, instead of a double series; `exists_preimage_exitPoint` gives `Y`.

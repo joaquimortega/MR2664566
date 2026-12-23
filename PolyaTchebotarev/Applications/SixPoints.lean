@@ -261,6 +261,13 @@ private lemma image_conj_of_isExtremalContinuum {E K : Set ℂ} (hfin : E.Finite
     exact hK.logCapacity_le L hL hEL
   exact hconj.unique hfin hne hK
 
+/-- The punctured unit disc is symmetric with respect to the real axis. -/
+private lemma conj_mem_punctured {z : ℂ} (hz : z ∈ ball (0 : ℂ) 1 \ {0}) :
+    starRingEnd ℂ z ∈ ball (0 : ℂ) 1 \ {0} := by
+  refine ⟨?_, (map_ne_zero _).2 hz.2⟩
+  rw [mem_ball_zero_iff, norm_conj, ← mem_ball_zero_iff]
+  exact hz.1
+
 /-- An exterior map with positive residue whose omitted set is symmetric with respect to the real
 axis commutes with the conjugation. -/
 private lemma apply_conj_of_image_conj_omitted {F : ℂ → ℂ} {c : ℝ} (hc : 0 < c)
@@ -268,10 +275,6 @@ private lemma apply_conj_of_image_conj_omitted {F : ℂ → ℂ} {c : ℝ} (hc :
     ∀ z ∈ ball (0 : ℂ) 1 \ {0}, F (starRingEnd ℂ z) = starRingEnd ℂ (F z) := by
   -- `F` commutes with the conjugation
   set G : ℂ → ℂ := fun z ↦ starRingEnd ℂ (F (starRingEnd ℂ z))
-  have hconjD : ∀ z ∈ ball (0 : ℂ) 1 \ {0}, starRingEnd ℂ z ∈ ball (0 : ℂ) 1 \ {0} := by
-    rintro z ⟨hz, hz0⟩
-    refine ⟨?_, (map_ne_zero _).2 hz0⟩
-    rwa [mem_ball_zero_iff, norm_conj, ← mem_ball_zero_iff]
   obtain ⟨-, h, hh, hFh⟩ := hF.hasSimplePole
   set h' : ℂ → ℂ := fun z ↦ starRingEnd ℂ (h (starRingEnd ℂ z))
   have hh' : DifferentiableOn ℂ h' (ball 0 1) := by
@@ -282,19 +285,19 @@ private lemma apply_conj_of_image_conj_omitted {F : ℂ → ℂ} {c : ℝ} (hc :
     rw [conj_conj] at h1
     exact h1.differentiableWithinAt
   have hGh : ∀ z ∈ ball (0 : ℂ) 1 \ {0}, G z = c / z + h' z := fun z hz ↦ by
-    simp only [G, h', hFh _ (hconjD z hz), map_add, map_div₀, conj_ofReal, conj_conj]
+    simp only [G, h', hFh _ (conj_mem_punctured hz), map_add, map_div₀, conj_ofReal, conj_conj]
   have hc0 : (c : ℂ) ≠ 0 := ofReal_ne_zero.2 hc.ne'
   have hG : IsExteriorMap G c := by
     refine ⟨⟨hc0, h', hh', hGh⟩, fun z hz w hw hzw ↦ ?_⟩
     exact (starRingEnd ℂ).injective
-      (hF.injOn (hconjD z hz) (hconjD w hw) ((starRingEnd ℂ).injective hzw))
+      (hF.injOn (conj_mem_punctured hz) (conj_mem_punctured hw) ((starRingEnd ℂ).injective hzw))
   have hGO : omitted G = omitted F := by
     have h1 : G '' (ball 0 1 \ {0}) = starRingEnd ℂ '' (F '' (ball 0 1 \ {0})) := by
       apply Subset.antisymm
       · rintro _ ⟨z, hz, rfl⟩
-        exact mem_image_of_mem _ (mem_image_of_mem _ (hconjD z hz))
+        exact mem_image_of_mem _ (mem_image_of_mem _ (conj_mem_punctured hz))
       · rintro _ ⟨_, ⟨z, hz, rfl⟩, rfl⟩
-        refine ⟨starRingEnd ℂ z, hconjD z hz, ?_⟩
+        refine ⟨starRingEnd ℂ z, conj_mem_punctured hz, ?_⟩
         simp only [G, conj_conj]
     have h2 : Function.Bijective (starRingEnd ℂ) :=
       Function.Involutive.bijective fun z ↦ conj_conj z
@@ -346,10 +349,6 @@ private lemma exists_apply_eq_zero_or_one {F : ℂ → ℂ} {c x : ℝ} (hc : 0 
     (hx : x ∈ Ioo (0 : ℝ) 1) {z : ℂ} (hz : z ∈ ball (0 : ℂ) 1 \ {0}) (hzx : F z = x) :
     ∃ w ∈ ball (0 : ℂ) 1 \ {0}, F w = 0 ∨ F w = 1 := by
   obtain ⟨-, h, hh, hFh⟩ := hF.hasSimplePole
-  have hconjD : ∀ z ∈ ball (0 : ℂ) 1 \ {0}, starRingEnd ℂ z ∈ ball (0 : ℂ) 1 \ {0} := by
-    rintro z ⟨hz, hz0⟩
-    refine ⟨?_, (map_ne_zero _).2 hz0⟩
-    rwa [mem_ball_zero_iff, norm_conj, ← mem_ball_zero_iff]
   -- the values of `F` on the real axis
   set g : ℝ → ℝ := fun r ↦ (F r).re
   have hmemR : ∀ r : ℝ, r ≠ 0 → |r| < 1 → (r : ℂ) ∈ ball (0 : ℂ) 1 \ {0} := fun r hr0 hr1 ↦
@@ -388,7 +387,7 @@ private lemma exists_apply_eq_zero_or_one {F : ℂ → ℂ} {c x : ℝ} (hc : 0 
     simp only [Function.comp_apply]
     ring
   have hzr : (z.re : ℂ) = z := by
-    refine conj_eq_iff_re.1 (hF.injOn (hconjD z hz) hz ?_)
+    refine conj_eq_iff_re.1 (hF.injOn (conj_mem_punctured hz) hz ?_)
     rw [hsymm z hz, hzx, conj_ofReal]
   set r := z.re
   have hr0 : r ≠ 0 := fun h0 ↦ hz.2 (by rw [← hzr, h0, ofReal_zero, mem_singleton_iff])
@@ -447,6 +446,13 @@ theorem segment_subset {R : ℝ} {z₁ z₂ : ℂ} {K : Set ℂ}
   obtain ⟨w, hw, h0 | h1⟩ := exists_apply_eq_zero_or_one hc hF hsymm ⟨hx0, hx1⟩ hz hzx
   exacts [hKomit 0 h0E w hw h0, hKomit 1 h1E w hw h1]
 
+/-- The unit disc is mapped into itself by `z ↦ z ^ n`, `n ≠ 0`. -/
+theorem mapsTo_pow_ball {n : ℕ} (hn : n ≠ 0) :
+    MapsTo (fun z : ℂ ↦ z ^ n) (ball 0 1) (ball 0 1) := fun z hz ↦ by
+  rw [mem_ball_zero_iff] at hz ⊢
+  rw [norm_pow]
+  exact pow_lt_one₀ (norm_nonneg _) hz hn
+
 /-- The cube root of a conformal map onto a domain with `ω D = D`. -/
 theorem exists_cube_root {g : ℂ → ℂ} (hg : DifferentiableOn ℂ g (ball 0 1))
     (hinj : InjOn g (ball 0 1)) (h0 : g 0 = 0) :
@@ -488,11 +494,8 @@ theorem exists_cube_root {g : ℂ → ℂ} (hg : DifferentiableOn ℂ g (ball 0 
       push_cast; ring, exp_add, exp_log hq0, ← hqc z hz]
     change cexp (L z) * (g₁ z * cexp (-L z)) = g₁ z
     rw [mul_left_comm, ← exp_add, add_neg_cancel, exp_zero, mul_one]
-  have hcube : MapsTo (fun z : ℂ ↦ z ^ 3) (ball 0 1) (ball 0 1) := by
-    intro z hz
-    rw [mem_ball_zero_iff] at hz ⊢
-    rw [norm_pow]
-    exact pow_lt_one₀ (norm_nonneg _) hz three_ne_zero
+  have hcube : MapsTo (fun z : ℂ ↦ z ^ 3) (ball 0 1) (ball 0 1) :=
+    mapsTo_pow_ball three_ne_zero
   have hf3 : ∀ z ∈ ball (0 : ℂ) 1, (z * k (z ^ 3)) ^ 3 = g (z ^ 3) := fun z hz ↦ by
     rw [mul_pow, hk _ (hcube hz), hfac]
   refine ⟨fun z ↦ z * k (z ^ 3), ?_, fun z hz w hw h ↦ ?_, zero_mul _, hf3⟩

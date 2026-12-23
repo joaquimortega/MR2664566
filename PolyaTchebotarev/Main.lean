@@ -286,20 +286,12 @@ theorem IsExtremalMap.symmetric {E : Set ℂ} (hE : E.Finite) (hne : E.Nonempty)
   rw [hd, Complex.conj_ofReal] at hgd
   have hext : IsExtremalMap E (starRingEnd ℂ ∘ f ∘ starRingEnd ℂ) :=
     ⟨hg, fun k hk ↦ by rw [hgd, ← hd]; exact hf.norm_deriv_le k hk⟩
-  obtain ⟨⟨u, -, hu⟩, -⟩ := isExtremalMap_unique hE hne hf hext
-  have hu1 : u = 1 := by
-    have h1 : (starRingEnd ℂ ∘ f ∘ starRingEnd ℂ) =ᶠ[𝓝 0] fun z ↦ f (u * z) :=
-      eventually_of_mem (ball_mem_nhds 0 one_pos) hu
-    have h2 := h1.deriv_eq
-    rw [hgd, deriv_comp_mul_left, mul_zero, hd, smul_eq_mul] at h2
-    have hr0 : (r : ℂ) ≠ 0 := by
-      rw [← hd]
-      exact hf.toIsAdmissibleMap.isExteriorMap_inv.1.hasSimplePole.1 ∘ by simp +contextual
-    exact mul_right_cancel₀ hr0 (by rw [← h2, one_mul])
+  obtain ⟨⟨u, hu1, hu⟩, -⟩ := isExtremalMap_unique hE hne hf hext
+  have hr0 : deriv f 0 ≠ 0 := fun h0 ↦
+    hf.toIsAdmissibleMap.isExteriorMap_inv.1.hasSimplePole.1 (by simp [h0])
   intro z hz
-  have h := congrArg (starRingEnd ℂ) (hu z hz)
-  rw [hu1, one_mul] at h
-  simpa using h
+  have h := eqOn_of_rotation ⟨u, hu1, hu⟩ (by rw [hgd, hd]) hr0 hz
+  simpa using congrArg (starRingEnd ℂ) h
 
 /-- **The system of Section 4.2, first configuration** (six points with symmetry). The cut points
 are `0, β₁¹, α₁, β₂¹, β₁², α₂, β₂², α₃, β₃², α₄, β₄², β₃¹, α₅, β₄¹, 2π`. Hypotheses: `f(1) = ∞`, and

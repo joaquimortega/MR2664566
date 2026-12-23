@@ -6,7 +6,6 @@ Authors: Joaquim Ortega-Cerdà
 module
 
 public import PolyaTchebotarev.Defs
-import TauCeti.Analysis.InnerProductSpace.Harmonic.MeanValue.Basic
 
 /-!
 # Increments of planar Brownian motion

@@ -7,3 +7,9 @@
 **`exists_cube_root`.** `g(ζ)=ζg_1(ζ)`, `g_1≠0` in the disc; `k` a holomorphic cube root of `g_1`; `f(z)=zk(z³)`. `f(z)³=g(z³)`; injective: `f(z)=f(z')` ⇒ `z³=z'³`, `k(z³)=k(z'³)≠0` ⇒ `z=z'`.
 **In `Main`** (`proposition_5_4`; the statement excludes `w_j=0`, where `φ` is not defined). `F` as above, residue `c=logCapacity K>0`. `F(D*)=ℂ∖K⊆ℂ∖[s,t]`, so `g=φ^{-1}∘F` maps `D*` into `ball 0 R³∖{0}`, injective, `φ^{-1}` holomorphic on `ℂ∖[s,t]`; `g→0` at `0`, because for `ε≤|z|<R³`, `|φ(z)|≤(4+R³/ε+|ψ(1)|)/μ`; so `g(0)=0` extends it; `g(disc)={u∈ball 0 R³ | u=0 or φ(u)∉K}=:Ω`. The cube root `f` of `g` maps the disc into `{z | z³∈Ω}=domainD R K`; onto:
 if `z³=g(ζ)`, `ζ=η³`, `f(η)³=z³`, `z=ω f(η)=f(ωη)`, `ω³=1` (`f(ωη)=ωf(η)`). `φ(z)·z→-R³/μ` as `z→0`, `F(z)z→c`: `|g'(0)|=R³/(μc)`; `|f'(0)|³=|g'(0)|`. So `1/|f'(0)|=R^{-1}(μc)^{1/3}`. For another map `f_1` onto the same domain, `f_1(0)=0`, Schwarz's lemma for `f^{-1}∘f_1` and its inverse gives `|f_1'(0)|=|f'(0)|`.
+
+## Implementation notes
+
+* `segment_subset` does not compute the images of `(0, 1)` and `(-1, 0)` and does not use monotonicity: if `x ∈ (0, 1)` is a value of `F`, then by the intermediate value theorem so is `0` or `1`, which lie in `K`. Its steps are `image_conj_of_isExtremalContinuum`, `apply_conj_of_image_conj_omitted` and `exists_apply_eq_zero_or_one`.
+* The assembly of Proposition 5.4 is in `Final/Applications.lean`; surjectivity of the cube root follows from a count of the roots of `X³ - z³`, and `g → 0` at the origin from the boundedness of `g` and `F → ∞`.
+* The paper assumes `R > 4` (p. 165) and `R > 1` (p. 167) in different places; `R > 2` is what is needed.

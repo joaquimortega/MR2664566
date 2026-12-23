@@ -570,7 +570,7 @@ private lemma deriv_eq_of_mul_exterior {R c : ℝ} {F g : ℂ → ℂ} {p μ : �
     (hF0 : ∀ z ∈ ball (0 : ℂ) 1 \ {0}, F z ≠ 0) :
     deriv g 0 = -((R : ℂ) ^ 3) / (μ * (c : ℂ)) := by
   have hpunct : ∀ᶠ z in 𝓝[≠] (0 : ℂ), z ∈ ball (0 : ℂ) 1 \ {0} :=
-    inter_mem (nhdsWithin_le_nhds (ball_mem_nhds 0 one_pos)) self_mem_nhdsWithin
+    sdiff_mem_nhdsWithin_compl (ball_mem_nhds 0 one_pos) {0}
   have hslope : Tendsto (fun z ↦ g z / z) (𝓝[≠] 0) (𝓝 (deriv g 0)) := by
     have h := (hgd.differentiableAt (ball_mem_nhds 0 one_pos)).hasDerivAt.tendsto_slope
     refine h.congr fun z ↦ ?_
@@ -612,7 +612,7 @@ private lemma tendsto_zero_of_mul_exterior {R : ℝ} (hR : 0 < R) {F g : ℂ →
       g z * F z = (-(1 - g z / (R : ℂ) ^ 3) ^ 2 * (R : ℂ) ^ 3 - g z * p) / μ) :
     Tendsto g (𝓝[≠] 0) (𝓝 0) := by
   have hpunct : ∀ᶠ z in 𝓝[≠] (0 : ℂ), z ∈ ball (0 : ℂ) 1 \ {0} :=
-    inter_mem (nhdsWithin_le_nhds (ball_mem_nhds 0 one_pos)) self_mem_nhdsWithin
+    sdiff_mem_nhdsWithin_compl (ball_mem_nhds 0 one_pos) {0}
   set M : ℝ := (4 * R ^ 3 + R ^ 3 * ‖p‖) / ‖μ‖
   refine squeeze_zero_norm' ?_ (hF.const_div_atTop M)
   filter_upwards [hpunct, hF.eventually_gt_atTop 0] with z hz hFz
@@ -730,16 +730,14 @@ lemma exists_map_domainD {R : ℝ} (hR : 2 < R) {K : Set ℂ} {g : ℂ → ℂ}
       f 0 = 0 ∧ deriv f 0 ^ 3 = deriv g 0 := by
   have hR0 : 0 < R := two_pos.trans hR
   obtain ⟨f, hf, hfi, hf0, hfg⟩ := exists_cube_root hg hinj hg0
-  have hcube : ∀ z ∈ ball (0 : ℂ) 1, z ^ 3 ∈ ball (0 : ℂ) 1 := fun z hz ↦ by
-    rw [mem_ball_zero_iff, norm_pow]
-    exact pow_lt_one₀ (norm_nonneg _) (mem_ball_zero_iff.1 hz) three_ne_zero
+  have hcube := mapsTo_pow_ball three_ne_zero
   have hmem : ∀ z : ℂ, z ∈ domainD R K ↔ z ^ 3 ∈ g '' ball 0 1 := fun z ↦ by
     rw [him]
     simp only [domainD, mem_ofPred_eq, norm_pow, pow_eq_zero_iff three_ne_zero,
       pow_lt_pow_iff_left₀ (norm_nonneg z) hR0.le three_ne_zero]
   refine ⟨f, hf, ⟨fun z hz ↦ ?_, hfi, fun z hz ↦ ?_⟩, hf0, ?_⟩
   · rw [hmem, hfg z hz]
-    exact mem_image_of_mem g (hcube z hz)
+    exact mem_image_of_mem g (hcube hz)
   · obtain ⟨ζ, hζ, hζz⟩ := (hmem z).1 hz
     obtain ⟨η, hη⟩ := IsAlgClosed.exists_pow_nat_eq ζ three_pos
     have hη1 : ‖η‖ < 1 := by
