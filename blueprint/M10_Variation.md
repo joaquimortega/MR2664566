@@ -1,0 +1,24 @@
+# M10 The variation of the capacity (`Extremal/Variation.lean`)
+Goluzin's method of variations, by an explicit comparison of harmonic functions. Depends on M07–M09. `Ω=F(D*)=ℂ∖filledHull K`, `Ψ=F^{-1}:Ω→D*`. `Φ(z)=ρ(F z)/(zF'(z))`.
+
+0. *Setting.* By `exists_forall_mem` (`frontier(omitted F)⊆K⊆N`) there is `t_0<1` with `F(z)∈N` for `t_0<|z|<1`; `Φ` is holomorphic there. The integral of the statement is `∮Φ(z)dz/z=:2πi B`, the same for all circles `|z|=t∈(t_0,1)`. **Claim `B=0`**, i.e. `Re(εB)≤0` for all small complex `ε`, to first order.
+1. *Laurent splitting.* `Φ=p_++p_-`, `p_+(z)=(2πi)^{-1}∮_{|ζ|=r}Φ(ζ)/(ζ-z)dζ` (`|z|<r`), holomorphic in the unit disc, `p_-` holomorphic in `|z|>t_0`, `p_-→0` at `∞`; `p_+(0)=B`. (See `TauCeti/Analysis/Complex/SeparationOfSingularities.lean`.) `p_-^*(z)=\overline{p_-(1/\bar z)}` is holomorphic in `|z|<1/t_0`, `p_-^*(0)=0`; on `|z|=1`, `p_-^*=\overline{p_-}`.
+2. *The moved continuum.* `V_ε(w)=w+ερ(w)`, `K_ε=V_ε(K)`, a continuum containing `E` as `ρ=0` on `E`. So `‖c‖ ≤ logCapacity K_ε`. Since `c≠0`, `K_ε` is nontrivial; let `F_ε`, residue `c_ε`, `‖c_ε‖=logCapacity K_ε`, `Ω_ε=ℂ∖filledHull K_ε`, `Ψ_ε=F_ε^{-1}`, and `g_ε=-log|Ψ_ε|>0` on `Ω_ε`, harmonic.
+   Choose a compact neighbourhood `N_1⊆N` of `K`, `{dist(w,K)≤3δ}⊆N_1`, `|ρ|,|ρ'|≤M` on it. For small `ε`, `V_ε` is injective on `N_2={dist(w,K)≤δ}`: `V_ε w=V_ε w'` ⇒ `|w-w'|≤2|ε|M<δ`, the segment is in `{dist≤2δ}`, so `|w-w'|=|ε||ρ(w)-ρ(w')|≤|ε|M|w-w'|`, `w=w'`.
+3. *Radii.* Choose `t_0<t_1<t_2<1` such that `F(z)∈N_2` for `t_1≤|z|<1`; and let `t_2<t_3<1`. For small `ε`: `F({0<|z|≤t_3})⊆Ω_ε`, because this set is connected, unbounded, at positive distance from `K`, and `K_ε` is within `|ε|M` of `K`. For `t_1≤|z|≤t_2`, `V_ε(F z)=F(ζ)`, `ζ=ζ_ε(z)`, `|ζ|<t_3`, with
+   `|ζ_ε(z)-z(1+εΦ(z))| ≤ C|ε|²` (Taylor's formula of order 2 for the holomorphic `Ψ` on a compact neighbourhood of `F({t_1≤|z|≤t_2})` in `Ω`; `Ψ'(F z)=1/F'(z)`).
+   Also `V_ε(F z)∈Ω_ε` for `t_1≤|z|<1`: this set is the image of a connected set, it does not meet `K_ε` (`V_ε(F z)=V_ε(k)`, `k∈K` ⇒ `F z=k`, impossible), and it contains `F(ζ_ε(t_1))∈Ω_ε`.
+4. *The two functions.* `s_1(z)=-log|z|+Re(εp_+(z))+Re(\bar εp_-^*(z))` on `0<|z|<1`; `s_2(z)=-log|z|-Re(εp_-(z))+Re(\bar εp_-^*(z))` on `t_0<|z|<1/t_0`; `s_2=0` on `|z|=1`. For `t_1≤|z|≤t_2`: `|s_1(ζ_ε(z))-s_2(z)| ≤ C|ε|²`, because `-log|ζ_ε|=-log|z|-Re(εΦ)+O(ε²)`,
+   `Φ=p_++p_-`, and `p_+,p_-^*` are Lipschitz on compact sets. Add a slope: `s_2'(z)=s_2(z)+a|ε|²(log|z|-λ)`, `λ` and `a` are chosen in step 5.
+5. *Maximum principle.* Let `t_1<r_0<r_1<t_2`, and take `λ=½(log r_0+log r_1)` in step 4, with `a` so large that, for small `ε`: `s_2'(z) ≤ s_1(ζ_ε(z))-|ε|²` for `|z|=r_0`, and `s_2'(z') ≥ s_1(ζ_ε(z'))+|ε|²` whenever `log|z'|-λ ≥ ¼(log r_1-log r_0)`, `|z'|≤t_2`.
+   Also for small `ε`: `|ζ_ε(z)|<r_1` if `|z|=r_0`; and every `z` with `|z|=r_1` is `ζ_ε(z')` for some `z'`, `|z'-z|≤C|ε|` (solve `w'+ερ(w')=F z` by the contraction `w'↦F z-ερ(w')` in the closed ball around `F z` of radius `|ε|M`, and put `z'=Ψ(w')`), so that `log|z'|-λ ≥ ¼(log r_1-log r_0)`.
+   `m_1=sup_{0<|z|≤r_1}(s_1(z)-g_ε(F z))`, `m_2=sup_{r_0≤|z|<1}(s_2'(z)-g_ε(V_ε(F z)))`.
+   (i) `s_1-g_ε∘F=log|ψ(z)/z|+Re(εp_++\bar εp_-^*)`, `ψ=Ψ_ε∘F` holomorphic in `|z|<t_3`, `ψ(0)=0`, `ψ'(0)=c_ε/c`, without other zeros. It extends harmonically to `0`, with the value `log|c_ε/c|+Re(εB)`; so this number is `≤m_1`, and `m_1` is attained at some `|z|=r_1`.
+   (ii) `s_2'-g_ε∘V_ε∘F` is harmonic in `t_1<|z|<1`, and its upper limit as `|z|→1` is at most `a|λ||ε|²`, since `s_2→0` and `g_ε>0`. So `m_2 ≤ max(a|λ||ε|², max_{|z|=r_0}(…))`; it is finite.
+   (iii) With `z=ζ_ε(z')`, `|z|=r_1`: `m_1=s_1(ζ_ε z')-g_ε(V_ε(F z')) ≤ s_2'(z')-|ε|²-g_ε(V_ε(F z')) ≤ m_2-|ε|²`.
+   (iv) For `|z|=r_0`: `s_2'(z)-g_ε(V_ε(F z)) ≤ s_1(ζ_ε z)-|ε|²-g_ε(F(ζ_ε z)) ≤ m_1-|ε|²≤m_2-2|ε|²`. So the maximum in (ii) is the first term: `m_2≤a|λ||ε|²`, and `m_1≤a|λ||ε|²`.
+6. *End.* By (i), `log|c_ε/c|+Re(εB) ≤ C'|ε|²`, `C'=a|λ|`; and `|c_ε|≥|c|`, so `Re(εB)≤C'|ε|²` for all small complex `ε`. Take `ε=η\bar B`, `η→0^+`: `|B|²≤0`.
+
+For the maximum principle on annuli use harmonic functions as real parts locally, or Mathlib's maximum principle for harmonic functions (`HarmonicOnNhd`), or apply `Complex.norm_le_of_forall_mem_frontier_norm_le` to `exp` of a holomorphic function: `exp(s_1-g_ε∘F)=|ψ(z)/z·exp(εp_++\bar εp_-^*)|`, and
+`exp(s_2'-g_ε∘V_ε∘F)=|z|^{a|ε|²}·e^{-a|ε|²λ}·|z^{-1}Ψ_ε(V_εF z)exp(-εp_-+\bar εp_-^*)|`. The factor `|z|^{κ}`, `κ` real, is not the modulus of a single-valued holomorphic function; so on the annulus take the `q`-th power with `κ=p/q` rational (choose `a|ε|²` rational), or use harmonic functions. *Recommended*: harmonic functions.
+Split the file in: Laurent splitting; geometry of `V_ε` (steps 2, 3); the comparison (4, 5) as a lemma about abstract functions; the end.

@@ -1,0 +1,25 @@
+# Notebook: mistakes, clarifications and simplifications
+Pages of the printed article (Contemp. Math. 505, 153–170).
+
+## Mistakes and imprecisions of the paper
+1. **p. 153, Problem 1.** The complement of a continuum in the sphere need not be simply connected; the conformal map is defined in the component that contains infinity. A continuum with one point has capacity `0` and there is no map onto `|w|>R`, `R>0`. In Lean the capacity is the Chebyshev constant, and `logCapacity_eq_conformalRadius` identifies it with the conformal radius.
+2. **Theorem 1.1.** `0∉E` is needed. The statement that the points `a_i` and `∞` are end points of `n+1` different arcs is false for collinear points: for `E={1,2}`, `Γ=[1,∞]` and `2` is interior; for `E={1,-1}` infinity is interior. True: all of them are among the images of the cut points, the free ends are in `E∪{∞}`, and at any other vertex at least three arcs meet.
+3. **Theorem 1.2.** `g` *minimizes* `|g'(∞)|` (the capacity) with `g(z)=cz+…`; the domain of `g` is the exterior of the closed disc. A number `b_j` may be equal to a given point `a_i`; Remark 1.3 is for `b_j` different from the `a_i`.
+4. **Theorem 2.3, uniqueness.** One must say which cut point is sent to infinity: `z/(1-z)²` and `z/(1+z)²` are welding maps for the same partition and are not related by `az+b` (`exists_welding_not_affine`).
+5. **Lemma 3.1.** Not correct for general quasisymmetric identifications: for `τ(x)=-x²` near the common point, the two sides are not comparable and the glued end is a disc and not a point; the extension that is linear outside the intervals is not quasisymmetric either if `τ` is not comparable to a linear map at the other end points,
+   and this happens in the induction, where the new identification behaves as `x²`. Also: "since `τ` is asymmetric" should be "quasisymmetric", "Laplace–Beltrami equation" should be "Beltrami equation", and in the induction "one less than in `Π_1`" should be "in `Π`".
+6. **Equation (4.1).** If infinity is not an end point of `Γ` some of the `b_j` are infinite, and there are fewer than `n-1` factors.
+7. **Section 4.1.** `z'(0)=f'(0)e^{iα}`, `z(1)=f(e^{iα})` should have `γ`. Three points give a tripod only if they are not collinear with an extremal segment.
+8. **Section 4.2.** `β_1^2` is twice in the list of unknowns; the second one is `β_2^2`. In the second configuration, in the equation of the point of the real axis, `(α_3+β_3^2)/2` should be `(α_3+β_2^1)/2`.
+9. **Section 5.** `Lemma 5.2` is an inequality for each conformal map, and is used in this form. `w_j≠0` is needed in Proposition 5.4. In 5.2, `w_2` is in `C_2∩C_3`; "`dist(z,T)≤1`" should be the distance to the slit, which begins at `2e^{iπ/3}`; "`|q|≥1-R`" should be "`≥R-1`". "less that" → "less than".
+
+## Changes in the proofs
+* **Theorem 2.3** is proved by a linear problem in a Hilbert space instead of quasiconformal gluing (reasons: item 5; the measurable Riemann mapping theorem is not available). The theorem is proved in full.
+* **Theorems 1.1 and 1.2** are quoted in the paper from Laurentiev and Goluzin. They are proved here: Goluzin's variation with an explicit comparison of harmonic functions (M10), and extremality of weldings with a comparison of areas (M17).
+* **Uniqueness** in Theorem 2.3: a compact set of the plane with finite frontier is finite; no removability theorem is needed.
+
+## Simplifications
+* The projection argument (the shadow of a compact set is the shadow of its frontier) replaces topological arguments at the vertices (M04) and gives the continuity up to the boundary (M12).
+* Remark 4.1 follows from the upper semicontinuity of the Chebyshev constant and normal families (M21).
+* Inequality (5.2) follows from Koebe's theorem and one integral, with `b=32` (M26): `|F'(z)|(1-|z|²)≤4R_D` gives `(1-|z|)/(1+|z|)≤exp(-|F(z)-F(0)|/2R_D)`.
+* Theorem 5.1 with `a=1/16`: Koebe's theorem and Hardy's inequality in the disc (M22).

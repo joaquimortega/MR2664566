@@ -1,0 +1,16 @@
+# M28 The main theorems (`Main.lean`)
+Statements of the theorems of the paper, from the previous modules. `F_f` = the exterior map `1/f` of M18.
+* `exists_welding`: M04 `exists_isGluedMap`, M05 `isExteriorWelding`; `b=F(node k₀)∈omitted F`; M18 `exists_isWelding`, `compl_image`, `hasAnalyticArcs`.
+* `welding_unique`: replace `f,g` by `f-f(0)`, `g-g(0)`; `F_f,F_g` are glued; M05 `unique`: `F_g=(d/c)F_f+b`; at `node k₀` both are `0`, so `b=0` and `g-g(0)=(c/d)(f-f(0))`.
+* `exists_welding_not_affine`: `n=1`, `cut=(0,π,2π)`, `pair` the transposition: `refl θ=2π-θ`. `f=z/(1-z)²`, `fb(1)=∞`; `g=z/(1+z)²`, `gb(-1)=∞`. On the circle `f=1/(z+1/z-2)`, symmetric. Continuity in `OnePoint ℂ` at `1`: the norm tends to `∞`. If `g=af+b` in the disc, `z→1`: `g→1/4`, `f→∞`, so `a=0`, but `g` is not constant.
+* `logCapacity_eq_conformalRadius`: M08. `isExtremalMap_iff_isExtremalContinuum`: M09, M08. `existsUnique_isExtremalContinuum`: M09, M18.
+* `exists_isExtremalMap`: M09. `isExtremalMap_unique`: the exterior maps `1/f`, `1/g` are extremal; M18 `unique` gives the same omitted set, `exists_rotation`; or directly M17.
+* `IsExtremalMap.structure`: M09 (equivalence), M18 `exists_isExteriorWelding` for `E'={0}∪E^{-1}`, `F=1/f`, and `exists_isWelding` with `b=0` (its `f` is the given `f` in the disc). Value `0` of `F` ↔ `∞`; value `1/a` ↔ `a`.
+* `isExtremalMap_iff_isWelding`: `⇒` structure; `⇐` M18 `exists_isExteriorWelding` from `f`, `isExtremalContinuum`, M09. `IsWelding.isExtremalMap`: the same with `E={finite values of leaves}`: if infinity is not the value of a leaf then `0∈E'` need not be a leaf value, no problem; admissible: the values on the circle are not in `f(D)`. `E` must not contain `0`: `fb≠0` on the circle.
+* `IsWelding.refl_unique`: `fb=gb` on the closed disc (density). `fb(cis(Q.refl k φ))=gb(cis φ)=fb(cis θ)`. In terms of the glued `F_f` for `P`: `cis(Q.refl k φ)` is not a node of `P` (`node_ne`), so it is `cis θ'`, `θ'∈P.arc j'`, and `eq_or_eq_refl`: it is `cis θ` (excluded by `Q.cis_refl_ne`) or `cis(P.refl j θ)`.
+* `goluzin`: M09 `exists_isExteriorMap`, M11, M12, `B=P.roots`. `g(z)=F(1/z)`; `zg'(z)=-uF'(u)`, `u=1/z`. Each other `g` gives an exterior map `u↦g(1/u)` (simple pole: `1/g(1/u)` is holomorphic, zero at `0`, injective), so `g(1/u)=F(λu)`, and the equation is invariant. `K=O=F(circle)`; roots of `P` are in `O` (M19); `ncard_preimage`, `localOrder b=mult+2` for `b∉E`, `z↦1/z` on the circle; M19.
+* `differentialEquation`, `differentialEquation_radius`: M20.
+* `threePoint_system`, `sixPoint_system_one`, `sixPoint_system_two`: the glue identity `fb(cis(refl k θ))=fb(cis θ)`, extended to the closed intervals by continuity, evaluated at the ends and midpoints; the lengths give the linear equations; symmetry `fb(\bar ζ)=\overline{fb(ζ)}` (density) for the real values. Private lemma `glue_closed`.
+* `IsExtremalMap.symmetric`: `\overline{f(\bar z)}` is extremal for `E`, with the same positive derivative; uniqueness, `u=1`.
+* `tendsto_isExtremalMap`: M21. `makai`: M22, `a=1/16`. `isLeast_besselZero`: M23. `dirichletEigenvalue_mul_le`: M24. `lintegral_exitTime`: M25. `exists_lintegral_exitTime_le`: M26. `proposition_5_4`: M27.
+* `blochLandau_mul_le`: M22 `ofReal_le_inradius` at `z=0`; `f(z)=z` gives `𝒰≤1`; the third part is the definition of the infimum (`f'(0)≠0,∞`).
