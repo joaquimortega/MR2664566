@@ -12,6 +12,7 @@ public import PolyaTchebotarev.Applications.TestFunction
 public import PolyaTchebotarev.Extremal.Continuity
 public import PolyaTchebotarev.Extremal.Equation
 public import PolyaTchebotarev.Extremal.Trajectories
+public import PolyaTchebotarev.Final.Goluzin
 public import PolyaTchebotarev.Final.Extremal
 public import PolyaTchebotarev.Final.Welding
 
@@ -190,7 +191,11 @@ theorem goluzin (E : Finset ℂ) (hE : 2 ≤ E.card) {K : Set ℂ} (hK : IsExtre
         ∀ z, 1 < ‖z‖ →
           (z * deriv g z) ^ 2 * (B.map fun b ↦ g z - b).prod = ∏ a ∈ E, (g z - a)) ∧
       K = ⋃ γ ∈ {γ | IsCriticalTrajectory E B γ}, closure (γ '' Ioo 0 1) := by
-  sorry
+  obtain ⟨F, c, -, hF, hFK, -⟩ := hK.exists_isExteriorMap
+    (Finset.one_lt_card_iff_nontrivial.1 hE)
+  obtain ⟨p, hp, hKO⟩ := hK.exists_isGoluzinMap hE hF hFK
+  obtain ⟨G, hGF, hcont⟩ := hp.exists_continuousOn
+  exact (hp.congr hGF).goluzin hcont ((omitted_congr hGF).trans hKO.symm)
 
 /-! ## Section 4: the differential equation and the systems of equations -/
 
