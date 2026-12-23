@@ -5,6 +5,7 @@ Authors: Joaquim Ortega-Cerdà
 -/
 module
 
+public import PolyaTchebotarev.Defs
 public import PolyaTchebotarev.Capacity.Koebe
 public import TauCeti.Analysis.Complex.Conformal.SimplyConnected
 import TauCeti.Analysis.Complex.Annulus.Basic
@@ -46,7 +47,7 @@ open scoped Real Topology ENNReal NNReal Polynomial
 namespace PolyaTchebotarev
 
 /-- The punctured unit disc is connected. -/
-private lemma isConnected_punctured : IsConnected (ball (0 : ℂ) 1 \ {0}) := by
+lemma isConnected_punctured : IsConnected (ball (0 : ℂ) 1 \ {0}) := by
   refine ⟨⟨2⁻¹, by norm_num⟩, ?_⟩
   rw [← closedBall_zero]
   exact TauCeti.Complex.isPreconnected_ball_diff_closedBall le_rfl 1
@@ -133,7 +134,7 @@ theorem tendsto_zero (h : IsExteriorMap F c) : Tendsto F (𝓝[≠] 0) (Bornolog
   exact (heq z ⟨hz1, hz0⟩).symm
 
 /-- The image of an open subset of the punctured disc is open. -/
-private lemma isOpen_image (h : IsExteriorMap F c) {s : Set ℂ} (hs : IsOpen s)
+lemma isOpen_image (h : IsExteriorMap F c) {s : Set ℂ} (hs : IsOpen s)
     (hsub : s ⊆ ball 0 1 \ {0}) : IsOpen (F '' s) := by
   have hD : IsOpen (ball (0 : ℂ) 1 \ {0}) := isOpen_ball.sdiff isClosed_singleton
   rcases (h.differentiableOn.analyticOnNhd hD).is_constant_or_isOpen

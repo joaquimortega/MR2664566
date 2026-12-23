@@ -5,7 +5,6 @@ Authors: Joaquim Ortega-Cerdà
 -/
 module
 
-public import PolyaTchebotarev.Defs
 public import TauCeti.Analysis.Complex.Conformal.LocalDegree
 import AnalysisToolkit.Complex.Polar
 import TauCeti.Analysis.Convex.SimplyConnected

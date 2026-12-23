@@ -5,6 +5,7 @@ Authors: Joaquim Ortega-Cerdà
 -/
 module
 
+public import PolyaTchebotarev.Defs
 public import PolyaTchebotarev.Capacity.Koebe
 public import TauCeti.Analysis.Complex.Conformal.Area
 public import TauCeti.Analysis.Complex.Conformal.RiemannMapping.Existence

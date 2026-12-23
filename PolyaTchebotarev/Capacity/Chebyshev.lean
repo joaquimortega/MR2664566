@@ -52,6 +52,14 @@ private lemma logCapacity_le_capTerm (K : Set ℂ) {p : ℂ[X]} (hp : p.Monic) (
     logCapacity K ≤ (sSup ((fun z ↦ ‖p.eval z‖) '' K)) ^ (1 / (p.natDegree : ℝ)) :=
   ciInf_le (bddBelow_capTerm K) ⟨p, hp, hn⟩
 
+/-- A monic polynomial of positive degree bounded by `M` on a set bounds the capacity of the set. -/
+lemma logCapacity_le_of_norm_eval_le {L : Set ℂ} (hL : L.Nonempty) {p : ℂ[X]} (hp : p.Monic)
+    (hdeg : 0 < p.natDegree) {M : ℝ} (hM : ∀ z ∈ L, ‖p.eval z‖ ≤ M) :
+    logCapacity L ≤ M ^ (1 / (p.natDegree : ℝ)) :=
+  (logCapacity_le_capTerm L hp hdeg).trans (Real.rpow_le_rpow
+    (Real.sSup_nonneg (by rintro _ ⟨z, -, rfl⟩; exact norm_nonneg _))
+    (csSup_le (hL.image _) (by rintro _ ⟨z, hz, rfl⟩; exact hM z hz)) (by positivity))
+
 /-- The capacity is nonnegative. -/
 lemma logCapacity_nonneg (K : Set ℂ) : 0 ≤ logCapacity K :=
   Real.iInf_nonneg fun p ↦ capTerm_nonneg K p.val

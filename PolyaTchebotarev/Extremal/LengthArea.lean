@@ -108,15 +108,6 @@ private lemma eventually_exists_preimage (h : IsExteriorMap G d) {ε : ℝ} (hε
   refine ⟨z, ⟨mem_ball_zero_iff.2 hz2, hz0⟩, hz1, ?_⟩
   exact inv_injective ((hz3 hz0).symm.trans he)
 
-private lemma isOpen_image (h : IsExteriorMap G d) {s : Set ℂ} (hs : IsOpen s)
-    (hsub : s ⊆ ball (0 : ℂ) 1 \ {0}) : IsOpen (G '' s) := by
-  refine isOpen_iff_mem_nhds.2 ?_
-  rintro _ ⟨z, hz, rfl⟩
-  have han : AnalyticAt ℂ G z := h.differentiableOn.analyticAt
-    ((isOpen_ball.sdiff isClosed_singleton).mem_nhds (hsub hz))
-  rw [← han.hasStrictDerivAt.map_nhds_eq (h.deriv_ne_zero (hsub hz))]
-  exact image_mem_map (hs.mem_nhds hz)
-
 end IsExteriorMap
 
 /-- The integral on an annulus in polar coordinates. -/
@@ -687,19 +678,6 @@ private lemma eq_one_of_area_le {p : ℂ → ℂ} (hp : DifferentiableOn ℂ p (
   simp only [mul_im, ofReal_re, ofReal_im, I_re, I_im, mul_one, mul_zero, add_zero, zero_add] at h1
   linarith
 
-private lemma isPreconnected_punctured : IsPreconnected (ball (0 : ℂ) 1 \ {0}) := by
-  have h : exp '' {w : ℂ | w.re < 0} = ball (0 : ℂ) 1 \ {0} := by
-    ext z
-    constructor
-    · rintro ⟨w, hw, rfl⟩
-      exact ⟨by simpa [norm_exp] using hw, exp_ne_zero w⟩
-    · intro hz
-      refine ⟨log z, ?_, exp_log hz.2⟩
-      rw [mem_ofPred_eq, log_re]
-      exact Real.log_neg (norm_pos_iff.2 hz.2) (mem_ball_zero_iff.1 hz.1)
-  rw [← h]
-  exact (convex_halfSpace_re_lt 0).isPreconnected.image _ continuous_exp.continuousOn
-
 /-- A holomorphic function with `z H' = H` near `0` is linear near `0`. -/
 private lemma eventually_eq_mul_deriv {H : ℂ → ℂ} (hH : AnalyticAt ℂ H 0) (hH0 : H 0 = 0)
     (h : ∀ᶠ z in 𝓝[≠] 0, z * deriv H z = H z) : ∀ᶠ z in 𝓝 0, H z = deriv H 0 * z := by
@@ -872,6 +850,7 @@ theorem IsExteriorWelding.exists_rotation_of_norm_eq {n : ℕ} {P : NestedPartit
     obtain ⟨z₀, h2, h3⟩ := (h1.and (self_mem_nhdsWithin (a := (0 : ℂ)) (s := {0}ᶜ))).exists
     rw [isOpen_compl_singleton.nhdsWithin_eq h3] at h2
     exact ⟨z₀, h2.self_of_nhds.1, h2.mono fun y hy ↦ hy.2⟩
-  exact han1.eqOn_of_preconnected_of_eventuallyEq han2 isPreconnected_punctured hz₀D hz₀ hz
+  exact han1.eqOn_of_preconnected_of_eventuallyEq han2 isConnected_punctured.isPreconnected
+    hz₀D hz₀ hz
 
 end PolyaTchebotarev

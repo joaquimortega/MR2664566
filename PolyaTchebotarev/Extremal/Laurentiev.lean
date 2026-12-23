@@ -5,6 +5,7 @@ Authors: Joaquim Ortega-Cerdà
 -/
 module
 
+public import PolyaTchebotarev.Capacity.Problems
 public import PolyaTchebotarev.Extremal.Extraction
 public import PolyaTchebotarev.Extremal.LengthArea
 
@@ -47,21 +48,6 @@ lemma mem_sphere_of_mem_leafPoints {n : ℕ} {P : NestedPartition n} {ζ : ℂ}
     (h : ζ ∈ P.leafPoints) : ζ ∈ sphere (0 : ℂ) 1 := by
   obtain ⟨k, h1, -⟩ := h
   simp [h1, norm_cis]
-
-/-- The capacity of a nonempty set is at most `M ^ (1 / deg p)` if `p` is monic, not constant,
-and `‖p‖ ≤ M` on the set. -/
-lemma logCapacity_le_of_norm_eval_le {L : Set ℂ} (hL : L.Nonempty) {p : ℂ[X]} (hp : p.Monic)
-    (hdeg : 0 < p.natDegree) {M : ℝ} (hM : ∀ z ∈ L, ‖p.eval z‖ ≤ M) :
-    logCapacity L ≤ M ^ (1 / (p.natDegree : ℝ)) := by
-  have hpos : ∀ q : ℂ[X], 0 ≤ sSup ((fun z ↦ ‖q.eval z‖) '' L) := fun q ↦
-    Real.sSup_nonneg (by rintro _ ⟨z, -, rfl⟩; exact norm_nonneg _)
-  have hbdd : BddBelow (range fun q : {p : ℂ[X] // p.Monic ∧ 0 < p.natDegree} ↦
-      (sSup ((fun z ↦ ‖q.val.eval z‖) '' L)) ^ (1 / (q.val.natDegree : ℝ))) :=
-    ⟨0, by
-      rintro _ ⟨q, rfl⟩
-      exact Real.rpow_nonneg (hpos _) _⟩
-  refine (ciInf_le hbdd ⟨p, hp, hdeg⟩).trans (Real.rpow_le_rpow (hpos p) ?_ (by positivity))
-  exact csSup_le (hL.image _) (by rintro _ ⟨z, hz, rfl⟩; exact hM z hz)
 
 /-- **The structure of an extremal continuum.** It is the omitted set of its exterior map, which is
 an exterior welding with the points of `E` at nodes and all leaves sent to `E`. -/
