@@ -18,10 +18,6 @@ See `blueprint/M27_SixPoints.md`.
 
 ## Implementation notes
 
-The hypothesis `2 < R` of `segment_subset` is not used: `0` and `1` are two of the six points by
-definition, and `φ` commutes with the conjugation for every `R`. The statement is kept as it is, and
-the unused variable warning that it produces is left visible.
-
 SIMPLIFICATION (`segment_subset`): the images of `(0, 1)` and of `(-1, 0)` under `F` are not
 computed, and the monotonicity of `F` there is not needed. A point `x ∈ (0, 1)` outside `K` is
 `F r` with `r` real; by the intermediate value theorem, between `r` and the pole `F` takes the
@@ -250,7 +246,7 @@ private lemma exists_eq_of_le_of_tendsto {g : ℝ → ℝ} {ρ y : ℝ} (hρ : 0
 
 /-- An extremal continuum which is symmetric with respect to the real axis and contains `0` and `1`
 contains the segment between them. -/
-theorem segment_subset {R : ℝ} (hR : 2 < R) {z₁ z₂ : ℂ} {K : Set ℂ}
+theorem segment_subset {R : ℝ} {z₁ z₂ : ℂ} {K : Set ℂ}
     (hK : IsExtremalContinuum (sixPoints R z₁ z₂) K) : ∀ x ∈ Icc (0 : ℝ) 1, (x : ℂ) ∈ K := by
   set E := sixPoints R z₁ z₂ with hEdef
   have hfin : E.Finite := by
