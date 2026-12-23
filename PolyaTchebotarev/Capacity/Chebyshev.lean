@@ -21,8 +21,8 @@ See `blueprint/M08_Capacity.md`.
 
 In the upper bound the constant `L_r` of the written proof is replaced by `L_r + 1`, so that it is
 positive. In the uniqueness of the conformal radius (`logCapacity_eq_conformalRadius_aux`) the radius
-is identified with the capacity by `IsExteriorMap.logCapacity_omitted`, and the rotation lemma is
-only used for the equality of the two maps. The simple pole of `z ↦ f⁻¹(R / z)` comes from the
+is identified with the capacity by `IsExteriorMap.logCapacity_omitted`, and the rotation
+lemma is only used for the equality of the two maps. The simple pole of `z ↦ f⁻¹(R / z)` comes from the
 removable singularity theorem applied to `f⁻¹ v - v`.
 -/
 
@@ -411,7 +411,7 @@ theorem IsExteriorMap.logCapacity_omitted {F : ℂ → ℂ} {c : ℂ} (h : IsExt
     logCapacity (omitted F) = ‖c‖ := by
   have hO := h.isContinuum_omitted
   refine le_antisymm ?_ ?_
-    have key : ∀ r ∈ Ioo (0 : ℝ) 1, logCapacity (omitted F) ≤ ‖c‖ / r := by
+  · have key : ∀ r ∈ Ioo (0 : ℝ) 1, logCapacity (omitted F) ≤ ‖c‖ / r := by
       intro r hr
       have hsub := sphere_subset_punctured hr
       have hsph : (sphere (0 : ℂ) r).Nonempty := NormedSpace.sphere_nonempty.2 hr.1.le
