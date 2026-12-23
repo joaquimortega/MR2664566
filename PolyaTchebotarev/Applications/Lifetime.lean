@@ -11,7 +11,13 @@ public import PolyaTchebotarev.Applications.TestFunction
 /-!
 # The coefficients and the inradius
 
-The analytic part of (5.2): `∑ |a_n|² ≤ 64 R_D²` for a conformal map of the disc onto `D`.
+The analytic part of the inequality (5.2) of the paper: `∑ |a_n|² ≤ 64 R_D²` for a conformal map
+`F z = ∑ a_n z^n` of the disc onto `D`, where `R_D` is the inradius of `D`.
+
+Koebe's theorem gives `|F' z| ≤ 4 R_D / (1 - |z|²)`, so `|F z - F 0|` grows at most like the
+hyperbolic distance. Hence the weight `1 - |z|²` is bounded by `4 exp (-|F z - F 0| / (2 R_D))`,
+and the weighted Dirichlet integral `∫ (1 - |z|²) |F' z|²`, which dominates `π/2 ∑ |a_n|²`, is at
+most the integral of this exponential over the plane. The paper quotes (5.2) with other constants.
 
 See `blueprint/M26_Lifetime.md`.
 -/
@@ -164,6 +170,8 @@ private lemma lintegral_exp_neg_norm_sub (w₀ : ℂ) {R : ℝ} (hR : 0 < R) :
     integral_const_mul, hval]
   ring_nf
 
+/-- The squares of the Taylor coefficients of a conformal map onto `D` sum to at most
+`64 R_D²`. -/
 theorem tsum_coeff_sq_le {D : Set ℂ} {F : ℂ → ℂ} (hF : DifferentiableOn ℂ F (ball 0 1))
     (hbij : BijOn F (ball 0 1) D) :
     ∑' n : ℕ, ‖iteratedDeriv (n + 1) F 0 / (n + 1).factorial‖ₑ ^ 2 ≤ 64 * inradius D ^ 2 := by
@@ -226,13 +234,5 @@ theorem tsum_coeff_sq_le {D : Set ℂ} {F : ℂ → ℂ} (hF : DifferentiableOn 
   rw [hrhs] at h
   exact (ENNReal.mul_le_mul_iff_right (ENNReal.ofReal_pos.2 (by positivity)).ne'
     ENNReal.ofReal_ne_top).1 h
-
-/-!
-## Implementation notes
-
-(5.2) is quoted in the paper with other constants; the proof here is that of
-`blueprint/M26_Lifetime.md`, with the weight `1 - |z|²` and the constant `64`. The integral of the
-weighted derivative is computed with `lintegral_radial_mul_deriv_sq` for `g r = √(1 - r²)`.
--/
 
 end PolyaTchebotarev
