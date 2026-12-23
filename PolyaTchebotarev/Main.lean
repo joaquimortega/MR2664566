@@ -12,6 +12,9 @@ public import PolyaTchebotarev.Applications.TestFunction
 public import PolyaTchebotarev.Extremal.Continuity
 public import PolyaTchebotarev.Extremal.Equation
 public import PolyaTchebotarev.Extremal.Trajectories
+public import PolyaTchebotarev.Final.Goluzin
+public import PolyaTchebotarev.Final.Extremal
+public import PolyaTchebotarev.Final.Welding
 
 /-!
 # The Pólya–Tchebotaröv problem: main theorems
@@ -37,7 +40,15 @@ theorem exists_welding (P : NestedPartition n) (k₀ : Fin (2 * n)) :
     ∃ f fb, IsWelding P f fb ∧ f 0 = 0 ∧ fb (P.node k₀) = OnePoint.infty ∧
       (f '' ball 0 1)ᶜ = {w : ℂ | ∃ ζ ∈ sphere (0 : ℂ) 1, fb ζ = (w : OnePoint ℂ)} ∧
       HasAnalyticArcs P fb := by
-  sorry
+  obtain ⟨F, hF⟩ := exists_isGluedMap P
+  have hFw := IsGluedMap.isExteriorWelding hF
+  have hn : P.node k₀ ∈ sphere (0 : ℂ) 1 := by simp [NestedPartition.node, norm_cis]
+  have hb : F (P.node k₀) ∈ omitted F := by
+    rw [← IsGluedMap.image_sphere hF]; exact ⟨_, hn, rfl⟩
+  obtain ⟨f, fb, hw, hf0, -, -, hfb⟩ := hFw.exists_isWelding hb
+  have hinf : fb (P.node k₀) = OnePoint.infty := (hfb _ hn).1 rfl
+  exact ⟨f, fb, hw, hf0, hinf, hw.compl_image.1.trans hw.compl_image.2,
+    hw.hasAnalyticArcs ⟨k₀, hinf⟩⟩
 
 /-- **Theorem 2.3, uniqueness.** Two such maps that send the same cut point to infinity differ by an
 automorphism `w ↦ a w + b` of the plane. -/
@@ -45,7 +56,7 @@ theorem welding_unique (P : NestedPartition n) (k₀ : Fin (2 * n)) {f g : ℂ �
     {fb gb : ℂ → OnePoint ℂ} (hf : IsWelding P f fb) (hg : IsWelding P g gb)
     (hfk : fb (P.node k₀) = OnePoint.infty) (hgk : gb (P.node k₀) = OnePoint.infty) :
     ∃ a b : ℂ, a ≠ 0 ∧ ∀ z ∈ ball (0 : ℂ) 1, g z = a * f z + b := by
-  sorry
+  exact hf.exists_affine hg hfk hgk
 
 /-- The normalization at infinity is necessary in Theorem 2.3: for the partition of the circle in
 two half circles there are two maps that are not related by an automorphism of the plane. -/
@@ -53,7 +64,17 @@ theorem exists_welding_not_affine :
     ∃ (P : NestedPartition 1) (f g : ℂ → ℂ) (fb gb : ℂ → OnePoint ℂ),
       IsWelding P f fb ∧ IsWelding P g gb ∧
       ¬ ∃ a b : ℂ, ∀ z ∈ ball (0 : ℂ) 1, g z = a * f z + b := by
-  sorry
+  refine ⟨halfPartition, _, _, _, _, isWelding_halfPartition (s := 1) (one_mul 1),
+    isWelding_halfPartition (s := -1) (by ring), ?_⟩
+  rintro ⟨a, b, h⟩
+  have h0 := h 0 (mem_ball_self one_pos)
+  have h1 := h (1 / 2) (by rw [mem_ball_zero_iff]; norm_num)
+  have h2 := h (-1 / 2) (by rw [mem_ball_zero_iff]; norm_num)
+  have hb : b = 0 := by simpa using h0.symm
+  rw [hb] at h1 h2
+  norm_num at h1 h2
+  have : (9 : ℂ) = 1 / 9 := by linear_combination (9 / 2 : ℂ) * h2 - (1 / 2 : ℂ) * h1
+  norm_num at this
 
 /-! ## Section 1: the two problems and the theorems of Laurentiev and Goluzin -/
 
@@ -68,7 +89,8 @@ theorem logCapacity_eq_conformalRadius {K : Set ℂ} (hK : IsContinuum K) (hn : 
       DifferentiableOn ℂ g Kᶜ → BijOn g Kᶜ {w | S < ‖w‖} → 0 < R → 0 < S →
       Tendsto (fun z ↦ f z - z) (Bornology.cobounded ℂ) (𝓝 c₀) →
       Tendsto (fun z ↦ g z - z) (Bornology.cobounded ℂ) (𝓝 c₁) → R = S ∧ EqOn f g Kᶜ := by
-  sorry
+  obtain ⟨h1, h2⟩ := logCapacity_eq_conformalRadius_aux hK hn hc
+  exact ⟨h1, logCapacity_pos hK hn, h2⟩
 
 /-- **Equivalence of Problems 1 and 2.** `f` is a solution of Problem 2 for `a₁, …, a_m` if and only
 if the complement of the image of `1 / f` is a solution of Problem 1 for `0, 1/a₁, …, 1/a_m`; and
@@ -78,17 +100,19 @@ theorem isExtremalMap_iff_isExtremalContinuum {E : Set ℂ} (hne : E.Nonempty)
     (IsExtremalMap E f ↔
       IsExtremalContinuum (insert 0 (Inv.inv '' E)) (omitted fun z ↦ (f z)⁻¹)) ∧
     logCapacity (omitted fun z ↦ (f z)⁻¹) = ‖deriv f 0‖⁻¹ := by
-  sorry
+  refine ⟨isExtremalMap_iff_aux hne hf, ?_⟩
+  rw [hf.isExteriorMap_inv.1.logCapacity_omitted, norm_inv]
 
 /-- **Problem 1 has exactly one solution.** -/
 theorem existsUnique_isExtremalContinuum {E : Set ℂ} (hE : E.Finite) (hne : E.Nonempty) :
     ∃! K, IsExtremalContinuum E K := by
-  sorry
+  obtain ⟨K, hK⟩ := exists_isExtremalContinuum hE hne
+  exact ⟨K, hK, fun L hL ↦ IsExtremalContinuum.unique hE hne hL hK⟩
 
 /-- **Theorem 1.1 (Laurentiev), existence.** -/
 theorem exists_isExtremalMap {E : Set ℂ} (hE : E.Finite) (hne : E.Nonempty) (h0 : (0 : ℂ) ∉ E) :
     ∃ f, IsExtremalMap E f := by
-  sorry
+  exact exists_isExtremalMap_aux hE hne h0
 
 /-- **Theorem 1.1 (Laurentiev), uniqueness.** The extremal map is unique up to a rotation of the
 disc; in particular the extremal domain is unique. -/
@@ -96,7 +120,8 @@ theorem isExtremalMap_unique {E : Set ℂ} (hE : E.Finite) (hne : E.Nonempty)
     {f g : ℂ → ℂ} (hf : IsExtremalMap E f) (hg : IsExtremalMap E g) :
     (∃ u : ℂ, ‖u‖ = 1 ∧ ∀ z ∈ ball (0 : ℂ) 1, g z = f (u * z)) ∧
       g '' ball 0 1 = f '' ball 0 1 := by
-  sorry
+  obtain ⟨u, hu, h⟩ := hf.exists_rotation hE hne hg
+  exact ⟨⟨u, hu, h⟩, image_ball_of_rotation hu h⟩
 
 /-- **Theorem 1.1 (Laurentiev), structure of the extremal domain.** Let `f` be an extremal map and
 `Ω` its image. Then `f` is the welding map of a properly nested partition `P`; that is, `f` extends
@@ -116,7 +141,8 @@ theorem IsExtremalMap.structure {E : Set ℂ} (hE : E.Finite) (hne : E.Nonempty)
       (∀ j, fb (P.node j) = OnePoint.infty ∨ (∃ a ∈ E, fb (P.node j) = (a : OnePoint ℂ)) ∨
         3 ≤ {i | fb (P.node i) = fb (P.node j)}.ncard) ∧
       ∀ ζ ∈ P.leafPoints, fb ζ = OnePoint.infty ∨ ∃ a ∈ E, fb ζ = (a : OnePoint ℂ) := by
-  sorry
+  obtain ⟨n, P, fb, hw, hinf, hrest⟩ := hf.exists_isWelding hE hne
+  exact ⟨n, P, fb, hw, hw.compl_image.1, hw.compl_image.2, hw.hasAnalyticArcs hinf, hinf, hrest⟩
 
 /-- **Theorem 1.1 (Laurentiev), characterization.** A competitor `f` is extremal if and only if it
 is the welding map of a properly nested partition whose leaves are sent to points of `E` or to
@@ -126,7 +152,9 @@ theorem isExtremalMap_iff_isWelding {E : Set ℂ} (hE : E.Finite) (hne : E.Nonem
     IsExtremalMap E f ↔ ∃ (n : ℕ) (P : NestedPartition n) (fb : ℂ → OnePoint ℂ),
       IsWelding P f fb ∧
         ∀ ζ ∈ P.leafPoints, fb ζ = OnePoint.infty ∨ ∃ a ∈ E, fb ζ = (a : OnePoint ℂ) := by
-  sorry
+  refine ⟨fun h ↦ ?_, fun ⟨_, _, _, hw, hl⟩ ↦ hw.isExtremalMap_of_leafPoints hne hf hl⟩
+  obtain ⟨n, P, fb, hw, -, -, -, hl⟩ := h.exists_isWelding hE hne
+  exact ⟨n, P, fb, hw, hl⟩
 
 /-- **Remark 2.4.** The welding map of every properly nested partition is a solution of Problem 2,
 for the set of the finite images of the leaves. (By Theorem 1.1 all the solutions are of this form.)
@@ -134,7 +162,7 @@ for the set of the finite images of the leaves. (By Theorem 1.1 all the solution
 theorem IsWelding.isExtremalMap {P : NestedPartition n} {f : ℂ → ℂ} {fb : ℂ → OnePoint ℂ}
     (h : IsWelding P f fb) (h0 : f 0 = 0) :
     IsExtremalMap {a : ℂ | ∃ ζ ∈ P.leafPoints, fb ζ = (a : OnePoint ℂ)} f := by
-  sorry
+  exact h.isExtremalMap_leafValues h0
 
 /-- **Remark 2.4, uniqueness of the partition.** The involution of the circle is determined by the
 map: two partitions with the same welding map have the same involution, at the points that are not
@@ -143,7 +171,7 @@ theorem IsWelding.refl_unique {m : ℕ} {P : NestedPartition n} {Q : NestedParti
     {fb gb : ℂ → OnePoint ℂ} (hP : IsWelding P f fb) (hQ : IsWelding Q f gb) (j : Fin (2 * n))
     (k : Fin (2 * m)) {θ φ : ℝ} (hθ : θ ∈ P.arc j) (hφ : φ ∈ Q.arc k) (h : cis θ = cis φ) :
     cis (P.refl j θ) = cis (Q.refl k φ) := by
-  sorry
+  exact hP.cis_refl_eq hQ hθ hφ h
 
 /-- **Theorem 1.2 (Goluzin).** Let `K` be the extremal continuum of Problem 1 for the `m ≥ 2` points
 of `E`. There are `m - 2` numbers `b` such that:
@@ -163,7 +191,11 @@ theorem goluzin (E : Finset ℂ) (hE : 2 ≤ E.card) {K : Set ℂ} (hK : IsExtre
         ∀ z, 1 < ‖z‖ →
           (z * deriv g z) ^ 2 * (B.map fun b ↦ g z - b).prod = ∏ a ∈ E, (g z - a)) ∧
       K = ⋃ γ ∈ {γ | IsCriticalTrajectory E B γ}, closure (γ '' Ioo 0 1) := by
-  sorry
+  obtain ⟨F, c, -, hF, hFK, -⟩ := hK.exists_isExteriorMap
+    (Finset.one_lt_card_iff_nontrivial.1 hE)
+  obtain ⟨p, hp, hKO⟩ := hK.exists_isGoluzinMap hE hF hFK
+  obtain ⟨G, hGF, hcont⟩ := hp.exists_continuousOn
+  exact (hp.congr hGF).goluzin hcont ((omitted_congr hGF).trans hKO.symm)
 
 /-! ## Section 4: the differential equation and the systems of equations -/
 
