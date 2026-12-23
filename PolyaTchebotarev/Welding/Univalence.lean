@@ -229,7 +229,8 @@ private lemma analyticAt_of_mem (h : IsGluedMap P F c) {z : ℂ} (h0 : z ≠ 0) 
     AnalyticAt ℂ F z := by
   obtain ⟨_, f, hf, hF⟩ := h.hasSimplePole
   have hd : DifferentiableOn ℂ (fun z ↦ c / z + f z) (ball 0 1 \ {0}) :=
-    ((differentiableOn_const c).div differentiableOn_id fun z (hz : z ∈ ball (0 : ℂ) 1 \ {0}) ↦ hz.2).add
+    ((differentiableOn_const c).div differentiableOn_id
+      fun z (hz : z ∈ ball (0 : ℂ) 1 \ {0}) ↦ hz.2).add
       (hf.mono sdiff_subset)
   have ho : IsOpen (ball (0 : ℂ) 1 \ {0}) := isOpen_ball.sdiff isClosed_singleton
   exact (hd.congr hF).analyticAt (ho.mem_nhds ⟨mem_ball_zero_iff.2 h1, h0⟩)
@@ -278,9 +279,9 @@ private lemma exists_chart_of_norm_lt (h : IsGluedMap P F c) {z₀ : ℂ} (h0 : 
 private lemma exists_chart_cis (h : IsGluedMap P F c) {k : Fin (2 * n)} {θ : ℝ}
     (hθ : θ ∈ P.arc k) : ∃ g p, IsChart P F (cis θ) g p := by
   obtain ⟨G, hG, hGin, hGout⟩ := h.exists_continuation k
-  set s := P.cut k.castSucc + P.cut (P.pair k).succ with hs
-  set D := crossingDomain (P.cut k.castSucc) (P.cut k.succ) with hD
-  set z₀ := cis θ with hz₀
+  set s := P.cut k.castSucc + P.cut (P.pair k).succ
+  set D := crossingDomain (P.cut k.castSucc) (P.cut k.succ)
+  set z₀ := cis θ
   let σ : ℂ → ℂ := fun z ↦ cis s / z
   let p : ℂ → ℂ := fun z ↦ if ‖z‖ ≤ 1 then z else σ z
   have hz₀0 : z₀ ≠ 0 := cis_ne_zero θ
@@ -446,7 +447,8 @@ private lemma eventually_of_isTwice (h : IsGluedMap P F c) {w : ℂ} (hw : IsTwi
   have hdis : Disjoint {y | Glued P z y} {y | Glued P z' y} :=
     disjoint_left.2 fun y h1 h2 ↦ hne (Glued.trans h1 (Glued.symm h2))
   obtain ⟨W, W', hW, hW', hsub, hsub', hd⟩ :=
-    SeparatedNhds.of_isCompact_isCompact (Glued.finite P z).isCompact (Glued.finite P z').isCompact hdis
+    SeparatedNhds.of_isCompact_isCompact (Glued.finite P z).isCompact
+      (Glued.finite P z').isCompact hdis
   have key : ∀ {x : ℂ} {g p : ℂ → ℂ}, x ∈ Dom P → IsChart P F x g p → ∀ W : Set ℂ, IsOpen W →
       {y | Glued P x y} ⊆ W → ∀ᶠ v in 𝓝 (F x), ∃ a, p a ∈ Dom P ∧ F (p a) = v ∧
         ∀ y, Glued P (p a) y → y ∈ W := by
@@ -540,7 +542,8 @@ private lemma exists_compact_preimage (h : IsGluedMap P F c) (M : ℝ) :
     ∃ A : Set ℂ, IsCompact A ∧ A ⊆ closedBall 0 1 \ {0} ∧
       ∀ z ∈ closedBall (0 : ℂ) 1 \ {0}, ‖F z‖ ≤ M → z ∈ A := by
   obtain ⟨r, hr, -, hF⟩ := h.exists_lt_norm M
-  refine ⟨closedBall 0 1 \ ball 0 r, (isCompact_closedBall 0 1).inter_right isOpen_ball.isClosed_compl, ?_, ?_⟩
+  refine ⟨closedBall 0 1 \ ball 0 r, (isCompact_closedBall 0 1).inter_right
+    isOpen_ball.isClosed_compl, ?_, ?_⟩
   · exact sdiff_subset_sdiff_right (singleton_subset_iff.2 (mem_ball_self hr))
   · intro z hz hM
     exact ⟨hz.1, fun h1 ↦ (hF z hz.2 (mem_ball_zero_iff.1 h1)).not_ge hM⟩
@@ -653,7 +656,8 @@ private lemma exists_large (h : IsGluedMap P F c) :
   have ht : 0 < t := lt_min hr hs
   have ht1 : t < 1 := (min_le_right _ _).trans_lt hs1
   obtain ⟨M, hM⟩ := ((isCompact_closedBall (0 : ℂ) 1).inter_right
-    (isOpen_ball (x := (0 : ℂ)) (ε := t)).isClosed_compl) |>.exists_bound_of_continuousOn (h.continuousOn.mono
+    (isOpen_ball (x := (0 : ℂ)) (ε := t)).isClosed_compl) |>.exists_bound_of_continuousOn
+    (h.continuousOn.mono
       (sdiff_subset_sdiff_right (singleton_subset_iff.2 (mem_ball_self ht))))
   have hsmall : ∀ z ∈ Dom P, M < ‖F z‖ → ‖z‖ < t := by
     intro z hz hFz
@@ -749,7 +753,7 @@ private lemma exists_not_mem_image (h : IsGluedMap P F c) {O : Set ℂ} (hO : Is
 private lemma ne_node (h : IsGluedMap P F c) {z : ℂ} (hz : z ∈ Dom P) (j : Fin (2 * n)) :
     F z ≠ F (P.node j) := by
   intro heq
-  set ζ := P.node j with hζ
+  set ζ := P.node j
   have hζ1 : ‖ζ‖ = 1 := norm_node P j
   have hζ0 : ζ ≠ 0 := cis_ne_zero _
   obtain ⟨g, p, hC⟩ := h.exists_chart hz
@@ -839,7 +843,7 @@ theorem node_ne (h : IsGluedMap P F c) (j : Fin (2 * n)) {k : Fin (2 * n)} {θ :
 
 /-- The values of `F` on the closed disc without the origin fill the plane. -/
 private lemma surjOn (h : IsGluedMap P F c) : SurjOn F (closedBall 0 1 \ {0}) univ := by
-  set C := F '' (closedBall 0 1 \ {0}) with hC
+  set C := F '' (closedBall 0 1 \ {0})
   have hCc : IsClosed C := by
     refine isClosed_of_closure_subset fun w hw ↦ ?_
     obtain ⟨A, hA, hAsub, hmem⟩ := h.exists_compact_preimage (‖w‖ + 1)
@@ -977,7 +981,7 @@ private lemma eq_const_of_glued {H : ℂ → ℂ} (hH : DifferentiableOn ℂ H (
       h1.of_subset_closure hcont continuousOn_const ball_subset_closedBall
         (closure_ball (0 : ℂ) one_ne_zero).symm.subset
     exact hne fun x hx ↦ (h2 hx).trans (h2 h0).symm
-  set K := H '' closedBall 0 1 with hK
+  set K := H '' closedBall 0 1
   have hKc : IsCompact K := (isCompact_closedBall 0 1).image_of_continuousOn hcont
   have hfr : frontier K ⊆ H '' range P.node := by
     intro y hy
