@@ -12,9 +12,11 @@ public import TauCeti.Analysis.Complex.ParametricIntegralHolomorphy
 # Laurent splitting on an annulus
 
 A function holomorphic in an annulus `t₀ < |z| < 1` is the sum of a function holomorphic in a disc
-and a function holomorphic outside a smaller disc. The second one is written `H (z⁻¹) / z`, and
-`z * conj (H (conj z))` is then a holomorphic function near the closed disc that equals the
-conjugate of the second summand on the unit circle. This is step 1 of `blueprint/M10_Variation.md`.
+and a function holomorphic outside a smaller disc (`exists_laurent_splitting`). The second one is
+written `H (z⁻¹) / z`, and `z * conj (H (conj z))` is then a holomorphic function near the closed
+disc that equals the conjugate of the second summand on the unit circle. This is step 1 of
+`blueprint/M10_Variation.md`, the first step of the proof that the first variation of the capacity
+vanishes.
 -/
 
 open Complex Metric Set Filter MeasureTheory
@@ -73,6 +75,103 @@ theorem differentiableOn_circleIntegral_div_one_sub_mul {Φ : ℂ → ℂ} {r : 
   refine DifferentiableAt.differentiableWithinAt ?_
   simpa only [circleIntegral, intervalIntegral.integral_of_le Real.two_pi_pos.le] using this
 
+/-- The integrals of a holomorphic function along two concentric circles are equal if the annulus
+between them lies in the domain. -/
+theorem circleIntegral_eq_of_differentiableOn_annulus {f : ℂ → ℂ} {U : Set ℂ} (hU : IsOpen U)
+    (hf : DifferentiableOn ℂ f U) {a b : ℝ} (ha : 0 < a) (hab : a ≤ b)
+    (hsub : closedBall (0 : ℂ) b \ ball 0 a ⊆ U) :
+    (∮ z in C(0, b), f z) = ∮ z in C(0, a), f z := by
+  refine Complex.circleIntegral_eq_of_differentiable_on_annulus_off_countable ha hab
+    countable_empty (hf.continuousOn.mono hsub) fun w hw ↦ ?_
+  exact hf.differentiableAt (hU.mem_nhds (hsub ⟨ball_subset_closedBall hw.1.1,
+    fun h ↦ hw.1.2 (ball_subset_closedBall h)⟩))
+
+/-- The Cauchy integral formula in an annulus: `Φ z` is the difference of the Cauchy integrals on
+the outer and the inner circle. -/
+private lemma eq_circleIntegral_sub_circleIntegral {Φ : ℂ → ℂ} {U : Set ℂ} (hU : IsOpen U)
+    (hΦ : DifferentiableOn ℂ Φ U) {r' r : ℝ} (hr' : 0 < r')
+    (hsub : closedBall (0 : ℂ) r \ ball 0 r' ⊆ U) {z : ℂ} (hz1 : r' < ‖z‖) (hz2 : ‖z‖ < r) :
+    Φ z = (2 * π * I)⁻¹ * ((∮ ζ in C(0, r), (ζ - z)⁻¹ • Φ ζ)
+      - ∮ ζ in C(0, r'), (ζ - z)⁻¹ • Φ ζ) := by
+  have hr : 0 < r := (hr'.trans hz1).trans hz2
+  have hrr : r' ≤ r := (hz1.trans hz2).le
+  have h2pi : (2 * π * I : ℂ) ≠ 0 := by simp [Real.pi_ne_zero, I_ne_zero]
+  have hzU : z ∈ U := hsub ⟨mem_closedBall_zero_iff.2 hz2.le,
+    fun h ↦ hz1.not_gt (mem_ball_zero_iff.1 h)⟩
+  have hsph : ∀ s, r' ≤ s → s ≤ r → sphere (0 : ℂ) s ⊆ U := by
+    intro s hs hsr w hw
+    rw [mem_sphere_zero_iff_norm] at hw
+    refine hsub ⟨mem_closedBall_zero_iff.2 (hw.le.trans hsr), fun h ↦ ?_⟩
+    rw [mem_ball_zero_iff, hw] at h
+    exact h.not_ge hs
+  have hΦr : ContinuousOn Φ (sphere 0 r) := hΦ.continuousOn.mono (hsph r hrr le_rfl)
+  have hΦr' : ContinuousOn Φ (sphere 0 r') := hΦ.continuousOn.mono (hsph r' le_rfl hrr)
+  have hg : DifferentiableOn ℂ (dslope Φ z) U :=
+    (Complex.differentiableOn_dslope (hU.mem_nhds hzU)).2 hΦ
+  have heq : (∮ ζ in C(0, r), dslope Φ z ζ) = ∮ ζ in C(0, r'), dslope Φ z ζ :=
+    circleIntegral_eq_of_differentiableOn_annulus hU hg hr' hrr hsub
+  have hsplit : ∀ s, 0 < s → s ≠ ‖z‖ → ContinuousOn Φ (sphere 0 s) →
+      (∮ ζ in C(0, s), dslope Φ z ζ) =
+        (∮ ζ in C(0, s), (ζ - z)⁻¹ • Φ ζ) - (∮ ζ in C(0, s), (ζ - z)⁻¹) * Φ z := by
+    intro s hs hsz hc
+    have hne : ∀ ζ ∈ sphere (0 : ℂ) s, ζ - z ≠ 0 := by
+      intro ζ hζ h
+      rw [sub_eq_zero] at h
+      rw [mem_sphere_zero_iff_norm, h] at hζ
+      exact hsz hζ.symm
+    have hci : ContinuousOn (fun ζ ↦ (ζ - z)⁻¹) (sphere (0 : ℂ) s) :=
+      (continuousOn_id.sub continuousOn_const).inv₀ hne
+    have e1 : EqOn (dslope Φ z) (fun ζ ↦ (ζ - z)⁻¹ • Φ ζ - (ζ - z)⁻¹ * Φ z) (sphere 0 s) := by
+      intro ζ hζ
+      have : ζ ≠ z := sub_ne_zero.1 (hne ζ hζ)
+      simp only [dslope_of_ne _ this, slope_def_module, smul_eq_mul]
+      ring
+    rw [circleIntegral.integral_congr hs.le e1, circleIntegral.integral_sub
+      ((show ContinuousOn (fun ζ ↦ (ζ - z)⁻¹ • Φ ζ) (sphere 0 s) from
+        hci.smul hc).circleIntegrable hs.le)
+      ((show ContinuousOn (fun ζ ↦ (ζ - z)⁻¹ * Φ z) (sphere 0 s) from
+        hci.mul continuousOn_const).circleIntegrable hs.le)]
+    congr 1
+    exact circleIntegral.integral_smul_const (fun ζ ↦ (ζ - z)⁻¹) (Φ z) 0 s
+  rw [hsplit r hr hz2.ne' hΦr, hsplit r' hr' hz1.ne hΦr',
+    circleIntegral.integral_sub_inv_of_mem_ball (mem_ball_zero_iff.2 hz2)] at heq
+  have hout : (∮ ζ in C(0, r'), (ζ - z)⁻¹) = 0 := by
+    refine DiffContOnCl.circleIntegral_eq_zero hr'.le ?_
+    refine DifferentiableOn.diffContOnCl ?_
+    rw [closure_ball _ hr'.ne']
+    intro w hw
+    have : w - z ≠ 0 := by
+      rw [sub_ne_zero]
+      rintro rfl
+      exact hz1.not_ge (mem_closedBall_zero_iff.1 hw)
+    exact ((differentiableAt_id.sub_const z).inv this).differentiableWithinAt
+  rw [hout, zero_mul, sub_zero] at heq
+  rw [← heq, sub_sub_cancel, inv_mul_cancel_left₀ h2pi]
+
+/-- The function `w ↦ (2πi)⁻¹ ∮ Φ ζ / (1 - ζ w)` of the splitting, at `w = z⁻¹`, is the
+negative of the Cauchy integral on the inner circle. -/
+private lemma circleIntegral_div_one_sub_mul_inv_div {Φ : ℂ → ℂ} {r : ℝ} (hr : 0 < r) {z : ℂ}
+    (hz : r < ‖z‖) :
+    ((2 * π * I)⁻¹ * ∮ ζ in C(0, r), Φ ζ / (1 - ζ * z⁻¹)) / z
+      = -((2 * π * I)⁻¹ * ∮ ζ in C(0, r), (ζ - z)⁻¹ • Φ ζ) := by
+  have hz0 : z ≠ 0 := norm_pos_iff.1 (hr.trans hz)
+  have e2 : EqOn (fun ζ ↦ Φ ζ / (1 - ζ * z⁻¹)) (fun ζ ↦ (-z) • ((ζ - z)⁻¹ • Φ ζ))
+      (sphere 0 r) := by
+    intro ζ hζ
+    have hne : ζ - z ≠ 0 := by
+      rw [sub_ne_zero]
+      rintro rfl
+      exact hz.ne (mem_sphere_zero_iff_norm.1 hζ).symm
+    have hne' : z - ζ ≠ 0 := by
+      rw [sub_ne_zero]
+      exact (sub_ne_zero.1 hne).symm
+    have e3 : 1 - ζ * z⁻¹ = (z - ζ) / z := by field_simp
+    simp only [smul_eq_mul, e3]
+    field_simp
+    ring
+  rw [circleIntegral.integral_congr hr.le e2, circleIntegral.integral_smul, smul_eq_mul]
+  field_simp
+
 /-- **Laurent splitting.** A function holomorphic in the annulus `t₀ < ‖z‖ < 1` splits, in a
 smaller annulus `r' < ‖z‖ < r`, as `P + Q`, with `P` holomorphic in `‖z‖ < r` and `Q` holomorphic in
 `r' < ‖z‖`. The function `Qs` is holomorphic in `‖z‖ < r'⁻¹`, vanishes at `0` and is the conjugate
@@ -97,8 +196,7 @@ theorem exists_laurent_splitting {Φ : ℂ → ℂ} {t₀ r' r : ℝ} (ht₀ : 0
   have hΦr : ContinuousOn Φ (sphere 0 r) :=
     hΦ.continuousOn.mono (hsub r (h1.trans h2) h3)
   have hΦr' : ContinuousOn Φ (sphere 0 r') := hΦ.continuousOn.mono (hsub r' h1 (h2.trans h3))
-  have h2pi : (2 * π * I : ℂ) ≠ 0 := by simp [Real.pi_ne_zero, I_ne_zero]
-  set H : ℂ → ℂ := fun w ↦ (2 * π * I)⁻¹ * ∮ ζ in C(0, r'), Φ ζ / (1 - ζ * w) with hH
+  set H : ℂ → ℂ := fun w ↦ (2 * π * I)⁻¹ * ∮ ζ in C(0, r'), Φ ζ / (1 - ζ * w)
   have hHd : DifferentiableOn ℂ H (ball 0 r'⁻¹) :=
     (differentiableOn_circleIntegral_div_one_sub_mul hr' hΦr').const_mul _
   set P : ℂ → ℂ := fun z ↦ (2 * π * I)⁻¹ * ∮ ζ in C(0, r), (ζ - z)⁻¹ • Φ ζ with hP
@@ -126,81 +224,14 @@ theorem exists_laurent_splitting {Φ : ℂ → ℂ} {t₀ r' r : ℝ} (ht₀ : 0
     rw [conj_conj] at this
     exact (differentiableAt_id.mul this).differentiableWithinAt
   · intro z hz1 hz2
-    have hzA : z ∈ A := ⟨h1.trans hz1, hz2.trans h3⟩
-    have hz0 : z ≠ 0 := norm_pos_iff.1 (hr'.trans hz1)
-    have hg : DifferentiableOn ℂ (dslope Φ z) A :=
-      (Complex.differentiableOn_dslope (hAo.mem_nhds hzA)).2 hΦ
     have hann : closedBall (0 : ℂ) r \ ball 0 r' ⊆ A := by
       rintro w ⟨hw1, hw2⟩
       rw [mem_closedBall_zero_iff] at hw1
       rw [mem_ball_zero_iff, not_lt] at hw2
       exact ⟨h1.trans_le hw2, hw1.trans_lt h3⟩
-    have heq : (∮ ζ in C(0, r), dslope Φ z ζ) = ∮ ζ in C(0, r'), dslope Φ z ζ := by
-      refine Complex.circleIntegral_eq_of_differentiable_on_annulus_off_countable hr' h2.le
-        countable_empty (hg.continuousOn.mono hann) fun w hw ↦ ?_
-      have hwA : w ∈ A := hann ⟨ball_subset_closedBall hw.1.1,
-        fun h ↦ hw.1.2 (ball_subset_closedBall h)⟩
-      exact hg.differentiableAt (hAo.mem_nhds hwA)
-    have hsplit : ∀ s, 0 < s → s ≠ ‖z‖ → ContinuousOn Φ (sphere 0 s) →
-        (∮ ζ in C(0, s), dslope Φ z ζ) =
-          (∮ ζ in C(0, s), (ζ - z)⁻¹ • Φ ζ) - (∮ ζ in C(0, s), (ζ - z)⁻¹) * Φ z := by
-      intro s hs hsz hc
-      have hne : ∀ ζ ∈ sphere (0 : ℂ) s, ζ - z ≠ 0 := by
-        intro ζ hζ h
-        rw [sub_eq_zero] at h
-        rw [mem_sphere_zero_iff_norm, h] at hζ
-        exact hsz hζ.symm
-      have hci : ContinuousOn (fun ζ ↦ (ζ - z)⁻¹) (sphere (0 : ℂ) s) :=
-        (continuousOn_id.sub continuousOn_const).inv₀ hne
-      have e1 : EqOn (dslope Φ z) (fun ζ ↦ (ζ - z)⁻¹ • Φ ζ - (ζ - z)⁻¹ * Φ z) (sphere 0 s) := by
-        intro ζ hζ
-        have : ζ ≠ z := sub_ne_zero.1 (hne ζ hζ)
-        simp only [dslope_of_ne _ this, slope_def_module, smul_eq_mul]
-        ring
-      rw [circleIntegral.integral_congr hs.le e1, circleIntegral.integral_sub
-        ((show ContinuousOn (fun ζ ↦ (ζ - z)⁻¹ • Φ ζ) (sphere 0 s) from
-          hci.smul hc).circleIntegrable hs.le)
-        ((show ContinuousOn (fun ζ ↦ (ζ - z)⁻¹ * Φ z) (sphere 0 s) from
-          hci.mul continuousOn_const).circleIntegrable hs.le)]
-      congr 1
-      exact circleIntegral.integral_smul_const (fun ζ ↦ (ζ - z)⁻¹) (Φ z) 0 s
-    rw [hsplit r hr hz2.ne' hΦr, hsplit r' hr' hz1.ne hΦr',
-      circleIntegral.integral_sub_inv_of_mem_ball (mem_ball_zero_iff.2 hz2)] at heq
-    have hout : (∮ ζ in C(0, r'), (ζ - z)⁻¹) = 0 := by
-      refine DiffContOnCl.circleIntegral_eq_zero hr'.le ?_
-      refine DifferentiableOn.diffContOnCl ?_
-      rw [closure_ball _ hr'.ne']
-      intro w hw
-      have : w - z ≠ 0 := by
-        rw [sub_ne_zero]
-        rintro rfl
-        exact hz1.not_ge (mem_closedBall_zero_iff.1 hw)
-      exact ((differentiableAt_id.sub_const z).inv this).differentiableWithinAt
-    rw [hout, zero_mul, sub_zero] at heq
-    have hQ : H z⁻¹ / z = -((2 * π * I)⁻¹ * ∮ ζ in C(0, r'), (ζ - z)⁻¹ • Φ ζ) := by
-      have e2 : EqOn (fun ζ ↦ Φ ζ / (1 - ζ * z⁻¹)) (fun ζ ↦ (-z) • ((ζ - z)⁻¹ • Φ ζ))
-          (sphere 0 r') := by
-        intro ζ hζ
-        have hne : ζ - z ≠ 0 := by
-          rw [sub_ne_zero]
-          rintro rfl
-          exact hz1.ne (mem_sphere_zero_iff_norm.1 hζ).symm
-        have hne' : z - ζ ≠ 0 := by
-          rw [sub_ne_zero]
-          exact (sub_ne_zero.1 hne).symm
-        have e3 : 1 - ζ * z⁻¹ = (z - ζ) / z := by field_simp
-        simp only [smul_eq_mul, e3]
-        field_simp
-        ring
-      simp only [hH]
-      rw [circleIntegral.integral_congr hr'.le e2, circleIntegral.integral_smul, smul_eq_mul]
-      field_simp
     change Φ z = P z + H z⁻¹ / z
-    rw [hQ]
-    have : Φ z = (2 * π * I)⁻¹ * ((∮ ζ in C(0, r), (ζ - z)⁻¹ • Φ ζ)
-        - ∮ ζ in C(0, r'), (ζ - z)⁻¹ • Φ ζ) := by
-      rw [← heq, sub_sub_cancel, inv_mul_cancel_left₀ h2pi]
-    rw [this, hP]
+    rw [eq_circleIntegral_sub_circleIntegral hAo hΦ hr' hann hz1 hz2,
+      show H z⁻¹ / z = _ from circleIntegral_div_one_sub_mul_inv_div hr' hz1, hP]
     ring
   · intro z hz
     have hzi : z⁻¹ = conj z := by

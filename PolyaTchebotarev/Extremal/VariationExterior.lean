@@ -10,8 +10,9 @@ public import PolyaTchebotarev.Capacity.Chebyshev
 /-!
 # The inverse of an exterior map
 
-The inverse `Ψ` of an exterior map on its image, and the function `ψ z / z`, `ψ = Ψ_G ∘ F`, for
-two exterior maps `F`, `G`. Used in `blueprint/M10_Variation.md`.
+The inverse `Ψ` of an exterior map on its image (`extInv`), and the function `ψ z / z`,
+`ψ = Ψ_G ∘ F`, for two exterior maps `F`, `G` (`exists_quotient`). Used in
+`blueprint/M10_Variation.md`.
 -/
 
 open Complex Metric Set Filter MeasureTheory
@@ -26,49 +27,43 @@ def extInv (F : ℂ → ℂ) : ℂ → ℂ := Function.invFunOn F (ball 0 1 \ {0
 
 variable {F G : ℂ → ℂ} {c d : ℂ}
 
+/-- The complement of the omitted set of an exterior map is open. -/
 theorem isOpen_compl_omitted (h : IsExteriorMap F c) : IsOpen (omitted F)ᶜ :=
   h.isContinuum_omitted.isCompact.isClosed.isOpen_compl
 
+/-- `extInv F w` is a point of the punctured disc where `F` takes the value `w`. -/
 theorem extInv_spec {w : ℂ} (hw : w ∈ (omitted F)ᶜ) :
     extInv F w ∈ ball (0 : ℂ) 1 \ {0} ∧ F (extInv F w) = w := by
   rw [omitted, compl_compl] at hw
   exact ⟨Function.invFunOn_mem hw, Function.invFunOn_eq hw⟩
 
+/-- The values of `F` in the punctured disc are not omitted. -/
 theorem apply_mem_compl_omitted {z : ℂ} (hz : z ∈ ball (0 : ℂ) 1 \ {0}) :
     F z ∈ (omitted F)ᶜ := by
   rw [omitted, compl_compl]
   exact mem_image_of_mem F hz
 
+/-- `extInv F` is a left inverse of the exterior map `F`. -/
 theorem extInv_apply (h : IsExteriorMap F c) {z : ℂ} (hz : z ∈ ball (0 : ℂ) 1 \ {0}) :
     extInv F (F z) = z :=
   h.injOn.leftInvOn_invFunOn hz
 
-/-- The inverse of an exterior map is holomorphic, with the expected derivative. -/
+/-- The inverse of an exterior map is holomorphic on the complement of the omitted set. -/
+theorem differentiableOn_extInv (h : IsExteriorMap F c) :
+    DifferentiableOn ℂ (extInv F) (omitted F)ᶜ := by
+  rw [omitted, compl_compl]
+  exact h.differentiableOn.invFunOn (isOpen_ball.sdiff isClosed_singleton) h.injOn
+
+/-- The derivative of the inverse of an exterior map. -/
 theorem hasDerivAt_extInv (h : IsExteriorMap F c) {w : ℂ} (hw : w ∈ (omitted F)ᶜ) :
     HasDerivAt (extInv F) (deriv F (extInv F w))⁻¹ w := by
-  obtain ⟨hz, hFz⟩ := extInv_spec hw
-  set z := extInv F w
-  have hDo : IsOpen (ball (0 : ℂ) 1 \ {0}) := isOpen_ball.sdiff isClosed_singleton
-  have hs : HasStrictDerivAt F (deriv F z) z :=
-    (h.differentiableOn.analyticAt (hDo.mem_nhds hz)).hasStrictDerivAt
-  have hne := h.deriv_ne_zero hz
-  have hinv := hs.to_localInverse hne
-  rw [hFz] at hinv
-  have hleft : hs.localInverse F (deriv F z) z hne w = z := by
-    rw [← hFz]
-    exact HasStrictFDerivAt.localInverse_apply_image _
-  have hright : ∀ᶠ y in 𝓝 w, F (hs.localInverse F (deriv F z) z hne y) = y := by
-    have := HasStrictFDerivAt.eventually_right_inverse (hs.hasStrictFDerivAt_equiv hne)
-    rwa [hFz] at this
-  have hmem : ∀ᶠ y in 𝓝 w, hs.localInverse F (deriv F z) z hne y ∈ ball (0 : ℂ) 1 \ {0} :=
-    hinv.hasDerivAt.continuousAt.eventually_mem (by rw [hleft]; exact hDo.mem_nhds hz)
-  refine hinv.hasDerivAt.congr_of_eventuallyEq ?_
-  filter_upwards [hright, hmem] with y hy1 hy2
-  rw [← extInv_apply h hy2, hy1]
-
-theorem differentiableOn_extInv (h : IsExteriorMap F c) :
-    DifferentiableOn ℂ (extInv F) (omitted F)ᶜ :=
-  fun _ hw ↦ (hasDerivAt_extInv h hw).differentiableAt.differentiableWithinAt
+  have hnhds := (isOpen_compl_omitted h).mem_nhds hw
+  have hz := (extInv_spec hw).1
+  refine HasDerivAt.of_local_left_inverse
+    ((differentiableOn_extInv h).differentiableAt hnhds).continuousAt
+    (h.differentiableOn.differentiableAt
+      ((isOpen_ball.sdiff isClosed_singleton).mem_nhds hz)).hasDerivAt (h.deriv_ne_zero hz) ?_
+  filter_upwards [hnhds] with y hy using (extInv_spec hy).2
 
 /-- For an exterior map, `z * F z` tends to the residue. -/
 theorem tendsto_mul_self (h : IsExteriorMap F c) :
