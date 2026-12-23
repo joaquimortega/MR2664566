@@ -10,15 +10,22 @@ public import PolyaTchebotarev.Welding.Hilbert
 /-!
 # Analytic continuation across the intervals
 
-If the boundary values of `F` satisfy `w (s - θ) = w θ` on an arc, then `F z` inside the disc and
-`F (e^{is} / z)` outside are analytic continuations of each other across the arc.
+If the boundary values `w` of `F(z) = c / z + ∑ a_m z^m` satisfy `w (s - θ) = w θ` on an arc
+`(α, β)`, then `F z` inside the disc and `F (e^{is} / z)` outside are analytic continuations of each
+other across the arc (`exists_crossing`). This is the step of the proof of Theorem 2.3 of the paper
+that makes the boundary values analytic on the open intervals.
+
+The continuation is the Cauchy integral over one period of the density `w θ - w (s - θ)`, plus
+elementary terms. The density vanishes on the arc, so the integral is holomorphic in
+`crossingDomain α β`; no relation between `α` and `β` is needed. The two sides are identified by
+expanding the Cauchy kernel in a geometric series and computing the moments of the density from the
+Fourier coefficients of `w`.
+
+For `F` continuous up to the circle the boundary values have such a Fourier series
+(`hasBoundaryCoeff_of_continuousOn`), which gives the versions `exists_crossing_of_continuousOn` and
+`exists_crossing_of_differentiableOn`.
 
 See `blueprint/M03_Crossing.md`.
-
-## Implementation notes
-
-* No relation between `α` and `β` is assumed: the density `w θ - w (s - θ)` vanishes on the arc, so
-  its Cauchy integral over one period is holomorphic in `crossingDomain α β` in every case.
 -/
 
 open Complex Metric Set Filter MeasureTheory
@@ -34,6 +41,7 @@ def laurentMap (c : ℂ) (a : ℕ → ℂ) (z : ℂ) : ℂ := c / z + ∑' m : �
 /-- The plane without the origin and without the closed arc of the circle from `β` to `α + 2π`. -/
 def crossingDomain (α β : ℝ) : Set ℂ := {z | z ≠ 0 ∧ ∀ θ ∈ Icc β (α + 2 * π), z ≠ cis θ}
 
+/-- The crossing domain is open. -/
 lemma isOpen_crossingDomain (α β : ℝ) : IsOpen (crossingDomain α β) := by
   have h : crossingDomain α β = ({0} ∪ cis '' Icc β (α + 2 * π))ᶜ := by
     ext z
@@ -43,6 +51,7 @@ lemma isOpen_crossingDomain (α β : ℝ) : IsOpen (crossingDomain α β) := by
   rw [h]
   exact (isClosed_singleton.union (isCompact_Icc.image continuous_cis).isClosed).isOpen_compl
 
+/-- The points `e^{iθ}` with `α < θ < β` are in the crossing domain. -/
 lemma cis_mem_crossingDomain {α β θ : ℝ} (h : θ ∈ Ioo α β) :
     cis θ ∈ crossingDomain α β := by
   refine ⟨cis_ne_zero θ, fun φ hφ he ↦ ?_⟩
@@ -50,6 +59,14 @@ lemma cis_mem_crossingDomain {α β θ : ℝ} (h : θ ∈ Ioo α β) :
   have h2 : φ ∈ Ico θ (θ + 2 * π) := ⟨by linarith [h.2, hφ.1], by linarith [h.1, hφ.2]⟩
   have := cis_injOn_Ico θ h1 h2 he
   linarith [h.2, hφ.1]
+
+/-- The points of a ray `t z` tend to `z` as `t → 1`. -/
+lemma tendsto_ofReal_mul (z : ℂ) {l : Filter ℝ} (hl : l ≤ 𝓝 1) :
+    Tendsto (fun t : ℝ ↦ (t : ℂ) * z) l (𝓝 z) := by
+  have : Tendsto (fun t : ℝ ↦ (t : ℂ) * z) (𝓝 1) (𝓝 (((1 : ℝ) : ℂ) * z)) :=
+    (Complex.continuous_ofReal.tendsto 1).mul_const _
+  rw [Complex.ofReal_one, one_mul] at this
+  exact this.mono_left hl
 
 private lemma cis_pow (θ : ℝ) (n : ℕ) : cis θ ^ n = cis (n * θ) := by
   unfold cis
@@ -216,32 +233,10 @@ private lemma differentiableAt_cauchy_arc {v : ℝ → ℂ} {α β : ℝ}
     rw [h0]
     exact differentiableAt_const 0
 
-/-- Analytic continuation across an arc, for square integrable boundary values. -/
-theorem exists_crossing {w : ℝ → ℂ} {c : ℂ} {a : ℕ → ℂ} (hw : HasBoundaryCoeff w c a) {s α β : ℝ}
-    (hglue : ∀ᵐ θ, θ ∈ Ioo α β → w (s - θ) = w θ) :
-    ∃ G : ℂ → ℂ, DifferentiableOn ℂ G (crossingDomain α β) ∧
-      (∀ z ∈ ball (0 : ℂ) 1 \ {0}, G z = laurentMap c a z) ∧
-      ∀ z, 1 < ‖z‖ → G z = laurentMap c a (cis s / z) := by
-  obtain ⟨v, hv⟩ : ∃ v : ℝ → ℂ, v = fun θ ↦ w θ - w (s - θ) := ⟨_, rfl⟩
-  have hwint := intervalIntegrable_of_hasBoundaryCoeff hw
-  have hwsint : ∀ t u, IntervalIntegrable (fun θ ↦ w (s - θ)) volume t u := by
-    intro t u
-    simpa using (hwint (s - t) (s - u)).comp_sub_left s
-  have hvint : IntervalIntegrable v volume α (α + 2 * π) := by
-    rw [hv]
-    exact (hwint _ _).sub (hwsint _ _)
-  -- the Fourier coefficients of `w`
-  obtain ⟨J, hJ⟩ : ∃ J : ℕ → ℂ, J = fun n : ℕ ↦
-      (2 * π : ℂ)⁻¹ * ∫ θ in (0 : ℝ)..2 * π, w θ * cis (n * θ) := ⟨_, rfl⟩
-  have hJ0 : J 0 = a 0 := by
-    have := hw.coeff_nat 0
-    simpa [hJ] using this
-  have hJ1 : J 1 = c := by
-    have := hw.coeff_neg_one
-    simpa [hJ] using this
-  have hJ2 : ∀ n, 2 ≤ n → J n = 0 := by
-    intro n hn
-    simp only [hJ, hw.coeff_neg n hn, mul_zero]
+/-- The Fourier coefficients of nonnegative index of a function with boundary coefficients are
+bounded, so that the power series converges in the disc. -/
+private lemma summable_coeff_mul_pow {w : ℝ → ℂ} {c : ℂ} {a : ℕ → ℂ} (hw : HasBoundaryCoeff w c a)
+    {x : ℂ} (hx : ‖x‖ < 1) : Summable fun n ↦ a n * x ^ n := by
   have hbdd : ∀ n, ‖a n‖ ≤ (2 * π)⁻¹ * ∫ θ in (0 : ℝ)..2 * π, ‖w θ‖ := by
     intro n
     rw [← hw.coeff_nat n, norm_mul, norm_inv]
@@ -251,62 +246,206 @@ theorem exists_crossing {w : ℝ → ℂ} {c : ℂ} {a : ℕ → ℂ} (hw : HasB
     rw [this]
     gcongr
     exact norm_intervalIntegral_coeff_le Real.two_pi_pos.le _
-  have hsum : ∀ x : ℂ, ‖x‖ < 1 → Summable fun n ↦ a n * x ^ n := by
-    intro x hx
-    refine Summable.of_norm_bounded
-      ((summable_geometric_of_lt_one (norm_nonneg x) hx).mul_left
-        ((2 * π)⁻¹ * ∫ θ in (0 : ℝ)..2 * π, ‖w θ‖)) fun n ↦ ?_
-    rw [norm_mul, norm_pow]
-    gcongr
-    exact hbdd n
-  -- the moments of `v`
-  have hmom : ∀ k : ℤ, ∫ θ in α..α + 2 * π, v θ * cis (k * θ)
+  refine Summable.of_norm_bounded
+    ((summable_geometric_of_lt_one (norm_nonneg x) hx).mul_left
+      ((2 * π)⁻¹ * ∫ θ in (0 : ℝ)..2 * π, ‖w θ‖)) fun n ↦ ?_
+  rw [norm_mul, norm_pow]
+  gcongr
+  exact hbdd n
+
+/-- The coefficient `(2π)⁻¹ ∫ w θ e^{inθ} dθ`, that is, the Fourier coefficient of index `-n`. -/
+private def negCoeff (w : ℝ → ℂ) (n : ℕ) : ℂ :=
+  (2 * π : ℂ)⁻¹ * ∫ θ in (0 : ℝ)..2 * π, w θ * cis (n * θ)
+
+private lemma negCoeff_zero {w : ℝ → ℂ} {c : ℂ} {a : ℕ → ℂ} (hw : HasBoundaryCoeff w c a) :
+    negCoeff w 0 = a 0 := by
+  have := hw.coeff_nat 0
+  simpa [negCoeff] using this
+
+private lemma negCoeff_one {w : ℝ → ℂ} {c : ℂ} {a : ℕ → ℂ} (hw : HasBoundaryCoeff w c a) :
+    negCoeff w 1 = c := by
+  have := hw.coeff_neg_one
+  simpa [negCoeff] using this
+
+private lemma negCoeff_of_two_le {w : ℝ → ℂ} {c : ℂ} {a : ℕ → ℂ} (hw : HasBoundaryCoeff w c a)
+    {n : ℕ} (hn : 2 ≤ n) : negCoeff w n = 0 := by
+  simp only [negCoeff, hw.coeff_neg n hn, mul_zero]
+
+/-- The function `θ ↦ w (s - θ)` is integrable on every interval. -/
+private lemma intervalIntegrable_reflect {w : ℝ → ℂ} {c : ℂ} {a : ℕ → ℂ}
+    (hw : HasBoundaryCoeff w c a) (s t u : ℝ) :
+    IntervalIntegrable (fun θ ↦ w (s - θ)) volume t u := by
+  simpa using
+    (intervalIntegrable_of_hasBoundaryCoeff hw (s - t) (s - u)).comp_sub_left s
+
+/-- The moments of the density `w θ - w (s - θ)`. -/
+private lemma integral_density_mul_cis {w : ℝ → ℂ} {c : ℂ} {a : ℕ → ℂ}
+    (hw : HasBoundaryCoeff w c a) (s α : ℝ) (k : ℤ) :
+    ∫ θ in α..α + 2 * π, (w θ - w (s - θ)) * cis (k * θ)
       = (∫ θ in (0 : ℝ)..2 * π, w θ * cis (k * θ))
         - cis (k * s) * ∫ θ in (0 : ℝ)..2 * π, w θ * cis ((-k : ℤ) * θ) := by
-    intro k
-    have hc : Continuous fun θ : ℝ ↦ cis (k * θ) :=
-      continuous_cis.comp (continuous_const.mul continuous_id)
-    simp only [hv, sub_mul]
-    rw [intervalIntegral.integral_sub ((hwint _ _).mul_continuousOn hc.continuousOn)
-      ((hwsint _ _).mul_continuousOn hc.continuousOn), integral_reflect hw.periodic]
-    congr 1
-    have hp : Function.Periodic (fun u ↦ w u * cis (k * u)) (2 * π) :=
-      hw.periodic.mul (periodic_cis_int k)
-    simpa using hp.intervalIntegral_add_eq α 0
-  have hV : ∀ n : ℕ, (2 * π : ℂ)⁻¹ * ∫ θ in α..α + 2 * π, v θ * cis (-θ) ^ n
-      = a n - cis (-(n * s)) * J n := by
-    intro n
-    have h1 : ∀ θ : ℝ, cis (-θ) ^ n = cis ((-n : ℤ) * θ) := by
-      intro θ
-      rw [cis_pow]
-      push_cast
-      ring_nf
-    simp_rw [h1]
-    rw [hmom, mul_sub]
-    congr 1
-    · rw [← hw.coeff_nat n]
-      push_cast
-      simp only [neg_mul]
-    · simp only [hJ, neg_neg]
-      push_cast
-      rw [neg_mul]
-      ring
-  have hW : ∀ n : ℕ, (2 * π : ℂ)⁻¹ * ∫ θ in α..α + 2 * π, v θ * cis θ ^ n
-      = J n - cis (n * s) * a n := by
-    intro n
-    have h1 : ∀ θ : ℝ, cis θ ^ n = cis ((n : ℤ) * θ) := by
-      intro θ
-      rw [cis_pow]
-      push_cast
-      ring_nf
-    simp_rw [h1]
-    rw [hmom, mul_sub, ← hw.coeff_nat n]
-    simp only [hJ]
+  have hwint := intervalIntegrable_of_hasBoundaryCoeff hw
+  have hwsint := intervalIntegrable_reflect hw s
+  have hc : Continuous fun θ : ℝ ↦ cis (k * θ) :=
+    continuous_cis.comp (continuous_const.mul continuous_id)
+  simp only [sub_mul]
+  rw [intervalIntegral.integral_sub ((hwint _ _).mul_continuousOn hc.continuousOn)
+    ((hwsint _ _).mul_continuousOn hc.continuousOn), integral_reflect hw.periodic]
+  congr 1
+  have hp : Function.Periodic (fun u ↦ w u * cis (k * u)) (2 * π) :=
+    hw.periodic.mul (periodic_cis_int k)
+  simpa using hp.intervalIntegral_add_eq α 0
+
+/-- The moments of the density against the powers of `e^{-iθ}`. -/
+private lemma moment_density_neg {w : ℝ → ℂ} {c : ℂ} {a : ℕ → ℂ} (hw : HasBoundaryCoeff w c a)
+    (s α : ℝ) (n : ℕ) :
+    (2 * π : ℂ)⁻¹ * ∫ θ in α..α + 2 * π, (w θ - w (s - θ)) * cis (-θ) ^ n
+      = a n - cis (-(n * s)) * negCoeff w n := by
+  have h1 : ∀ θ : ℝ, cis (-θ) ^ n = cis ((-n : ℤ) * θ) := by
+    intro θ
+    rw [cis_pow]
+    push_cast
+    ring_nf
+  simp_rw [h1]
+  rw [integral_density_mul_cis hw, mul_sub]
+  congr 1
+  · rw [← hw.coeff_nat n]
     push_cast
     simp only [neg_mul]
+  · simp only [negCoeff, neg_neg]
+    push_cast
+    rw [neg_mul]
     ring
+
+/-- The moments of the density against the powers of `e^{iθ}`. -/
+private lemma moment_density_pos {w : ℝ → ℂ} {c : ℂ} {a : ℕ → ℂ} (hw : HasBoundaryCoeff w c a)
+    (s α : ℝ) (n : ℕ) :
+    (2 * π : ℂ)⁻¹ * ∫ θ in α..α + 2 * π, (w θ - w (s - θ)) * cis θ ^ n
+      = negCoeff w n - cis (n * s) * a n := by
+  have h1 : ∀ θ : ℝ, cis θ ^ n = cis ((n : ℤ) * θ) := by
+    intro θ
+    rw [cis_pow]
+    push_cast
+    ring_nf
+  simp_rw [h1]
+  rw [integral_density_mul_cis hw, mul_sub, ← hw.coeff_nat n]
+  simp only [negCoeff]
+  push_cast
+  simp only [neg_mul]
+  ring
+
+/-- The Cauchy integral of the density inside the disc. -/
+private lemma cauchy_density_of_norm_lt {w : ℝ → ℂ} {c : ℂ} {a : ℕ → ℂ}
+    (hw : HasBoundaryCoeff w c a) (s α : ℝ) {z : ℂ} (hz : ‖z‖ < 1) :
+    (2 * π : ℂ)⁻¹ * ∫ θ in α..α + 2 * π, (w θ - w (s - θ)) * (cis θ / (cis θ - z))
+      = (∑' n, a n * z ^ n) - a 0 - c * cis (-s) * z := by
+  obtain ⟨v, hv⟩ : ∃ v : ℝ → ℂ, v = fun θ ↦ w θ - w (s - θ) := ⟨_, rfl⟩
+  have hvint : IntervalIntegrable v volume α (α + 2 * π) := by
+    rw [hv]
+    exact (intervalIntegrable_of_hasBoundaryCoeff hw _ _).sub (intervalIntegrable_reflect hw _ _ _)
+  change (2 * π : ℂ)⁻¹ * ∫ θ in α..α + 2 * π, (fun θ ↦ w θ - w (s - θ)) θ * _ = _
+  rw [← hv]
+  have hcis : Continuous fun θ : ℝ ↦ cis (-θ) := continuous_cis.comp continuous_neg
+  have h1 := (hasSum_integral_geometric hvint hcis (fun θ ↦ norm_cis _) hz).mul_left
+    (2 * π : ℂ)⁻¹
+  have hCz : (2 * π : ℂ)⁻¹ * ∫ θ in α..α + 2 * π, v θ * (cis θ / (cis θ - z))
+      = (2 * π : ℂ)⁻¹ * ∫ θ in α..α + 2 * π, v θ * (1 - z * cis (-θ))⁻¹ := by
+    congr 1
+    refine intervalIntegral.integral_congr fun θ _ ↦ ?_
+    have h0 := cis_ne_zero θ
+    simp only [cis_neg_eq_inv]
+    congr 1
+    rw [← div_eq_mul_inv, one_sub_div h0, inv_div]
+  rw [← hCz] at h1
+  have h2 := ((summable_coeff_mul_pow hw hz).hasSum.sub (hasSum_pi_single (0 : ℕ) (a 0))).sub
+    (hasSum_pi_single (1 : ℕ) (c * cis (-s) * z))
+  refine h1.unique (h2.congr_fun fun n ↦ ?_)
+  rw [mul_left_comm, hv, moment_density_neg hw]
+  match n with
+  | 0 => simp [negCoeff_zero hw, cis]
+  | 1 =>
+    simp only [negCoeff_one hw, Nat.cast_one, one_mul, pow_one, ne_eq, one_ne_zero,
+      not_false_eq_true,
+      Pi.single_eq_of_ne, sub_zero, Pi.single_eq_same]
+    ring
+  | n + 2 =>
+    rw [negCoeff_of_two_le hw (by omega), Pi.single_eq_of_ne (by omega),
+      Pi.single_eq_of_ne (by omega)]
+    ring
+
+/-- The Cauchy integral of the density outside the disc. -/
+private lemma cauchy_density_of_one_lt_norm {w : ℝ → ℂ} {c : ℂ} {a : ℕ → ℂ}
+    (hw : HasBoundaryCoeff w c a) (s α : ℝ) {z : ℂ} (hz : 1 < ‖z‖) :
+    (2 * π : ℂ)⁻¹ * ∫ θ in α..α + 2 * π, (w θ - w (s - θ)) * (cis θ / (cis θ - z))
+      = (∑' n, a n * (cis s / z) ^ n) - a 0 - c / z := by
+  obtain ⟨v, hv⟩ : ∃ v : ℝ → ℂ, v = fun θ ↦ w θ - w (s - θ) := ⟨_, rfl⟩
+  have hvint : IntervalIntegrable v volume α (α + 2 * π) := by
+    rw [hv]
+    exact (intervalIntegrable_of_hasBoundaryCoeff hw _ _).sub (intervalIntegrable_reflect hw _ _ _)
+  change (2 * π : ℂ)⁻¹ * ∫ θ in α..α + 2 * π, (fun θ ↦ w θ - w (s - θ)) θ * _ = _
+  rw [← hv]
+  have hz0 : z ≠ 0 := norm_pos_iff.1 (one_pos.trans hz)
+  have hzi : ‖z⁻¹‖ < 1 := by
+    rw [norm_inv]
+    exact inv_lt_one_of_one_lt₀ hz
+  have h1 := ((hasSum_integral_geometric hvint continuous_cis norm_cis hzi).mul_left
+    (2 * π : ℂ)⁻¹)
+  have h1' := (hasSum_nat_add_iff' 1).2 h1
+  have hCz : (2 * π : ℂ)⁻¹ * ∫ θ in α..α + 2 * π, v θ * (cis θ / (cis θ - z)) =
+      -((2 * π : ℂ)⁻¹ * (∫ θ in α..α + 2 * π, v θ * (1 - z⁻¹ * cis θ)⁻¹)
+      - ∑ i ∈ Finset.range 1,
+        (2 * π : ℂ)⁻¹ * (z⁻¹ ^ i * ∫ θ in α..α + 2 * π, v θ * cis θ ^ i)) := by
+    simp only [Finset.sum_range_one, pow_zero, one_mul, mul_one]
+    rw [← mul_sub, ← mul_neg, ← intervalIntegral.integral_sub _ hvint,
+      ← intervalIntegral.integral_neg]
+    · congr 1
+      refine intervalIntegral.integral_congr fun θ _ ↦ ?_
+      have hne : cis θ - z ≠ 0 := by
+        rw [sub_ne_zero]
+        rintro rfl
+        rw [norm_cis] at hz
+        exact lt_irrefl _ hz
+      have hne' : z - cis θ ≠ 0 := by
+        rw [sub_ne_zero]
+        exact (sub_ne_zero.1 hne).symm
+      have : (1 - z⁻¹ * cis θ)⁻¹ = z / (z - cis θ) := by
+        rw [inv_mul_eq_div, one_sub_div hz0, inv_div]
+      simp only [this]
+      field_simp
+      ring
+    · refine hvint.mul_continuousOn (Continuous.continuousOn ?_)
+      refine (continuous_const.sub (continuous_const.mul continuous_cis)).inv₀ fun θ h ↦ ?_
+      have h' : (1 : ℂ) - z⁻¹ * cis θ = 0 := h
+      have : ‖z⁻¹ * cis θ‖ = 1 := by rw [← sub_eq_zero.1 h', norm_one]
+      rw [norm_mul, norm_cis, mul_one] at this
+      exact hzi.ne this
+  have hx : ‖cis s / z‖ < 1 := by
+    rw [norm_div, norm_cis, one_div, ← norm_inv]
+    exact hzi
+  have h := (hasSum_nat_add_iff' 1).2 (summable_coeff_mul_pow hw hx).hasSum
+  simp only [Finset.sum_range_one, pow_zero, mul_one] at h
+  have h2 := h.sub (hasSum_pi_single (0 : ℕ) (c / z))
+  rw [hCz]
+  refine (h1'.neg.unique (h2.congr_fun fun n ↦ ?_))
+  rw [mul_left_comm, hv, moment_density_pos hw, div_pow, cis_pow, inv_pow]
+  match n with
+  | 0 =>
+    simp only [zero_add, negCoeff_one hw, pow_one, Nat.cast_one, one_mul, Pi.single_eq_same]
+    ring
+  | n + 1 =>
+    rw [negCoeff_of_two_le hw (by omega), Pi.single_eq_of_ne (by omega)]
+    ring
+
+/-- Analytic continuation across an arc, for square integrable boundary values. -/
+theorem exists_crossing {w : ℝ → ℂ} {c : ℂ} {a : ℕ → ℂ} (hw : HasBoundaryCoeff w c a) {s α β : ℝ}
+    (hglue : ∀ᵐ θ, θ ∈ Ioo α β → w (s - θ) = w θ) :
+    ∃ G : ℂ → ℂ, DifferentiableOn ℂ G (crossingDomain α β) ∧
+      (∀ z ∈ ball (0 : ℂ) 1 \ {0}, G z = laurentMap c a z) ∧
+      ∀ z, 1 < ‖z‖ → G z = laurentMap c a (cis s / z) := by
+  have hvint : IntervalIntegrable (fun θ ↦ w θ - w (s - θ)) volume α (α + 2 * π) :=
+    (intervalIntegrable_of_hasBoundaryCoeff hw _ _).sub (intervalIntegrable_reflect hw _ _ _)
   obtain ⟨C, hC⟩ : ∃ C : ℂ → ℂ, C = fun z ↦
-      (2 * π : ℂ)⁻¹ * ∫ θ in α..α + 2 * π, v θ * (cis θ / (cis θ - z)) := ⟨_, rfl⟩
+      (2 * π : ℂ)⁻¹ * ∫ θ in α..α + 2 * π, (w θ - w (s - θ)) * (cis θ / (cis θ - z)) := ⟨_, rfl⟩
   refine ⟨fun z ↦ C z + c / z + a 0 + c * cis (-s) * z, ?_, ?_, ?_⟩
   · intro z hz
     refine DifferentiableAt.differentiableWithinAt ?_
@@ -314,95 +453,17 @@ theorem exists_crossing {w : ℝ → ℂ} {c : ℂ} {a : ℕ → ℂ} (hw : HasB
       rw [hC]
       refine (differentiableAt_cauchy_arc hvint (β := β) ?_ hz).const_mul _
       filter_upwards [hglue] with θ hθ h1 h2
-      simp only [hv, hθ ⟨h1, h2⟩, sub_self]
+      simp only [hθ ⟨h1, h2⟩, sub_self]
     exact ((hCd.add ((differentiableAt_const c).div differentiableAt_id hz.1)).add_const
       (a 0)).add (differentiableAt_id.const_mul _)
   · rintro z ⟨hz, -⟩
-    rw [mem_ball_zero_iff] at hz
-    have hcis : Continuous fun θ : ℝ ↦ cis (-θ) := continuous_cis.comp continuous_neg
-    have h1 := (hasSum_integral_geometric hvint hcis (fun θ ↦ norm_cis _) hz).mul_left
-      (2 * π : ℂ)⁻¹
-    have hCz : C z = (2 * π : ℂ)⁻¹ * ∫ θ in α..α + 2 * π, v θ * (1 - z * cis (-θ))⁻¹ := by
-      simp only [hC]
-      congr 1
-      refine intervalIntegral.integral_congr fun θ _ ↦ ?_
-      have h0 := cis_ne_zero θ
-      simp only [cis_neg_eq_inv]
-      congr 1
-      rw [← div_eq_mul_inv, one_sub_div h0, inv_div]
-    rw [← hCz] at h1
-    have h2 := ((hsum z hz).hasSum.sub (hasSum_pi_single (0 : ℕ) (a 0))).sub
-      (hasSum_pi_single (1 : ℕ) (c * cis (-s) * z))
-    have h3 : C z = (∑' n, a n * z ^ n) - a 0 - c * cis (-s) * z := by
-      refine h1.unique (h2.congr_fun fun n ↦ ?_)
-      rw [mul_left_comm, hV]
-      match n with
-      | 0 => simp [hJ0, cis]
-      | 1 =>
-        simp only [hJ1, Nat.cast_one, one_mul, pow_one, ne_eq, one_ne_zero, not_false_eq_true,
-          Pi.single_eq_of_ne, sub_zero, Pi.single_eq_same]
-        ring
-      | n + 2 =>
-        rw [hJ2 (n + 2) (by omega), Pi.single_eq_of_ne (by omega), Pi.single_eq_of_ne (by omega)]
-        ring
-    simp only [h3, laurentMap]
+    simp only [hC, cauchy_density_of_norm_lt hw s α (mem_ball_zero_iff.1 hz), laurentMap]
     ring
   · intro z hz
-    have hz0 : z ≠ 0 := norm_pos_iff.1 (one_pos.trans hz)
-    have hzi : ‖z⁻¹‖ < 1 := by
-      rw [norm_inv]
-      exact inv_lt_one_of_one_lt₀ hz
-    have h1 := ((hasSum_integral_geometric hvint continuous_cis norm_cis hzi).mul_left
-      (2 * π : ℂ)⁻¹)
-    have h1' := (hasSum_nat_add_iff' 1).2 h1
-    have hCz : C z = -((2 * π : ℂ)⁻¹ * (∫ θ in α..α + 2 * π, v θ * (1 - z⁻¹ * cis θ)⁻¹)
-        - ∑ i ∈ Finset.range 1,
-          (2 * π : ℂ)⁻¹ * (z⁻¹ ^ i * ∫ θ in α..α + 2 * π, v θ * cis θ ^ i)) := by
-      simp only [Finset.sum_range_one, pow_zero, one_mul, mul_one, hC]
-      rw [← mul_sub, ← mul_neg, ← intervalIntegral.integral_sub _ hvint,
-        ← intervalIntegral.integral_neg]
-      · congr 1
-        refine intervalIntegral.integral_congr fun θ _ ↦ ?_
-        have hne : cis θ - z ≠ 0 := by
-          rw [sub_ne_zero]
-          rintro rfl
-          rw [norm_cis] at hz
-          exact lt_irrefl _ hz
-        have hne' : z - cis θ ≠ 0 := by
-          rw [sub_ne_zero]
-          exact (sub_ne_zero.1 hne).symm
-        have : (1 - z⁻¹ * cis θ)⁻¹ = z / (z - cis θ) := by
-          rw [inv_mul_eq_div, one_sub_div hz0, inv_div]
-        simp only [this]
-        field_simp
-        ring
-      · refine hvint.mul_continuousOn (Continuous.continuousOn ?_)
-        refine (continuous_const.sub (continuous_const.mul continuous_cis)).inv₀ fun θ h ↦ ?_
-        have h' : (1 : ℂ) - z⁻¹ * cis θ = 0 := h
-        have : ‖z⁻¹ * cis θ‖ = 1 := by rw [← sub_eq_zero.1 h', norm_one]
-        rw [norm_mul, norm_cis, mul_one] at this
-        exact hzi.ne this
-    have hx : ‖cis s / z‖ < 1 := by
-      rw [norm_div, norm_cis, one_div, ← norm_inv]
-      exact hzi
-    have h := (hasSum_nat_add_iff' 1).2 (hsum _ hx).hasSum
-    simp only [Finset.sum_range_one, pow_zero, mul_one] at h
-    have h2 := h.sub (hasSum_pi_single (0 : ℕ) (c / z))
-    have h3 : C z = (∑' n, a n * (cis s / z) ^ n) - a 0 - c / z := by
-      rw [hCz]
-      refine (h1'.neg.unique (h2.congr_fun fun n ↦ ?_))
-      rw [mul_left_comm, hW, div_pow, cis_pow, inv_pow]
-      match n with
-      | 0 =>
-        simp only [zero_add, hJ1, pow_one, Nat.cast_one, one_mul, Pi.single_eq_same]
-        ring
-      | n + 1 =>
-        rw [hJ2 (n + 1 + 1) (by omega), Pi.single_eq_of_ne (by omega)]
-        ring
     have h4 : c / (cis s / z) = c * cis (-s) * z := by
       rw [cis_neg_eq_inv]
       field_simp [cis_ne_zero s]
-    simp only [h3, laurentMap, h4]
+    simp only [hC, cauchy_density_of_one_lt_norm hw s α hz, laurentMap, h4]
     ring
 
 private lemma integral_cis_int (j : ℤ) :
@@ -425,7 +486,161 @@ private lemma integral_cis_int (j : ℤ) :
   push_cast at h1
   simp [h1]
 
-/-- The boundary values of a function which is continuous on the closed disc without the origin. -/
+/-- The Fourier integrals of `c / z + h z` on the circle of radius `r < 1`, when `h` is the sum
+of `∑ p_n z^n` in the disc. -/
+private lemma integral_circle_mul_cis {F h : ℂ → ℂ} {c : ℂ} {p : ℕ → ℂ}
+    (hh : DifferentiableOn ℂ h (ball 0 1)) (hFh : ∀ z ∈ ball (0 : ℂ) 1 \ {0}, F z = c / z + h z)
+    (hTay : ∀ z ∈ ball (0 : ℂ) 1, HasSum (fun n ↦ p n * z ^ n) (h z)) {r : ℝ}
+    (hr : r ∈ Ioo (0 : ℝ) 1) (k : ℤ) :
+    ∫ θ in (0 : ℝ)..2 * π, F (r * cis θ) * cis (k * θ)
+      = (if k = 1 then c / r * (2 * π) else 0)
+        + ∑' n : ℕ, if (n : ℤ) = -k then p n * r ^ n * (2 * π) else 0 := by
+  have hr0 : (r : ℂ) ≠ 0 := by exact_mod_cast hr.1.ne'
+  have hmem : ∀ θ, (r : ℂ) * cis θ ∈ ball (0 : ℂ) 1 \ {0} := by
+    intro θ
+    refine ⟨?_, mul_ne_zero hr0 (cis_ne_zero θ)⟩
+    rw [mem_ball_zero_iff, norm_mul, norm_cis, mul_one, Complex.norm_of_nonneg hr.1.le]
+    exact hr.2
+  have hck : Continuous fun θ : ℝ ↦ cis (k * θ) :=
+    continuous_cis.comp (continuous_const.mul continuous_id)
+  have hsumr : Summable fun n ↦ ‖p n‖ * r ^ n := by
+    have := (hTay r (by
+      rw [mem_ball_zero_iff, Complex.norm_of_nonneg hr.1.le]; exact hr.2)).summable.norm
+    refine this.congr fun n ↦ ?_
+    rw [norm_mul, norm_pow, Complex.norm_of_nonneg hr.1.le]
+  have hS : HasSum (fun n : ℕ ↦ ∫ θ in (0 : ℝ)..2 * π, p n * r ^ n * cis (((n : ℤ) + k) * θ))
+      (∫ θ in (0 : ℝ)..2 * π, h (r * cis θ) * cis (k * θ)) := by
+    refine intervalIntegral.hasSum_integral_of_dominated_convergence
+      (fun n _ ↦ ‖p n‖ * r ^ n) (fun n ↦ ?_) (fun n ↦ ?_) ?_ ?_ ?_
+    · exact (continuous_const.mul (continuous_cis.comp
+        (continuous_const.mul continuous_id))).aestronglyMeasurable
+    · refine ae_of_all _ fun θ _ ↦ le_of_eq ?_
+      rw [norm_mul, norm_mul, norm_cis, mul_one, norm_pow, Complex.norm_of_nonneg hr.1.le]
+    · exact ae_of_all _ fun _ _ ↦ hsumr
+    · exact intervalIntegrable_const
+    · refine ae_of_all _ fun θ _ ↦ ?_
+      refine ((hTay _ (hmem θ).1).mul_right (cis (k * θ))).congr_fun fun n ↦ ?_
+      have : cis (((n : ℤ) + k) * θ) = cis θ ^ n * cis (k * θ) := by
+        rw [cis_pow, ← cis_add]
+        congr 1
+        push_cast
+        ring
+      rw [this, mul_pow]
+      ring
+  have hhc : Continuous fun θ : ℝ ↦ h (r * cis θ) :=
+    hh.continuousOn.comp_continuous (continuous_const.mul continuous_cis) fun θ ↦ (hmem θ).1
+  have hsplit : ∀ θ : ℝ, F (r * cis θ) * cis (k * θ)
+      = c / r * cis (((k - 1 : ℤ)) * θ) + h (r * cis θ) * cis (k * θ) := by
+    intro θ
+    have : cis (((k - 1 : ℤ)) * θ) = cis (k * θ) / cis θ := by
+      rw [← cis_sub]
+      congr 1
+      push_cast
+      ring
+    rw [this, hFh _ (hmem θ)]
+    have := cis_ne_zero θ
+    field_simp
+  simp_rw [hsplit]
+  have hc1 : Continuous fun θ : ℝ ↦ c / r * cis (((k - 1 : ℤ)) * θ) :=
+    continuous_const.mul (continuous_cis.comp (continuous_const.mul continuous_id))
+  have hc2 : Continuous fun θ : ℝ ↦ h (r * cis θ) * cis (k * θ) := hhc.mul hck
+  rw [intervalIntegral.integral_add (hc1.intervalIntegrable _ _) (hc2.intervalIntegrable _ _),
+    intervalIntegral.integral_const_mul, integral_cis_int, ← hS.tsum_eq]
+  congr 1
+  · simp only [sub_eq_zero, mul_ite, mul_zero]
+  · refine tsum_congr fun n ↦ ?_
+    rw [intervalIntegral.integral_const_mul]
+    have e' : ∀ θ : ℝ, cis ((((n : ℤ) : ℝ) + k) * θ) = cis ((((n : ℤ) + k : ℤ) : ℝ) * θ) := by
+      intro θ
+      push_cast
+      ring_nf
+    simp_rw [e', integral_cis_int, add_eq_zero_iff_eq_neg, mul_ite, mul_zero]
+
+/-- The Fourier integrals of a function continuous up to the circle are the limits of those on the
+smaller circles. -/
+private lemma tendsto_integral_circle_mul_cis {F : ℂ → ℂ}
+    (hcont : ContinuousOn F (closedBall 0 1 \ {0})) (k : ℤ) :
+    Tendsto (fun r : ℝ ↦ ∫ θ in (0 : ℝ)..2 * π, F (r * cis θ) * cis (k * θ))
+      (𝓝[<] 1) (𝓝 (∫ θ in (0 : ℝ)..2 * π, F (cis θ) * cis (k * θ))) := by
+  set A : Set ℂ := closedBall 0 1 \ ball 0 (1 / 2)
+  have hAsub : A ⊆ closedBall 0 1 \ {0} := by
+    refine sdiff_subset_sdiff_right ?_
+    rintro x rfl
+    exact mem_ball_self (by norm_num)
+  have hAc : IsCompact A := (isCompact_closedBall _ _).diff isOpen_ball
+  obtain ⟨M, hM⟩ := hAc.exists_bound_of_continuousOn (hcont.mono hAsub)
+  have hmem : ∀ r ∈ Ioo (1 / 2 : ℝ) 1, ∀ θ, (r : ℂ) * cis θ ∈ A := by
+    intro r hr θ
+    have hn : ‖(r : ℂ) * cis θ‖ = r := by
+      rw [norm_mul, norm_cis, mul_one, Complex.norm_of_nonneg (by linarith [hr.1])]
+    refine ⟨mem_closedBall_zero_iff.2 (hn.le.trans hr.2.le), fun h' ↦ ?_⟩
+    rw [mem_ball_zero_iff, hn] at h'
+    exact lt_asymm h' hr.1
+  have hev : ∀ᶠ r : ℝ in 𝓝[<] 1, r ∈ Ioo (1 / 2 : ℝ) 1 := Ioo_mem_nhdsLT (by norm_num)
+  have hck : Continuous fun θ : ℝ ↦ cis (k * θ) :=
+    continuous_cis.comp (continuous_const.mul continuous_id)
+  refine intervalIntegral.tendsto_integral_filter_of_dominated_convergence (fun _ ↦ M) ?_ ?_
+    intervalIntegrable_const (ae_of_all _ fun θ _ ↦ ?_)
+  · filter_upwards [hev] with r hr
+    exact (((hcont.mono hAsub).comp_continuous (continuous_const.mul continuous_cis)
+      (hmem r hr)).mul hck).aestronglyMeasurable
+  · filter_upwards [hev] with r hr
+    refine ae_of_all _ fun θ _ ↦ ?_
+    rw [norm_mul, norm_cis, mul_one]
+    exact hM _ (hmem r hr θ)
+  · refine Tendsto.mul_const _ ?_
+    have h1 : cis θ ∈ closedBall (0 : ℂ) 1 \ {0} :=
+      ⟨mem_closedBall_zero_iff.2 (norm_cis θ).le, cis_ne_zero θ⟩
+    refine (hcont _ h1).tendsto.comp (tendsto_nhdsWithin_iff.2 ⟨?_, ?_⟩)
+    · have : Tendsto (fun r : ℝ ↦ (r : ℂ) * cis θ) (𝓝 1) (𝓝 (((1 : ℝ) : ℂ) * cis θ)) :=
+        (Complex.continuous_ofReal.tendsto 1).mul_const _
+      rw [Complex.ofReal_one, one_mul] at this
+      exact this.mono_left nhdsWithin_le_nhds
+    · filter_upwards [hev] with r hr
+      exact hAsub (hmem r hr θ)
+
+/-- The Fourier integrals of the boundary values of `c / z + ∑ p_n z^n`. -/
+private lemma integral_boundary_mul_cis {F h : ℂ → ℂ} {c : ℂ} {p : ℕ → ℂ}
+    (hh : DifferentiableOn ℂ h (ball 0 1)) (hFh : ∀ z ∈ ball (0 : ℂ) 1 \ {0}, F z = c / z + h z)
+    (hTay : ∀ z ∈ ball (0 : ℂ) 1, HasSum (fun n ↦ p n * z ^ n) (h z))
+    (hcont : ContinuousOn F (closedBall 0 1 \ {0})) (k : ℤ) :
+    ∫ θ in (0 : ℝ)..2 * π, F (cis θ) * cis (k * θ)
+      = (if k = 1 then c * (2 * π) else 0)
+        + ∑' n : ℕ, if (n : ℤ) = -k then p n * (2 * π) else 0 := by
+  refine tendsto_nhds_unique (tendsto_integral_circle_mul_cis hcont k) ?_
+  have hof : Tendsto (fun r : ℝ ↦ (r : ℂ)) (𝓝[<] 1) (𝓝 1) := by
+    have := (Complex.continuous_ofReal.tendsto 1).mono_left
+      (nhdsWithin_le_nhds (s := Iio (1 : ℝ)))
+    simpa using this
+  have hev : ∀ᶠ r : ℝ in 𝓝[<] 1, r ∈ Ioo (0 : ℝ) 1 := Ioo_mem_nhdsLT (by norm_num)
+  refine Tendsto.congr' (f₁ := fun r : ℝ ↦ (if k = 1 then c / r * (2 * π) else 0)
+    + ∑' n : ℕ, if (n : ℤ) = -k then p n * r ^ n * (2 * π) else 0) ?_ ?_
+  · filter_upwards [hev] with r h'
+    exact (integral_circle_mul_cis hh hFh hTay h' k).symm
+  refine Tendsto.add ?_ ?_
+  · split_ifs
+    · have := ((tendsto_const_nhds (x := c)).div hof one_ne_zero).mul_const (2 * π : ℂ)
+      rwa [div_one] at this
+    · exact tendsto_const_nhds
+  · -- the series has at most one term
+    have hone : ∀ f : ℕ → ℂ, (∑' n : ℕ, if (n : ℤ) = -k then f n else 0)
+        = if k ≤ 0 then f (-k).toNat else 0 := by
+      intro f
+      split_ifs with hk
+      · rw [tsum_eq_single (-k).toNat]
+        · rw [ite_eq_left (by omega)]
+        · intro n hn
+          rw [ite_eq_right (by omega)]
+      · have : ∀ n : ℕ, (n : ℤ) ≠ -k := fun n ↦ by omega
+        simp [this]
+    simp only [hone]
+    split_ifs
+    · have := (((hof.pow (-k).toNat).const_mul (p (-k).toNat)).mul_const (2 * π : ℂ))
+      rwa [one_pow, mul_one] at this
+    · exact tendsto_const_nhds
+
+/-- A function with a simple pole which is continuous on the closed disc without the origin has
+boundary values with the Fourier series given by its Laurent expansion. -/
 theorem hasBoundaryCoeff_of_continuousOn {F : ℂ → ℂ} {c : ℂ} (hF : HasSimplePole F c)
     (hcont : ContinuousOn F (closedBall 0 1 \ {0})) :
     ∃ a, HasBoundaryCoeff (fun θ ↦ F (cis θ)) c a ∧
@@ -439,147 +654,7 @@ theorem hasBoundaryCoeff_of_continuousOn {F : ℂ → ℂ} {c : ℂ} (hF : HasSi
     simp only [hp, sub_zero, smul_eq_mul]
     ring
   have h2π : (2 * π : ℂ) ≠ 0 := by exact_mod_cast Real.two_pi_pos.ne'
-  -- the coefficients on the circle of radius `r`
-  have hr : ∀ r ∈ Ioo (0 : ℝ) 1, ∀ k : ℤ,
-      ∫ θ in (0 : ℝ)..2 * π, F (r * cis θ) * cis (k * θ)
-        = (if k = 1 then c / r * (2 * π) else 0)
-          + ∑' n : ℕ, if (n : ℤ) = -k then p n * r ^ n * (2 * π) else 0 := by
-    intro r hr k
-    have hr0 : (r : ℂ) ≠ 0 := by exact_mod_cast hr.1.ne'
-    have hmem : ∀ θ, (r : ℂ) * cis θ ∈ ball (0 : ℂ) 1 \ {0} := by
-      intro θ
-      refine ⟨?_, mul_ne_zero hr0 (cis_ne_zero θ)⟩
-      rw [mem_ball_zero_iff, norm_mul, norm_cis, mul_one, Complex.norm_of_nonneg hr.1.le]
-      exact hr.2
-    have hck : Continuous fun θ : ℝ ↦ cis (k * θ) :=
-      continuous_cis.comp (continuous_const.mul continuous_id)
-    have hsumr : Summable fun n ↦ ‖p n‖ * r ^ n := by
-      have := (hTay r (by
-        rw [mem_ball_zero_iff, Complex.norm_of_nonneg hr.1.le]; exact hr.2)).summable.norm
-      refine this.congr fun n ↦ ?_
-      rw [norm_mul, norm_pow, Complex.norm_of_nonneg hr.1.le]
-    have hS : HasSum (fun n : ℕ ↦ ∫ θ in (0 : ℝ)..2 * π, p n * r ^ n * cis (((n : ℤ) + k) * θ))
-        (∫ θ in (0 : ℝ)..2 * π, h (r * cis θ) * cis (k * θ)) := by
-      refine intervalIntegral.hasSum_integral_of_dominated_convergence
-        (fun n _ ↦ ‖p n‖ * r ^ n) (fun n ↦ ?_) (fun n ↦ ?_) ?_ ?_ ?_
-      · exact (continuous_const.mul (continuous_cis.comp
-          (continuous_const.mul continuous_id))).aestronglyMeasurable
-      · refine ae_of_all _ fun θ _ ↦ le_of_eq ?_
-        rw [norm_mul, norm_mul, norm_cis, mul_one, norm_pow, Complex.norm_of_nonneg hr.1.le]
-      · exact ae_of_all _ fun _ _ ↦ hsumr
-      · exact intervalIntegrable_const
-      · refine ae_of_all _ fun θ _ ↦ ?_
-        refine ((hTay _ (hmem θ).1).mul_right (cis (k * θ))).congr_fun fun n ↦ ?_
-        have : cis (((n : ℤ) + k) * θ) = cis θ ^ n * cis (k * θ) := by
-          rw [cis_pow, ← cis_add]
-          congr 1
-          push_cast
-          ring
-        rw [this, mul_pow]
-        ring
-    have hhc : Continuous fun θ : ℝ ↦ h (r * cis θ) :=
-      hh.continuousOn.comp_continuous (continuous_const.mul continuous_cis) fun θ ↦ (hmem θ).1
-    have hsplit : ∀ θ : ℝ, F (r * cis θ) * cis (k * θ)
-        = c / r * cis (((k - 1 : ℤ)) * θ) + h (r * cis θ) * cis (k * θ) := by
-      intro θ
-      have : cis (((k - 1 : ℤ)) * θ) = cis (k * θ) / cis θ := by
-        rw [← cis_sub]
-        congr 1
-        push_cast
-        ring
-      rw [this, hFh _ (hmem θ)]
-      have := cis_ne_zero θ
-      field_simp
-    simp_rw [hsplit]
-    have hc1 : Continuous fun θ : ℝ ↦ c / r * cis (((k - 1 : ℤ)) * θ) :=
-      continuous_const.mul (continuous_cis.comp (continuous_const.mul continuous_id))
-    have hc2 : Continuous fun θ : ℝ ↦ h (r * cis θ) * cis (k * θ) := hhc.mul hck
-    rw [intervalIntegral.integral_add (hc1.intervalIntegrable _ _) (hc2.intervalIntegrable _ _),
-      intervalIntegral.integral_const_mul, integral_cis_int, ← hS.tsum_eq]
-    congr 1
-    · simp only [sub_eq_zero, mul_ite, mul_zero]
-    · refine tsum_congr fun n ↦ ?_
-      rw [intervalIntegral.integral_const_mul]
-      have e' : ∀ θ : ℝ, cis ((((n : ℤ) : ℝ) + k) * θ) = cis ((((n : ℤ) + k : ℤ) : ℝ) * θ) := by
-        intro θ
-        push_cast
-        ring_nf
-      simp_rw [e', integral_cis_int, add_eq_zero_iff_eq_neg, mul_ite, mul_zero]
-  -- letting `r` tend to `1`
-  have hlim : ∀ k : ℤ, Tendsto (fun r : ℝ ↦ ∫ θ in (0 : ℝ)..2 * π, F (r * cis θ) * cis (k * θ))
-      (𝓝[<] 1) (𝓝 (∫ θ in (0 : ℝ)..2 * π, F (cis θ) * cis (k * θ))) := by
-    intro k
-    set A : Set ℂ := closedBall 0 1 \ ball 0 (1 / 2)
-    have hAsub : A ⊆ closedBall 0 1 \ {0} := by
-      refine sdiff_subset_sdiff_right ?_
-      rintro x rfl
-      exact mem_ball_self (by norm_num)
-    have hAc : IsCompact A := (isCompact_closedBall _ _).diff isOpen_ball
-    obtain ⟨M, hM⟩ := hAc.exists_bound_of_continuousOn (hcont.mono hAsub)
-    have hmem : ∀ r ∈ Ioo (1 / 2 : ℝ) 1, ∀ θ, (r : ℂ) * cis θ ∈ A := by
-      intro r hr θ
-      have hn : ‖(r : ℂ) * cis θ‖ = r := by
-        rw [norm_mul, norm_cis, mul_one, Complex.norm_of_nonneg (by linarith [hr.1])]
-      refine ⟨mem_closedBall_zero_iff.2 (hn.le.trans hr.2.le), fun h' ↦ ?_⟩
-      rw [mem_ball_zero_iff, hn] at h'
-      exact lt_asymm h' hr.1
-    have hev : ∀ᶠ r : ℝ in 𝓝[<] 1, r ∈ Ioo (1 / 2 : ℝ) 1 := Ioo_mem_nhdsLT (by norm_num)
-    have hck : Continuous fun θ : ℝ ↦ cis (k * θ) :=
-      continuous_cis.comp (continuous_const.mul continuous_id)
-    refine intervalIntegral.tendsto_integral_filter_of_dominated_convergence (fun _ ↦ M) ?_ ?_
-      intervalIntegrable_const (ae_of_all _ fun θ _ ↦ ?_)
-    · filter_upwards [hev] with r hr
-      exact (((hcont.mono hAsub).comp_continuous (continuous_const.mul continuous_cis)
-        (hmem r hr)).mul hck).aestronglyMeasurable
-    · filter_upwards [hev] with r hr
-      refine ae_of_all _ fun θ _ ↦ ?_
-      rw [norm_mul, norm_cis, mul_one]
-      exact hM _ (hmem r hr θ)
-    · refine Tendsto.mul_const _ ?_
-      have h1 : cis θ ∈ closedBall (0 : ℂ) 1 \ {0} :=
-        ⟨mem_closedBall_zero_iff.2 (norm_cis θ).le, cis_ne_zero θ⟩
-      refine (hcont _ h1).tendsto.comp (tendsto_nhdsWithin_iff.2 ⟨?_, ?_⟩)
-      · have : Tendsto (fun r : ℝ ↦ (r : ℂ) * cis θ) (𝓝 1) (𝓝 (((1 : ℝ) : ℂ) * cis θ)) :=
-          (Complex.continuous_ofReal.tendsto 1).mul_const _
-        rw [Complex.ofReal_one, one_mul] at this
-        exact this.mono_left nhdsWithin_le_nhds
-      · filter_upwards [hev] with r hr
-        exact hAsub (hmem r hr θ)
-  have hcoeff : ∀ k : ℤ, ∫ θ in (0 : ℝ)..2 * π, F (cis θ) * cis (k * θ)
-      = (if k = 1 then c * (2 * π) else 0)
-        + ∑' n : ℕ, if (n : ℤ) = -k then p n * (2 * π) else 0 := by
-    intro k
-    refine tendsto_nhds_unique (hlim k) ?_
-    have hof : Tendsto (fun r : ℝ ↦ (r : ℂ)) (𝓝[<] 1) (𝓝 1) := by
-      have := (Complex.continuous_ofReal.tendsto 1).mono_left
-        (nhdsWithin_le_nhds (s := Iio (1 : ℝ)))
-      simpa using this
-    have hev : ∀ᶠ r : ℝ in 𝓝[<] 1, r ∈ Ioo (0 : ℝ) 1 := Ioo_mem_nhdsLT (by norm_num)
-    refine Tendsto.congr' (f₁ := fun r : ℝ ↦ (if k = 1 then c / r * (2 * π) else 0)
-      + ∑' n : ℕ, if (n : ℤ) = -k then p n * r ^ n * (2 * π) else 0) ?_ ?_
-    · filter_upwards [hev] with r h'
-      exact (hr r h' k).symm
-    refine Tendsto.add ?_ ?_
-    · split_ifs
-      · have := ((tendsto_const_nhds (x := c)).div hof one_ne_zero).mul_const (2 * π : ℂ)
-        rwa [div_one] at this
-      · exact tendsto_const_nhds
-    · -- the series has at most one term
-      have hone : ∀ f : ℕ → ℂ, (∑' n : ℕ, if (n : ℤ) = -k then f n else 0)
-          = if k ≤ 0 then f (-k).toNat else 0 := by
-        intro f
-        split_ifs with hk
-        · rw [tsum_eq_single (-k).toNat]
-          · rw [ite_eq_left (by omega)]
-          · intro n hn
-            rw [ite_eq_right (by omega)]
-        · have : ∀ n : ℕ, (n : ℤ) ≠ -k := fun n ↦ by omega
-          simp [this]
-      simp only [hone]
-      split_ifs
-      · have := (((hof.pow (-k).toNat).const_mul (p (-k).toNat)).mul_const (2 * π : ℂ))
-        rwa [one_pow, mul_one] at this
-      · exact tendsto_const_nhds
+  have hcoeff := integral_boundary_mul_cis hh hFh hTay hcont
   have hcoeffp : ∀ m : ℕ, (2 * π : ℂ)⁻¹ * ∫ θ in (0 : ℝ)..2 * π, F (cis θ) * cis (-(m * θ))
       = p m := by
     intro m
@@ -629,12 +704,6 @@ theorem exists_crossing_of_continuousOn {F : ℂ → ℂ} {c : ℂ} (hF : HasSim
     (ae_of_all _ fun θ hθ ↦ hglue θ hθ)
   have hGc : ∀ z ∈ crossingDomain α β, ContinuousAt G z := fun z hz ↦
     (hG.continuousOn).continuousAt ((isOpen_crossingDomain α β).mem_nhds hz)
-  have hrad : ∀ (z : ℂ) (l : Filter ℝ), l ≤ 𝓝 1 → Tendsto (fun r : ℝ ↦ (r : ℂ) * z) l (𝓝 z) := by
-    intro z l hl
-    have : Tendsto (fun r : ℝ ↦ (r : ℂ) * z) (𝓝 1) (𝓝 (((1 : ℝ) : ℂ) * z)) :=
-      (Complex.continuous_ofReal.tendsto 1).mul_const _
-    rw [Complex.ofReal_one, one_mul] at this
-    exact this.mono_left hl
   have hin' : ∀ z ∈ closedBall (0 : ℂ) 1 ∩ crossingDomain α β, G z = F z := by
     rintro z ⟨hz1, hz⟩
     have hz0 : z ≠ 0 := hz.1
@@ -644,10 +713,11 @@ theorem exists_crossing_of_continuousOn {F : ℂ → ℂ} {c : ℂ} (hF : HasSim
       rw [mem_closedBall_zero_iff] at hz1
       rw [mem_ball_zero_iff, norm_mul, Complex.norm_of_nonneg hr.1.le]
       exact (mul_le_of_le_one_right hr.1.le hz1).trans_lt hr.2
-    have h1 := (hGc z hz).tendsto.comp (hrad z (𝓝[<] 1) nhdsWithin_le_nhds)
+    have h1 := (hGc z hz).tendsto.comp
+      (tendsto_ofReal_mul z (l := 𝓝[<] 1) nhdsWithin_le_nhds)
     have h2 : Tendsto (fun r : ℝ ↦ F (r * z)) (𝓝[<] 1) (𝓝 (F z)) := by
       refine (hcont z ⟨hz1, hz0⟩).tendsto.comp (tendsto_nhdsWithin_iff.2
-        ⟨hrad z _ nhdsWithin_le_nhds, ?_⟩)
+        ⟨tendsto_ofReal_mul z nhdsWithin_le_nhds, ?_⟩)
       filter_upwards [hev] with r hr
       exact ⟨ball_subset_closedBall hr.1, hr.2⟩
     refine tendsto_nhds_unique h1 (h2.congr' ?_)
@@ -668,13 +738,14 @@ theorem exists_crossing_of_continuousOn {F : ℂ → ℂ} {c : ℂ} (hF : HasSim
   have hev : ∀ᶠ r : ℝ in 𝓝[>] 1, 1 < ‖(r : ℂ) * z‖ := by
     filter_upwards [self_mem_nhdsWithin] with r (hr : 1 < r)
     rwa [norm_mul, Complex.norm_of_nonneg (zero_le_one.trans hr.le), ← h, mul_one]
-  have h1 := (hGc z hz).tendsto.comp (hrad z (𝓝[>] 1) nhdsWithin_le_nhds)
+  have h1 := (hGc z hz).tendsto.comp
+      (tendsto_ofReal_mul z (l := 𝓝[>] 1) nhdsWithin_le_nhds)
   have h2 : Tendsto (fun r : ℝ ↦ F (cis s / (r * z))) (𝓝[>] 1) (𝓝 (F (cis s / z))) := by
     have hmem' : cis s / z ∈ closedBall (0 : ℂ) 1 \ {0} := by
       refine ⟨?_, div_ne_zero (cis_ne_zero s) hz0⟩
       rw [mem_closedBall_zero_iff, norm_div, norm_cis, ← h, div_one]
     refine (hcont _ hmem').tendsto.comp (tendsto_nhdsWithin_iff.2 ⟨?_, ?_⟩)
-    · exact tendsto_const_nhds.div (hrad z _ nhdsWithin_le_nhds) hz0
+    · exact tendsto_const_nhds.div (tendsto_ofReal_mul z nhdsWithin_le_nhds) hz0
     · filter_upwards [hev] with r hr
       exact ⟨ball_subset_closedBall (hmem _ hr).1, (hmem _ hr).2⟩
   refine tendsto_nhds_unique h1 (h2.congr' ?_)
