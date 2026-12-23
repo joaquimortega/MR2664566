@@ -406,13 +406,13 @@ private lemma abs_integral_gridTime_sub_le (hB : IsPlanarBrownianMotion B P) {f 
 that almost surely either `S` is the first time at which `x + B` is in `K`, or `S = t` and the path
 does not meet `K` before the time `t`, and such that `E (f (x + B_S) - 2 λ S) = f x` for every
 bounded continuous `f` for which `z ↦ f (y + z) - f y - λ ‖z‖²` has integral zero over the discs
-`|z| < ρ` with `B(y, ρ)` outside `K`. -/
+`|z| < ρ` with the closed disc `|z - y| ≤ ρ` outside `K`. -/
 theorem exists_stopping_drift (hB : IsPlanarBrownianMotion B P) {K : Set ℂ} (hK : IsClosed K)
     (x : ℂ) (t : ℝ≥0) :
     ∃ S : Ω → ℝ≥0, AEMeasurable S P ∧ AEMeasurable (fun ω ↦ B (S ω) ω) P ∧ (∀ ω, S ω ≤ t) ∧
       (∀ᵐ ω ∂P, (∀ s < S ω, x + B s ω ∉ K) ∧ (x + B (S ω) ω ∈ K ∨ S ω = t)) ∧
       ∀ (f : ℂ → ℝ) (lam : ℝ), Continuous f → (∃ M, ∀ y, |f y| ≤ M) → 0 ≤ lam →
-        (∀ (y : ℂ) (ρ : ℝ), 0 < ρ → ball y ρ ⊆ Kᶜ →
+        (∀ (y : ℂ) (ρ : ℝ), 0 < ρ → closedBall y ρ ⊆ Kᶜ →
           ∫ z in ball 0 ρ, (f (y + z) - f y - lam * ‖z‖ ^ 2) = 0) →
         ∫ ω, (f (x + B (S ω) ω) - 2 * lam * (S ω : ℝ)) ∂P = f x := by
   have := hB.isProbabilityMeasure
@@ -486,7 +486,7 @@ theorem exists_stopping_drift (hB : IsPlanarBrownianMotion B P) {K : Set ℂ} (h
       (E := A * ((t / 2 ^ m : ℝ≥0) : ℝ) ^ 2) hf hM ht (by positivity) m
       fun y hy s ↦ ?_).trans_eq ?_
     · exact hC hB hf hM hη hlam
-        (fun ρ hρ hρη ↦ hloc y ρ hρ ((ball_subset_ball hρη.le).trans hy)) s _
+        (fun ρ hρ hρη ↦ hloc y ρ hρ ((closedBall_subset_ball hρη).trans hy)) s _
     have h2 : (2 : ℝ) ^ m * (1 / 2) ^ m = 1 := by
       rw [← mul_pow, mul_one_div_cancel two_ne_zero, one_pow]
     have h3 : (t : ℝ) / 2 ^ m = t * (1 / 2) ^ m := by rw [div_pow, one_pow, mul_one_div]
