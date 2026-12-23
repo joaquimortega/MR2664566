@@ -466,6 +466,43 @@ theorem exists_crossing {w : ℝ → ℂ} {c : ℂ} {a : ℕ → ℂ} (hw : HasB
     simp only [hC, cauchy_density_of_one_lt_norm hw s α hz, laurentMap, h4]
     ring
 
+namespace HasSimplePole
+
+variable {F : ℂ → ℂ} {c : ℂ}
+
+/-- A function with a simple pole at the origin is analytic on the punctured disc. -/
+lemma analyticAt (h : HasSimplePole F c) {z : ℂ} (h0 : z ≠ 0) (h1 : ‖z‖ < 1) :
+    AnalyticAt ℂ F z := by
+  obtain ⟨_, f, hf, hF⟩ := h
+  have hd : DifferentiableOn ℂ (fun z ↦ c / z + f z) (ball 0 1 \ {0}) :=
+    ((differentiableOn_const c).div differentiableOn_id
+      fun z (hz : z ∈ ball (0 : ℂ) 1 \ {0}) ↦ hz.2).add
+      (hf.mono sdiff_subset)
+  have ho : IsOpen (ball (0 : ℂ) 1 \ {0}) := isOpen_ball.sdiff isClosed_singleton
+  exact (hd.congr hF).analyticAt (ho.mem_nhds ⟨mem_ball_zero_iff.2 h1, h0⟩)
+
+/-- A function with a simple pole at the origin is not constant near any point of the punctured
+disc. -/
+lemma not_eventually_const (h : HasSimplePole F c) {z : ℂ} (h0 : z ≠ 0) (h1 : ‖z‖ < 1)
+    (a : ℂ) : ¬ ∀ᶠ x in 𝓝 z, F x = a := by
+  intro hc
+  obtain ⟨hc0, f, hf, hF⟩ := h
+  have hA : AnalyticOnNhd ℂ (fun x ↦ c + x * f x) (ball 0 1) :=
+    ((differentiableOn_const c).add (differentiableOn_id.mul hf)).analyticOnNhd isOpen_ball
+  have hB : AnalyticOnNhd ℂ (fun x : ℂ ↦ x * a) (ball 0 1) :=
+    (differentiableOn_id.mul_const a).analyticOnNhd isOpen_ball
+  have hz : z ∈ ball (0 : ℂ) 1 := mem_ball_zero_iff.2 h1
+  have he : (fun x ↦ c + x * f x) =ᶠ[𝓝 z] fun x ↦ x * a := by
+    filter_upwards [hc, isOpen_ball.mem_nhds hz, isOpen_ne.mem_nhds h0] with x h2 h3 h4
+    have h5 := hF x ⟨h3, h4⟩
+    rw [h2] at h5
+    rw [h5, mul_add, mul_div_cancel₀ _ h4]
+  have := hA.eqOn_of_preconnected_of_eventuallyEq hB (convex_ball 0 1).isPreconnected hz he
+    (mem_ball_self one_pos)
+  exact hc0 (by simpa using this)
+
+end HasSimplePole
+
 private lemma integral_cis_int (j : ℤ) :
     ∫ θ in (0 : ℝ)..2 * π, cis (j * θ) = if j = 0 then (2 * π : ℂ) else 0 := by
   split_ifs with hj
