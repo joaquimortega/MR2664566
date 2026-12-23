@@ -12,6 +12,7 @@ public import PolyaTchebotarev.Applications.TestFunction
 public import PolyaTchebotarev.Extremal.Continuity
 public import PolyaTchebotarev.Extremal.Equation
 public import PolyaTchebotarev.Extremal.Trajectories
+public import PolyaTchebotarev.Final.Extremal
 public import PolyaTchebotarev.Final.Welding
 
 /-!
@@ -87,7 +88,8 @@ theorem logCapacity_eq_conformalRadius {K : Set ℂ} (hK : IsContinuum K) (hn : 
       DifferentiableOn ℂ g Kᶜ → BijOn g Kᶜ {w | S < ‖w‖} → 0 < R → 0 < S →
       Tendsto (fun z ↦ f z - z) (Bornology.cobounded ℂ) (𝓝 c₀) →
       Tendsto (fun z ↦ g z - z) (Bornology.cobounded ℂ) (𝓝 c₁) → R = S ∧ EqOn f g Kᶜ := by
-  sorry
+  obtain ⟨h1, h2⟩ := logCapacity_eq_conformalRadius_aux hK hn hc
+  exact ⟨h1, logCapacity_pos hK hn, h2⟩
 
 /-- **Equivalence of Problems 1 and 2.** `f` is a solution of Problem 2 for `a₁, …, a_m` if and only
 if the complement of the image of `1 / f` is a solution of Problem 1 for `0, 1/a₁, …, 1/a_m`; and
@@ -97,17 +99,19 @@ theorem isExtremalMap_iff_isExtremalContinuum {E : Set ℂ} (hne : E.Nonempty)
     (IsExtremalMap E f ↔
       IsExtremalContinuum (insert 0 (Inv.inv '' E)) (omitted fun z ↦ (f z)⁻¹)) ∧
     logCapacity (omitted fun z ↦ (f z)⁻¹) = ‖deriv f 0‖⁻¹ := by
-  sorry
+  refine ⟨isExtremalMap_iff_aux hne hf, ?_⟩
+  rw [hf.isExteriorMap_inv.1.logCapacity_omitted, norm_inv]
 
 /-- **Problem 1 has exactly one solution.** -/
 theorem existsUnique_isExtremalContinuum {E : Set ℂ} (hE : E.Finite) (hne : E.Nonempty) :
     ∃! K, IsExtremalContinuum E K := by
-  sorry
+  obtain ⟨K, hK⟩ := exists_isExtremalContinuum hE hne
+  exact ⟨K, hK, fun L hL ↦ IsExtremalContinuum.unique hE hne hL hK⟩
 
 /-- **Theorem 1.1 (Laurentiev), existence.** -/
 theorem exists_isExtremalMap {E : Set ℂ} (hE : E.Finite) (hne : E.Nonempty) (h0 : (0 : ℂ) ∉ E) :
     ∃ f, IsExtremalMap E f := by
-  sorry
+  exact exists_isExtremalMap_aux hE hne h0
 
 /-- **Theorem 1.1 (Laurentiev), uniqueness.** The extremal map is unique up to a rotation of the
 disc; in particular the extremal domain is unique. -/
@@ -115,7 +119,8 @@ theorem isExtremalMap_unique {E : Set ℂ} (hE : E.Finite) (hne : E.Nonempty)
     {f g : ℂ → ℂ} (hf : IsExtremalMap E f) (hg : IsExtremalMap E g) :
     (∃ u : ℂ, ‖u‖ = 1 ∧ ∀ z ∈ ball (0 : ℂ) 1, g z = f (u * z)) ∧
       g '' ball 0 1 = f '' ball 0 1 := by
-  sorry
+  obtain ⟨u, hu, h⟩ := hf.exists_rotation hE hne hg
+  exact ⟨⟨u, hu, h⟩, image_ball_of_rotation hu h⟩
 
 /-- **Theorem 1.1 (Laurentiev), structure of the extremal domain.** Let `f` be an extremal map and
 `Ω` its image. Then `f` is the welding map of a properly nested partition `P`; that is, `f` extends
@@ -135,7 +140,8 @@ theorem IsExtremalMap.structure {E : Set ℂ} (hE : E.Finite) (hne : E.Nonempty)
       (∀ j, fb (P.node j) = OnePoint.infty ∨ (∃ a ∈ E, fb (P.node j) = (a : OnePoint ℂ)) ∨
         3 ≤ {i | fb (P.node i) = fb (P.node j)}.ncard) ∧
       ∀ ζ ∈ P.leafPoints, fb ζ = OnePoint.infty ∨ ∃ a ∈ E, fb ζ = (a : OnePoint ℂ) := by
-  sorry
+  obtain ⟨n, P, fb, hw, hinf, hrest⟩ := hf.exists_isWelding hE hne
+  exact ⟨n, P, fb, hw, hw.compl_image.1, hw.compl_image.2, hw.hasAnalyticArcs hinf, hinf, hrest⟩
 
 /-- **Theorem 1.1 (Laurentiev), characterization.** A competitor `f` is extremal if and only if it
 is the welding map of a properly nested partition whose leaves are sent to points of `E` or to
@@ -145,7 +151,9 @@ theorem isExtremalMap_iff_isWelding {E : Set ℂ} (hE : E.Finite) (hne : E.Nonem
     IsExtremalMap E f ↔ ∃ (n : ℕ) (P : NestedPartition n) (fb : ℂ → OnePoint ℂ),
       IsWelding P f fb ∧
         ∀ ζ ∈ P.leafPoints, fb ζ = OnePoint.infty ∨ ∃ a ∈ E, fb ζ = (a : OnePoint ℂ) := by
-  sorry
+  refine ⟨fun h ↦ ?_, fun ⟨_, _, _, hw, hl⟩ ↦ hw.isExtremalMap_of_leafPoints hne hf hl⟩
+  obtain ⟨n, P, fb, hw, -, -, -, hl⟩ := h.exists_isWelding hE hne
+  exact ⟨n, P, fb, hw, hl⟩
 
 /-- **Remark 2.4.** The welding map of every properly nested partition is a solution of Problem 2,
 for the set of the finite images of the leaves. (By Theorem 1.1 all the solutions are of this form.)
@@ -153,7 +161,7 @@ for the set of the finite images of the leaves. (By Theorem 1.1 all the solution
 theorem IsWelding.isExtremalMap {P : NestedPartition n} {f : ℂ → ℂ} {fb : ℂ → OnePoint ℂ}
     (h : IsWelding P f fb) (h0 : f 0 = 0) :
     IsExtremalMap {a : ℂ | ∃ ζ ∈ P.leafPoints, fb ζ = (a : OnePoint ℂ)} f := by
-  sorry
+  exact h.isExtremalMap_leafValues h0
 
 /-- **Remark 2.4, uniqueness of the partition.** The involution of the circle is determined by the
 map: two partitions with the same welding map have the same involution, at the points that are not
