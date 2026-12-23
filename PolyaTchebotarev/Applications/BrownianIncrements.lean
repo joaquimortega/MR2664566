@@ -14,7 +14,8 @@ import TauCeti.Analysis.InnerProductSpace.Harmonic.MeanValue.Basic
 Elementary facts about `IsPlanarBrownianMotion`: measurability, continuity of the paths,
 independence of the increments, and the local estimate
 `exists_abs_integral_increment_sub_le` for a function whose increments near the starting point have
-the mean value of `λ ‖z‖²`.
+the mean value of `λ ‖z‖²`. They are used for Lemma 5.3 of the paper; see
+`blueprint/M25_ExitTime.md`.
 
 Adapted from `UnavoidableBalls/BrownianIncrements.lean` of the formalization of the paper
 MR2297888 (license Apache-2.0, same author): transferred from `ℝᵈ` to `ℂ`, and the harmonic case
@@ -22,9 +23,9 @@ MR2297888 (license Apache-2.0, same author): transferred from `ℝᵈ` to `ℂ`,
 
 ## Implementation notes
 
-* The local estimate uses the layer-cake route: the integrals of `z ↦ f (y + z) - f y - λ ‖z‖²`
-  over the balls vanish, and this is integrated over the super-level sets of the Gaussian density,
-  at the radius `η / 2`.
+The local estimate uses the layer-cake formula: the integrals of `z ↦ f (y + z) - f y - λ ‖z‖²`
+over the balls vanish, and this is integrated over the super-level sets of the Gaussian density. The
+rest of the expectation, outside the ball of radius `η / 2`, is bounded by the fourth moment.
 -/
 
 @[expose] public noncomputable section
@@ -335,6 +336,23 @@ private lemma integral_norm_increment_pow_four_le (hB : IsPlanarBrownianMotion B
   rw [integral_const_mul, integral_add (key h1).1 (key h2).1, (key h1).2, (key h2).2]
   ring
 
+/-- If the integrals of `h` over all balls centred at the origin with radius at most `r` vanish,
+then the part of `E h(B (s + δ) - B s)` coming from `B(0, r)` vanishes. -/
+private lemma integral_indicator_ball_increment_eq_zero (hB : IsPlanarBrownianMotion B P)
+    (s : ℝ≥0) {δ : ℝ≥0} (hδ : δ ≠ 0) {h : ℂ → ℝ} (hh : Continuous h) {r : ℝ} (hr : 0 < r)
+    (h0 : ∀ ρ, 0 < ρ → ρ ≤ r → ∫ z in ball 0 ρ, h z = 0) :
+    ∫ ω, (ball 0 r).indicator h (B (s + δ) ω - B s ω) ∂P = 0 := by
+  rw [integral_increment_eq hB s hδ (hh.measurable.indicator measurableSet_ball)]
+  have hδ0 : (0 : ℝ) < δ := NNReal.coe_pos.2 (pos_iff_ne_zero.2 hδ)
+  have h1 := setIntegral_ball_gaussian_mul_eq_zero hh hr
+    (c := (Real.sqrt (2 * Real.pi * δ))⁻¹ ^ 2) (v := δ)
+    (pow_pos (inv_pos.2 (Real.sqrt_pos.2 (by positivity))) 2) hδ0
+    h0
+  rw [← integral_indicator measurableSet_ball] at h1
+  refine (integral_congr_ae (ae_of_all _ fun z ↦ ?_)).trans h1
+  exact (indicator_mul_right (ball (0 : ℂ) r)
+    (fun z ↦ (Real.sqrt (2 * Real.pi * δ))⁻¹ ^ 2 * Real.exp (-‖z‖ ^ 2 / (2 * δ))) h).symm
+
 /-- **The local estimate.** Let `f` be continuous with `|f| ≤ M`, and `λ ≥ 0`, such that
 `z ↦ f (y + z) - f y - λ ‖z‖²` has integral zero over the discs centred at `0` of radius less than
 `η`. Then `E f(y + B (s + δ) - B s) = f y + 2 λ δ + O(δ²)`. -/
@@ -380,17 +398,9 @@ theorem exists_abs_integral_increment_sub_le :
     simp [hhdef]
   set r : ℝ := η / 2 with hr
   have hr0 : 0 < r := half_pos hη
-  have hin : ∫ ω, (ball 0 r).indicator h (B (s + δ) ω - B s ω) ∂P = 0 := by
-    rw [integral_increment_eq hB s hδ (hh.measurable.indicator measurableSet_ball)]
-    have hδ0 : (0 : ℝ) < δ := NNReal.coe_pos.2 (pos_iff_ne_zero.2 hδ)
-    have h1 := setIntegral_ball_gaussian_mul_eq_zero hh hr0
-      (c := (Real.sqrt (2 * Real.pi * δ))⁻¹ ^ 2) (v := δ)
-      (pow_pos (inv_pos.2 (Real.sqrt_pos.2 (by positivity))) 2) hδ0
+  have hin : ∫ ω, (ball 0 r).indicator h (B (s + δ) ω - B s ω) ∂P = 0 :=
+    integral_indicator_ball_increment_eq_zero hB s hδ hh hr0
       fun ρ hρ hρr ↦ hmean ρ hρ (hρr.trans_lt (half_lt_self hη))
-    rw [← integral_indicator measurableSet_ball] at h1
-    refine (integral_congr_ae (ae_of_all _ fun z ↦ ?_)).trans h1
-    exact (indicator_mul_right (ball (0 : ℂ) r)
-      (fun z ↦ (Real.sqrt (2 * Real.pi * δ))⁻¹ ^ 2 * Real.exp (-‖z‖ ^ 2 / (2 * δ))) h).symm
   have hout : ∫ ω, h (B (s + δ) ω - B s ω) ∂P
       = ∫ ω, (ball 0 r)ᶜ.indicator h (B (s + δ) ω - B s ω) ∂P := by
     have h1 : Integrable (fun ω ↦ (ball 0 r).indicator h (B (s + δ) ω - B s ω)) P :=
