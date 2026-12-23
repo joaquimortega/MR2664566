@@ -554,6 +554,6 @@ theorem proposition_5_4 {R : ℝ} (hR : 2 < R) {w₁ w₂ : ℂ} (h₁ : w₁ �
     ∀ f : ℂ → ℂ, DifferentiableOn ℂ f (ball 0 1) → BijOn f (ball 0 1) (domainD R K) → f 0 = 0 →
       1 / ‖deriv f 0‖ =
         1 / R * (‖psi R (-8) - psi R 1‖ * logCapacity K) ^ (1 / 3 : ℝ) := by
-  sorry
+  exact exists_domainD_map_and_norm_deriv hR hK
 
 end PolyaTchebotarev

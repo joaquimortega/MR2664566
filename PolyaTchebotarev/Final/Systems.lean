@@ -15,6 +15,14 @@ public import PolyaTchebotarev.Final.Welding
 The identity `fb = fb ∘ τ` on the closed intervals, the symmetry of the boundary values, and the
 fact that the point `1` is the only point of the circle sent to infinity when `1` is a leaf
 between the last interval and the first. See `blueprint/M28_Main.md`.
+
+## Implementation notes
+
+* That `1` is the only point of the circle sent to infinity is deduced from the exterior welding of
+  `f - f 0` and Goluzin's equation; then `HasAnalyticArcs` is not needed for the finiteness of the
+  values at the midpoints of the arcs.
+* NOTEBOOK: in the fourth equation of the second six point system the paper writes `β₃²` where it
+  should have `β₂¹`.
 -/
 
 open Complex Metric Set Filter MeasureTheory Polynomial

@@ -10,6 +10,7 @@ public import PolyaTchebotarev.Applications.Lifetime
 public import PolyaTchebotarev.Applications.SixPoints
 public import PolyaTchebotarev.Applications.TestFunction
 public import PolyaTchebotarev.Extremal.Continuity
+public import PolyaTchebotarev.Extremal.Laurentiev
 public import TauCeti.Analysis.Complex.Conformal.ImageSimplyConnected
 
 /-!
@@ -17,6 +18,14 @@ public import TauCeti.Analysis.Complex.Conformal.ImageSimplyConnected
 
 Helper lemmas for `PolyaTchebotarev.Main`: Remark 4.1, Lemmas 5.2 and 5.3, the inequalities
 (5.2) and (5.3), and Proposition 5.4. See `blueprint/M28_Main.md`.
+
+## Implementation notes
+
+* The hypotheses `w_j ∈ ball 0 R \ {0}` of `proposition_5_4` are not used: the conclusion holds for
+  the extremal continuum of `sixPoints R z₁ z₂` for all `z₁`, `z₂`.
+* SIMPLIFICATION: in Proposition 5.4 the surjectivity of the cube root onto `D` follows from a
+  count of the roots of `X³ - z³`, without the identity `f (ω z) = ω f z`; and `g → 0` at the origin
+  from the boundedness of `u φ u`.
 -/
 
 open Complex Metric Set Filter MeasureTheory Polynomial
@@ -510,5 +519,307 @@ lemma one_div_four_le_blochLandau_and_mul_le :
       simpa using h1
     exact ne_top_of_le_ne_top ENNReal.one_ne_top h2
   · exact ENNReal.mul_le_of_le_div (iInf_le_of_le f (iInf_le_of_le hf (iInf_le _ hi)))
+
+/-! ### Proposition 5.4 -/
+
+/-- `z φ z` in the punctured plane: it has no pole at the origin. -/
+lemma mul_phi {R : ℝ} (hR : R ≠ 0) {z : ℂ} (hz : z ≠ 0) :
+    z * phi R z = (-(1 - z / (R : ℂ) ^ 3) ^ 2 * (R : ℂ) ^ 3 - z * psi R 1) /
+      (‖psi R (-8) - psi R 1‖ : ℂ) := by
+  have : (R : ℂ) ^ 3 ≠ 0 := pow_ne_zero 3 (by exact_mod_cast hR)
+  have h : z * psi R z = -(1 - z / (R : ℂ) ^ 3) ^ 2 * (R : ℂ) ^ 3 := by
+    unfold psi koebe
+    rw [div_div_eq_mul_div]
+    field_simp
+  rw [phi, ← mul_div_assoc, mul_sub, h]
+
+/-- `φ` is holomorphic in the punctured disc of radius `R³`. -/
+lemma differentiableOn_phi {R : ℝ} (hR : 0 < R) :
+    DifferentiableOn ℂ (phi R) (ball 0 (R ^ 3) \ {0}) := by
+  intro z hz
+  have hR3 : (R : ℂ) ^ 3 ≠ 0 := pow_ne_zero 3 (by exact_mod_cast hR.ne')
+  have hz0 : z ≠ 0 := hz.2
+  have hz1 : (R : ℂ) ^ 3 - z ≠ 0 := by
+    intro h
+    have h1 := mem_ball_zero_iff.1 hz.1
+    rw [← sub_eq_zero.1 h, norm_pow, Complex.norm_real, Real.norm_of_nonneg hR.le] at h1
+    exact h1.false
+  have h1 : 1 - z / (R : ℂ) ^ 3 ≠ 0 := by
+    rw [one_sub_div hR3]
+    exact div_ne_zero hz1 hR3
+  have hk : koebe (z / (R : ℂ) ^ 3) ≠ 0 :=
+    div_ne_zero (div_ne_zero hz0 hR3) (pow_ne_zero 2 h1)
+  refine DifferentiableAt.differentiableWithinAt ?_
+  unfold phi psi
+  have h2 : DifferentiableAt ℂ (fun w ↦ koebe (w / (R : ℂ) ^ 3)) z := by
+    unfold koebe
+    exact (differentiableAt_id.div_const _).div
+      (((differentiableAt_const _).sub (differentiableAt_id.div_const _)).pow 2)
+      (pow_ne_zero 2 h1)
+  exact (((differentiableAt_const _).div h2 hk).sub_const _).div_const _
+
+/-- Two conformal maps of the disc onto the same domain that fix the origin: the derivative of one
+of them at the origin is at most that of the other. -/
+lemma norm_deriv_le_of_bijOn {f g : ℂ → ℂ} {D : Set ℂ} (hf : DifferentiableOn ℂ f (ball 0 1))
+    (hg : DifferentiableOn ℂ g (ball 0 1)) (hfb : BijOn f (ball 0 1) D)
+    (hgb : BijOn g (ball 0 1) D) (hf0 : f 0 = 0) (hg0 : g 0 = 0) :
+    ‖deriv g 0‖ ≤ ‖deriv f 0‖ := by
+  have h00 : (0 : ℂ) ∈ ball (0 : ℂ) 1 := mem_ball_self one_pos
+  set h : ℂ → ℂ := Function.invFunOn f (ball 0 1) ∘ g
+  have hex : ∀ z ∈ ball (0 : ℂ) 1, ∃ w ∈ ball (0 : ℂ) 1, f w = g z := fun z hz ↦ by
+    have := hgb.mapsTo hz
+    rwa [← hfb.image_eq] at this
+  have hinv : DifferentiableOn ℂ (Function.invFunOn f (ball 0 1)) D :=
+    hfb.image_eq ▸ DifferentiableOn.invFunOn hf isOpen_ball hfb.injOn
+  have hd : DifferentiableOn ℂ h (ball 0 1) := hinv.comp hg hgb.mapsTo
+  have h0 : h 0 = 0 := by
+    change Function.invFunOn f (ball 0 1) (g 0) = 0
+    rw [hg0]
+    have h := hfb.injOn.leftInvOn_invFunOn h00
+    rwa [hf0] at h
+  have hmaps : MapsTo h (ball 0 1) (closedBall (h 0) 1) := fun z hz ↦ by
+    rw [h0]
+    exact ball_subset_closedBall (Function.invFunOn_mem (hex z hz))
+  have hle := Complex.norm_deriv_le_one_of_mapsTo_ball hd hmaps one_pos
+  have hcomp : f ∘ h =ᶠ[𝓝 0] g := eventually_of_mem (ball_mem_nhds 0 one_pos) fun z hz ↦
+    Function.invFunOn_eq (hex z hz)
+  have hdf : HasDerivAt f (deriv f 0) (h 0) := by
+    rw [h0]
+    exact (hf.differentiableAt (ball_mem_nhds 0 one_pos)).hasDerivAt
+  have hdh := (hd.differentiableAt (ball_mem_nhds 0 one_pos)).hasDerivAt
+  have hchain := (HasDerivAt.comp 0 hdf hdh).congr_of_eventuallyEq hcomp.symm
+  rw [hchain.deriv, norm_mul]
+  exact mul_le_of_le_one_right (norm_nonneg _) hle
+
+/-- The map `g = φ⁻¹ ∘ F` of the disc, where `F` is the exterior map of the extremal continuum of
+the six points: its image is the domain `Ω` of the proof of Proposition 5.4. -/
+lemma exists_omega_map {R : ℝ} (hR : 2 < R) {z₁ z₂ : ℂ} {K : Set ℂ}
+    (hK : IsExtremalContinuum (sixPoints R z₁ z₂) K) :
+    ∃ g : ℂ → ℂ, DifferentiableOn ℂ g (ball 0 1) ∧ InjOn g (ball 0 1) ∧ g 0 = 0 ∧
+      g '' ball 0 1 = {u | ‖u‖ < R ^ 3 ∧ (u = 0 ∨ phi R u ∉ K)} ∧
+      deriv g 0 = -((R : ℂ) ^ 3) /
+        ((‖psi R (-8) - psi R 1‖ : ℂ) * (logCapacity K : ℂ)) := by
+  have hR0 : 0 < R := two_pos.trans hR
+  have hE : (sixPoints R z₁ z₂).Finite := by
+    unfold sixPoints
+    exact Set.toFinite _
+  have hEn : (sixPoints R z₁ z₂).Nontrivial :=
+    ⟨0, by simp [sixPoints], 1, by simp [sixPoints], zero_ne_one⟩
+  obtain ⟨F, c, hc, hF, hFK, hcap⟩ := hK.exists_isExteriorMap hEn
+  have hKF : K = omitted F := (hK.exists_isExteriorWelding hE hEn hF hFK).1
+  have hFim : F '' (ball 0 1 \ {0}) = Kᶜ := by
+    rw [hKF, omitted, compl_compl]
+  obtain ⟨s, t, hs, -, ht, hφ⟩ := phi_bijOn hR
+  set S : Set ℂ := ball 0 (R ^ 3) \ {0}
+  set T : Set ℂ := ((fun x : ℝ ↦ (x : ℂ)) '' Icc s t)ᶜ
+  have hSo : IsOpen S := isOpen_ball.sdiff isClosed_singleton
+  set μ : ℝ := ‖psi R (-8) - psi R 1‖
+  have hFT : MapsTo F (ball 0 1 \ {0}) T := by
+    rintro z hz ⟨x, hx, hxz⟩
+    have h1 : F z ∈ Kᶜ := hFim ▸ mem_image_of_mem F hz
+    exact h1 (hxz ▸ segment_subset hK x ⟨hs.le.trans hx.1, hx.2.trans ht.le⟩)
+  set ψ := Function.invFunOn (phi R) S
+  set g : ℂ → ℂ := fun z ↦ if z = 0 then 0 else ψ (F z)
+  have hg0 : g 0 = 0 := ite_eq_left rfl
+  have hgz : ∀ z ∈ ball (0 : ℂ) 1 \ {0}, g z = ψ (F z) := fun z hz ↦ ite_eq_right hz.2
+  have hex : ∀ z ∈ ball (0 : ℂ) 1 \ {0}, ∃ u ∈ S, phi R u = F z := fun z hz ↦
+    hφ.surjOn (hFT hz)
+  have hgS : ∀ z ∈ ball (0 : ℂ) 1 \ {0}, g z ∈ S ∧ phi R (g z) = F z := fun z hz ↦ by
+    rw [hgz z hz]
+    exact ⟨Function.invFunOn_mem (hex z hz), Function.invFunOn_eq (hex z hz)⟩
+  have hψd : DifferentiableOn ℂ ψ T :=
+    hφ.image_eq ▸ DifferentiableOn.invFunOn (differentiableOn_phi hR0) hSo hφ.injOn
+  -- the values of `g z * F z`
+  have hprod : ∀ z ∈ ball (0 : ℂ) 1 \ {0}, g z * F z =
+      (-(1 - g z / (R : ℂ) ^ 3) ^ 2 * (R : ℂ) ^ 3 - g z * psi R 1) / (μ : ℂ) := fun z hz ↦ by
+    rw [← (hgS z hz).2]
+    exact mul_phi hR0.ne' (hgS z hz).1.2
+  have hpunct : ∀ᶠ z in 𝓝[≠] (0 : ℂ), z ∈ ball (0 : ℂ) 1 \ {0} :=
+    inter_mem (nhdsWithin_le_nhds (ball_mem_nhds 0 one_pos)) self_mem_nhdsWithin
+  have hFinf : Tendsto (fun z ↦ ‖F z‖) (𝓝[≠] 0) atTop :=
+    tendsto_norm_cobounded_atTop.comp hF.tendsto_zero
+  have hgt : Tendsto g (𝓝[≠] 0) (𝓝 0) := by
+    set M : ℝ := (4 * R ^ 3 + R ^ 3 * ‖psi R 1‖) / ‖(μ : ℂ)‖
+    refine squeeze_zero_norm' ?_ (hFinf.const_div_atTop M)
+    filter_upwards [hpunct, hFinf.eventually_gt_atTop 0] with z hz hFz
+    rw [le_div_iff₀ hFz, ← norm_mul, hprod z hz, norm_div]
+    refine div_le_div_of_nonneg_right ?_ (norm_nonneg _)
+    have hu : ‖g z‖ ≤ R ^ 3 := (mem_ball_zero_iff.1 (hgS z hz).1.1).le
+    have hR3 : ‖(R : ℂ) ^ 3‖ = R ^ 3 := by
+      rw [norm_pow, Complex.norm_real, Real.norm_of_nonneg hR0.le]
+    have h1 : ‖1 - g z / (R : ℂ) ^ 3‖ ≤ 2 := by
+      refine (norm_sub_le _ _).trans ?_
+      rw [norm_one, norm_div, hR3]
+      have : ‖g z‖ / R ^ 3 ≤ 1 := (div_le_one (by positivity)).2 hu
+      linarith
+    refine (norm_sub_le _ _).trans (add_le_add ?_ ?_)
+    · rw [norm_mul, norm_neg, norm_pow, hR3]
+      refine mul_le_mul_of_nonneg_right ?_ (by positivity)
+      nlinarith [norm_nonneg (1 - g z / (R : ℂ) ^ 3)]
+    · rw [norm_mul]
+      gcongr
+  have hgd : DifferentiableOn ℂ g (ball 0 1) := by
+    refine (Complex.differentiableOn_compl_singleton_and_continuousAt_iff
+      (ball_mem_nhds 0 one_pos)).1 ⟨?_, ?_⟩
+    · exact (hψd.comp hF.differentiableOn hFT).congr hgz
+    · rw [← continuousWithinAt_compl_self, ContinuousWithinAt, hg0]
+      exact hgt
+  refine ⟨g, hgd, ?_, hg0, ?_, ?_⟩
+  · intro z hz w hw h
+    rcases eq_or_ne z 0 with rfl | hz0
+    · by_contra hw0
+      exact (hgS w ⟨hw, Ne.symm hw0⟩).1.2 (h.symm.trans hg0)
+    rcases eq_or_ne w 0 with rfl | hw0
+    · exact absurd (h.trans hg0) (hgS z ⟨hz, hz0⟩).1.2
+    refine hF.injOn ⟨hz, hz0⟩ ⟨hw, hw0⟩ ?_
+    rw [← (hgS z ⟨hz, hz0⟩).2, ← (hgS w ⟨hw, hw0⟩).2, h]
+  · ext u
+    constructor
+    · rintro ⟨z, hz, rfl⟩
+      rcases eq_or_ne z 0 with rfl | hz0
+      · rw [hg0]
+        exact ⟨by rw [norm_zero]; positivity, Or.inl rfl⟩
+      have h := hgS z ⟨hz, hz0⟩
+      refine ⟨mem_ball_zero_iff.1 h.1.1, Or.inr ?_⟩
+      rw [h.2]
+      exact (hFim ▸ mem_image_of_mem F (show z ∈ ball (0 : ℂ) 1 \ {0} from ⟨hz, hz0⟩) :
+        F z ∈ Kᶜ)
+    · rintro ⟨hu, h⟩
+      rcases eq_or_ne u 0 with rfl | hu0
+      · exact ⟨0, mem_ball_self one_pos, hg0⟩
+      have huS : u ∈ S := ⟨mem_ball_zero_iff.2 hu, hu0⟩
+      obtain ⟨z, hz, hzu⟩ : phi R u ∈ F '' (ball 0 1 \ {0}) := by
+        rw [hFim]
+        exact h.resolve_left hu0
+      refine ⟨z, hz.1, ?_⟩
+      rw [hgz z hz, hzu]
+      exact hφ.injOn.leftInvOn_invFunOn huS
+  · have hslope : Tendsto (fun z ↦ g z / z) (𝓝[≠] 0) (𝓝 (deriv g 0)) := by
+      have h := (hgd.differentiableAt (ball_mem_nhds 0 one_pos)).hasDerivAt.tendsto_slope
+      refine h.congr fun z ↦ ?_
+      rw [slope_def_field, hg0, sub_zero, sub_zero]
+    obtain ⟨-, h, hh, hFh⟩ := hF.hasSimplePole
+    have hzF : Tendsto (fun z ↦ z * F z) (𝓝[≠] 0) (𝓝 (c : ℂ)) := by
+      have h1 : Tendsto (fun z ↦ (c : ℂ) + z * h z) (𝓝[≠] 0) (𝓝 ((c : ℂ) + 0 * h 0)) :=
+        (tendsto_const_nhds.add (continuousAt_id.mul
+          (hh.differentiableAt (ball_mem_nhds 0 one_pos)).continuousAt)).mono_left
+          nhdsWithin_le_nhds
+      rw [zero_mul, add_zero] at h1
+      refine h1.congr' ?_
+      filter_upwards [hpunct] with z hz
+      have hz0 : z ≠ 0 := hz.2
+      rw [hFh z hz]
+      field_simp
+    have hgF : Tendsto (fun z ↦ g z * F z) (𝓝[≠] 0) (𝓝 (-((R : ℂ) ^ 3) / (μ : ℂ))) := by
+      have h1 : Tendsto (fun z ↦ (-(1 - g z / (R : ℂ) ^ 3) ^ 2 * (R : ℂ) ^ 3 - g z * psi R 1) /
+          (μ : ℂ)) (𝓝[≠] 0) (𝓝 ((-(1 - 0 / (R : ℂ) ^ 3) ^ 2 * (R : ℂ) ^ 3 - 0 * psi R 1) /
+          (μ : ℂ))) :=
+        (((((hgt.div_const _).const_sub 1).pow 2).neg.mul_const _).sub
+          (hgt.mul_const _)).div_const _
+      simp only [zero_div, sub_zero, one_pow, neg_mul, one_mul, zero_mul] at h1
+      refine h1.congr' ?_
+      filter_upwards [hpunct] with z hz
+      rw [hprod z hz, neg_mul]
+    have hc0 : (c : ℂ) ≠ 0 := by exact_mod_cast hc.ne'
+    have h2 := hgF.div hzF hc0
+    rw [hcap, ← div_div]
+    refine tendsto_nhds_unique hslope (h2.congr' ?_)
+    filter_upwards [hpunct] with z hz
+    have hFz : F z ≠ 0 := fun h0 ↦ by
+      have h1 : F z ∈ Kᶜ := hFim ▸ mem_image_of_mem F hz
+      exact h1 (hK.subset (by simp [sixPoints, h0]))
+    rw [Pi.div_apply, mul_div_mul_right _ _ hFz]
+
+/-- A conformal map of the disc onto `D_{w₁,w₂,R}` which is a cube root of the map onto `Ω`. -/
+lemma exists_map_domainD {R : ℝ} (hR : 2 < R) {K : Set ℂ} {g : ℂ → ℂ}
+    (hg : DifferentiableOn ℂ g (ball 0 1)) (hinj : InjOn g (ball 0 1)) (hg0 : g 0 = 0)
+    (him : g '' ball 0 1 = {u | ‖u‖ < R ^ 3 ∧ (u = 0 ∨ phi R u ∉ K)}) :
+    ∃ f : ℂ → ℂ, DifferentiableOn ℂ f (ball 0 1) ∧ BijOn f (ball 0 1) (domainD R K) ∧
+      f 0 = 0 ∧ deriv f 0 ^ 3 = deriv g 0 := by
+  have hR0 : 0 < R := two_pos.trans hR
+  obtain ⟨f, hf, hfi, hf0, hfg⟩ := exists_cube_root hg hinj hg0
+  have hcube : ∀ z ∈ ball (0 : ℂ) 1, z ^ 3 ∈ ball (0 : ℂ) 1 := fun z hz ↦ by
+    rw [mem_ball_zero_iff, norm_pow]
+    exact pow_lt_one₀ (norm_nonneg _) (mem_ball_zero_iff.1 hz) three_ne_zero
+  have hmem : ∀ z : ℂ, z ∈ domainD R K ↔ z ^ 3 ∈ g '' ball 0 1 := fun z ↦ by
+    rw [him]
+    simp only [domainD, mem_ofPred_eq, norm_pow, pow_eq_zero_iff three_ne_zero,
+      pow_lt_pow_iff_left₀ (norm_nonneg z) hR0.le three_ne_zero]
+  refine ⟨f, hf, ⟨fun z hz ↦ ?_, hfi, fun z hz ↦ ?_⟩, hf0, ?_⟩
+  · rw [hmem, hfg z hz]
+    exact mem_image_of_mem g (hcube z hz)
+  · obtain ⟨ζ, hζ, hζz⟩ := (hmem z).1 hz
+    obtain ⟨η, hη⟩ := IsAlgClosed.exists_pow_nat_eq ζ three_pos
+    have hη1 : ‖η‖ < 1 := by
+      rw [← pow_lt_one_iff_of_nonneg (norm_nonneg η) three_ne_zero, ← norm_pow, hη]
+      exact mem_ball_zero_iff.1 hζ
+    rcases eq_or_ne η 0 with h0 | h0
+    · have hz3 : z ^ 3 = 0 := by rw [← hζz, ← hη, h0, zero_pow three_ne_zero, hg0]
+      exact ⟨0, mem_ball_self one_pos, by rw [hf0, (pow_eq_zero_iff three_ne_zero).1 hz3]⟩
+    obtain ⟨ω, hω⟩ := HasEnoughRootsOfUnity.exists_isPrimitiveRoot ℂ 3
+    have hωn : ‖ω‖ = 1 := hω.norm'_eq_one three_ne_zero
+    have hmemη : ∀ i : ℕ, ω ^ i * η ∈ ball (0 : ℂ) 1 := fun i ↦ by
+      rw [mem_ball_zero_iff, norm_mul, norm_pow, hωn, one_pow, one_mul]
+      exact hη1
+    have hroot : ∀ i : ℕ, f (ω ^ i * η) ∈ (nthRoots 3 (z ^ 3)).toFinset := fun i ↦ by
+      rw [Multiset.mem_toFinset, mem_nthRoots three_pos, hfg _ (hmemη i), mul_pow, ← pow_mul,
+        mul_comm i 3, pow_mul, hω.pow_eq_one, one_pow, one_mul, hη, hζz]
+    set s : Finset ℂ := (Finset.range 3).image fun i ↦ f (ω ^ i * η) with hs
+    have hsub : s ⊆ (nthRoots 3 (z ^ 3)).toFinset :=
+      Finset.image_subset_iff.2 fun i _ ↦ hroot i
+    have hcard : s.card = 3 := by
+      rw [hs, Finset.card_image_of_injOn, Finset.card_range]
+      intro i hi j hj h
+      exact hω.pow_inj (Finset.mem_range.1 hi) (Finset.mem_range.1 hj)
+        (mul_right_cancel₀ h0 (hfi (hmemη i) (hmemη j) h))
+    have heq : s = (nthRoots 3 (z ^ 3)).toFinset :=
+      Finset.eq_of_subset_of_card_le hsub
+        (by
+          rw [hcard]
+          exact (Multiset.toFinset_card_le _).trans (card_nthRoots 3 _))
+    have hzs : z ∈ s := by
+      rw [heq, Multiset.mem_toFinset, mem_nthRoots three_pos]
+    obtain ⟨i, -, hi⟩ := Finset.mem_image.1 hzs
+    exact ⟨_, hmemη i, hi⟩
+  · have hfd := (hf.differentiableAt (ball_mem_nhds 0 one_pos)).hasDerivAt.tendsto_slope
+    have hgd := (hg.differentiableAt (ball_mem_nhds 0 one_pos)).hasDerivAt.tendsto_slope
+    have hpow : Tendsto (fun z : ℂ ↦ z ^ 3) (𝓝[≠] 0) (𝓝[≠] 0) := by
+      refine tendsto_nhdsWithin_iff.2 ⟨?_, ?_⟩
+      · exact ((continuous_pow 3).tendsto' (0 : ℂ) 0 (zero_pow three_ne_zero)).mono_left
+          nhdsWithin_le_nhds
+      · filter_upwards [self_mem_nhdsWithin] with z hz
+        exact pow_ne_zero 3 hz
+    refine tendsto_nhds_unique (hfd.pow 3) ((hgd.comp hpow).congr' ?_)
+    filter_upwards [nhdsWithin_le_nhds (ball_mem_nhds (0 : ℂ) one_pos)] with z hz
+    simp only [Function.comp_apply, slope_def_field, hg0, hf0, sub_zero, div_pow, hfg z hz]
+
+/-- **Proposition 5.4.** -/
+lemma exists_domainD_map_and_norm_deriv {R : ℝ} (hR : 2 < R) {z₁ z₂ : ℂ} {K : Set ℂ}
+    (hK : IsExtremalContinuum (sixPoints R z₁ z₂) K) :
+    (∃ f : ℂ → ℂ, DifferentiableOn ℂ f (ball 0 1) ∧ BijOn f (ball 0 1) (domainD R K) ∧
+      f 0 = 0) ∧
+    ∀ f : ℂ → ℂ, DifferentiableOn ℂ f (ball 0 1) → BijOn f (ball 0 1) (domainD R K) → f 0 = 0 →
+      1 / ‖deriv f 0‖ =
+        1 / R * (‖psi R (-8) - psi R 1‖ * logCapacity K) ^ (1 / 3 : ℝ) := by
+  have hR0 : 0 < R := two_pos.trans hR
+  obtain ⟨g, hg, hinj, hg0, him, hdg⟩ := exists_omega_map hR hK
+  obtain ⟨f, hf, hfb, hf0, hf3⟩ := exists_map_domainD hR hg hinj hg0 him
+  refine ⟨⟨f, hf, hfb, hf0⟩, fun f₁ hf₁ hfb₁ hf₁0 ↦ ?_⟩
+  rw [le_antisymm (norm_deriv_le_of_bijOn hf hf₁ hfb hfb₁ hf0 hf₁0)
+    (norm_deriv_le_of_bijOn hf₁ hf hfb₁ hfb hf₁0 hf0)]
+  set μ : ℝ := ‖psi R (-8) - psi R 1‖ with hμ
+  have hd0 : deriv f 0 ≠ 0 :=
+    TauCeti.deriv_ne_zero_of_injOn hf isOpen_ball hfb.injOn (mem_ball_self one_pos)
+  have hcap : 0 ≤ logCapacity K := logCapacity_nonneg K
+  have hnorm : ‖deriv f 0‖ ^ 3 = R ^ 3 / (μ * logCapacity K) := by
+    rw [← norm_pow, hf3, hdg, norm_div, norm_neg, norm_mul, norm_pow, Complex.norm_real,
+      Complex.norm_real, Complex.norm_real, Real.norm_of_nonneg hR0.le,
+      Real.norm_of_nonneg (hμ ▸ norm_nonneg _), Real.norm_of_nonneg hcap]
+  refine (pow_left_inj₀ (by positivity) (by positivity) three_ne_zero).1 ?_
+  have hroot : ((μ * logCapacity K) ^ (1 / 3 : ℝ)) ^ 3 = μ * logCapacity K := by
+    rw [one_div]
+    exact Real.rpow_inv_natCast_pow (mul_nonneg (hμ ▸ norm_nonneg _) hcap) three_ne_zero
+  rw [mul_pow, hroot, div_pow, div_pow, one_pow, hnorm, one_div_div]
+  ring
 
 end PolyaTchebotarev
