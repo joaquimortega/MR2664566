@@ -1,5 +1,5 @@
 # M02 The linear problem (`Welding/Hilbert.lean`; replaces Lemmas 3.1, 3.2 of the paper)
-Depends on M01. **Why the change.** The paper gets the boundary correspondence from the Beurling–Ahlfors extension and the measurable Riemann mapping theorem, which are not in the libraries, and its Lemma 3.1 is not correct as stated (NOTEBOOK). Here
+Depends on M01. **Why the change.** The paper gets the boundary correspondence from the Beurling–Ahlfors extension and the measurable Riemann mapping theorem, which are not in the libraries, and its Lemma 3.1 is not correct as stated. Here
 the boundary values of the exterior map are obtained directly, by an orthogonal projection.
 
 **Spaces.** `ℓ=ℓ²(ℤ,ℂ)` (`lp (fun _:ℤ ↦ ℂ) 2`), `L=L²(AddCircle (2π))` with the normalized Haar measure, `e_n=fourier n`, `fourierBasis`. `T:ℓ→L`, `Ta=∑_{n≠0}|n|^{-1/2}a_n e_n`, continuous (it is the diagonal contraction `a_n↦|n|^{-1/2}a_n`, `a_0↦0`, followed by the isometry of
