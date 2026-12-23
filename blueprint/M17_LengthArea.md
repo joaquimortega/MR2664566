@@ -6,3 +6,9 @@ Depends on M05, M07, M16, `TauCeti…Conformal/Area` (`lintegral_image_eq_linteg
 4. So `2πlog(1/ε) ≤ ∫_{D_ε}|p||z|^{-2} ≤ 2πlog(1/(κε))`, `κ≤1`. Hence `|c|/|d|≤1`. This is `norm_le`.
 5. *Equality.* `|c|=|d|`: for every `κ<1`, and small `ε`, `∫_{D_ε}(|p|-1)|z|^{-2} ≤ 2πlog(1/κ)`. The inner integral over each circle is `≥0`, so for fixed `0<r_1<r_2<1`, `∫_{r_1<|z|<r_2}(|p|-1)|z|^{-2}≤0`, and the mean of `|p|` is `1=p(0)` for all `r` (continuity). `mean(|p|-Re p)=0` with `|p|≥Re p`: `|p|=Re p` in the disc, `p` is real, so constant: `p=1`.
 6. Near `0` let `H=F^{-1}∘G`, holomorphic, `H(0)=0`, `H'(0)=c/d≠0`. `1=z²q(F(H))F'(H)²H'²=(zH'/H)²`. As `zH'/H→1`, `zH'=H`, `H(z)=λz`, `|λ|=|c/d|=1`. `G(z)=F(λz)` near `0`, so on `D*` (identity theorem).
+
+## Implementation notes
+* The data common to both theorems is `IsExteriorWelding.exists_density`. Step 1 is `tendsto_density`, step 2 `lintegral_meanNorm_eq_area` and `lintegral_area_le`, step 3 `eventually_exists_preimage_lt`.
+* Step 3 is proved with preimages of single points: for small `u` the point `z` with `G z = F u` satisfies `κ|z|<|u|`.
+* Step 5 is `integral_meanNorm_div_le`, `meanNorm_eq_two_pi`, `im_eq_zero_of_meanNorm`, `eq_one_of_area_le`; step 6 is `exists_transition` and `eventually_log_deriv_transition`.
+* The integrals on annuli are lower integrals in polar coordinates (Tau Ceti's `circleLIntegral`).

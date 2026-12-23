@@ -8,6 +8,7 @@ module
 public import PolyaTchebotarev.Extremal.QuadraticDifferential
 public import PolyaTchebotarev.Capacity.Problems
 public import TauCeti.Analysis.Complex.Conformal.Area
+public import TauCeti.MeasureTheory.Integral.Circle.LIntegral
 
 /-!
 # Weldings are extremal
@@ -17,7 +18,7 @@ the exterior maps that omit the images of its leaves, and it is the only one up 
 
 See `blueprint/M17_LengthArea.md`.
 
-## Implementation notes
+## The argument
 
 * Both theorems use `IsExteriorWelding.exists_density`: the density `p z = z² q (G z) G' z²`, with
   `p 0 = 1`, and the upper bound `∫_{ε<|z|<1} |p| |z|⁻² ≤ 2π log (1 / (κ ε))` for `κ |d| < |c|`.
@@ -35,10 +36,6 @@ namespace IsExteriorMap
 
 variable {G : ℂ → ℂ} {d : ℂ}
 
-private lemma punctured_mem : ball (0 : ℂ) 1 \ {0} ∈ 𝓝[≠] (0 : ℂ) := by
-  rw [sdiff_eq, inter_comm]
-  exact inter_mem_nhdsWithin _ (ball_mem_nhds _ one_pos)
-
 /-- `z G z → d`, `z G' z / G z → -1`, and `1 / G` extends holomorphically to `0`. -/
 private lemma local_data (h : IsExteriorMap G d) :
     Tendsto (fun z ↦ z * G z) (𝓝[≠] 0) (𝓝 d) ∧
@@ -49,7 +46,7 @@ private lemma local_data (h : IsExteriorMap G d) :
   have hkan : AnalyticAt ℂ k 0 := hk.analyticAt (ball_mem_nhds _ one_pos)
   have hev : ∀ᶠ z in 𝓝[≠] (0 : ℂ), z * G z = d + z * k z ∧
       z ^ 2 * deriv G z = -d + z ^ 2 * deriv k z := by
-    filter_upwards [punctured_mem] with z hz
+    filter_upwards [sdiff_mem_nhdsWithin_compl (ball_mem_nhds (0 : ℂ) one_pos) {0}] with z hz
     have hz0 : z ≠ 0 := hz.2
     refine ⟨by rw [hGk z hz]; field_simp, ?_⟩
     have he : G =ᶠ[𝓝 z] fun y ↦ d * y⁻¹ + k y := by
@@ -130,54 +127,30 @@ private lemma setLIntegral_annulus {g : ℂ → ℝ≥0∞} (hg : Measurable g) 
   set A := {z : ℂ | a < ‖z‖ ∧ ‖z‖ < b}
   have hA : MeasurableSet A := (measurableSet_lt measurable_const measurable_norm).inter
     (measurableSet_lt measurable_norm measurable_const)
-  have hsymm : ∀ p : ℝ × ℝ, Complex.polarCoord.symm p = p.1 * cis p.2 := by
-    intro p
-    rw [Complex.polarCoord_symm_apply, cis, exp_mul_I]
-    push_cast
-    ring
-  set f : ℝ × ℝ → ℝ≥0∞ := fun p ↦ (Ioo a b).indicator
-    (fun r ↦ g (r * cis p.2) / ENNReal.ofReal r) p.1 with hf
-  have hfm : Measurable f := by
-    have : f = (Prod.fst ⁻¹' Ioo a b).indicator
-        (fun p ↦ g (p.1 * cis p.2) / ENNReal.ofReal p.1) := by
-      funext p
-      simp only [hf, indicator, mem_preimage]
-    rw [this]
-    refine Measurable.indicator ?_ (measurable_fst measurableSet_Ioo)
-    refine (hg.comp ?_).div (ENNReal.measurable_ofReal.comp measurable_fst)
-    exact ((continuous_ofReal.comp continuous_fst).mul
-      (continuous_cis.comp continuous_snd)).measurable
-  have h1 : ∫⁻ z in A, g z / ‖z‖ₑ ^ 2 = ∫⁻ p in polarCoord.target, f p := by
-    rw [← lintegral_indicator hA, ← Complex.lintegral_comp_polarCoord_symm]
-    refine setLIntegral_congr_fun polarCoord.open_target.measurableSet fun p hp ↦ ?_
-    have hr : 0 < p.1 := hp.1
-    have hn : ‖(p.1 : ℂ) * cis p.2‖ = p.1 := by
-      rw [norm_mul, norm_cis, mul_one, norm_real, Real.norm_eq_abs, abs_of_pos hr]
-    have hmem : (p.1 : ℂ) * cis p.2 ∈ A ↔ p.1 ∈ Ioo a b := by
-      simp only [A, mem_ofPred_eq, hn, mem_Ioo]
-    simp only [hsymm, hf, indicator, hmem]
-    split_ifs
-    · rw [← ofReal_norm, hn, smul_eq_mul, pow_two, div_eq_mul_inv, div_eq_mul_inv,
-        ENNReal.mul_inv (Or.inr ENNReal.ofReal_ne_top) (Or.inl ENNReal.ofReal_ne_top)]
-      rw [mul_left_comm, ← mul_assoc (ENNReal.ofReal p.1),
-        ENNReal.mul_inv_cancel (ENNReal.ofReal_pos.2 hr).ne' ENNReal.ofReal_ne_top, one_mul]
-    · simp
-  rw [h1, polarCoord_target, Measure.volume_eq_prod, ← Measure.prod_restrict,
-    lintegral_prod _ hfm.aemeasurable]
-  have h2 : ∀ r, (∫⁻ θ in Ioo (-π) π, f (r, θ)) =
+  have hf : Measurable (A.indicator fun z ↦ g z / ‖z‖ₑ ^ 2) :=
+    (hg.div (measurable_eNorm.pow_const 2)).indicator hA
+  have h1 : ∀ r ∈ Ioi (0 : ℝ), TauCeti.circleLIntegral (A.indicator fun z ↦ g z / ‖z‖ₑ ^ 2) 0 r =
       (Ioo a b).indicator
         (fun r : ℝ ↦ (∫⁻ θ in Ioo (-π) π, g (r * cis θ)) / ENNReal.ofReal r) r := by
-    intro r
-    simp only [hf, indicator]
-    split_ifs with h
-    · have hr : 0 < r := ha.trans_lt h.1
-      simp only [div_eq_mul_inv]
-      exact lintegral_mul_const' _ _ (ENNReal.inv_ne_top.2 (ENNReal.ofReal_pos.2 hr).ne')
+    intro r (hr : 0 < r)
+    have hr' : ENNReal.ofReal r ≠ 0 := (ENNReal.ofReal_pos.2 hr).ne'
+    have hc : ∀ θ, circleMap 0 r θ = r * cis θ := fun θ ↦ by simp [circleMap, cis]
+    have hn : ∀ θ, ‖(r : ℂ) * cis θ‖ = r := fun θ ↦ by
+      rw [norm_mul, norm_cis, mul_one, norm_real, Real.norm_eq_abs, abs_of_pos hr]
+    have hmem : ∀ θ, (r : ℂ) * cis θ ∈ A ↔ r ∈ Ioo a b := fun θ ↦ by
+      simp only [A, mem_ofPred_eq, hn, mem_Ioo]
+    simp only [TauCeti.circleLIntegral_def, hc, indicator, hmem]
+    split_ifs
+    · simp only [← ofReal_norm, hn, div_eq_mul_inv]
+      rw [lintegral_mul_const' _ _ (ENNReal.inv_ne_top.2 (pow_ne_zero 2 hr')), pow_two,
+        ENNReal.mul_inv (Or.inr ENNReal.ofReal_ne_top) (Or.inl ENNReal.ofReal_ne_top),
+        mul_left_comm, ← mul_assoc (ENNReal.ofReal r),
+        ENNReal.mul_inv_cancel hr' ENNReal.ofReal_ne_top, one_mul]
     · simp
-  simp only [h2]
-  have h3 : Ioo a b ∩ Ioi 0 = Ioo a b :=
+  have h2 : Ioo a b ∩ Ioi 0 = Ioo a b :=
     inter_eq_left.2 fun r (hr : r ∈ Ioo a b) ↦ mem_Ioi.2 (ha.trans_lt hr.1)
-  rw [setLIntegral_indicator measurableSet_Ioo, h3]
+  rw [← lintegral_indicator hA, ← TauCeti.lintegral_circleLIntegral_eq_lintegral hf 0,
+    setLIntegral_congr_fun measurableSet_Ioi h1, setLIntegral_indicator measurableSet_Ioo, h2]
 
 private lemma lintegral_ofReal_div {a b : ℝ} (ha : 0 < a) (hab : a ≤ b) :
     ∫⁻ r in Ioo a b, ENNReal.ofReal (2 * π / r) = ENNReal.ofReal (2 * π * Real.log (b / a)) := by
@@ -277,6 +250,157 @@ private lemma le_lintegral_meanNorm (h0 : p 0 = 1) {a b : ℝ} (ha : 0 < a) (hab
 
 end Density
 
+/-- `z² q (G z) G' z² → 1` at the origin: near infinity `w² q w → 1`, and `z G' z / G z → -1`. -/
+private lemma tendsto_density {F G q : ℂ → ℂ} {c d : ℂ} (hF : IsExteriorMap F c)
+    (hG : IsExteriorMap G d)
+    (hqF : ∀ u ∈ ball (0 : ℂ) 1 \ {0}, q (F u) * (u * deriv F u) ^ 2 = 1) :
+    Tendsto (fun z ↦ z ^ 2 * q (G z) * deriv G z ^ 2) (𝓝[≠] 0) (𝓝 1) := by
+  obtain ⟨-, hGlog, -⟩ := hG.local_data
+  obtain ⟨-, hFlog, -⟩ := hF.local_data
+  have hGinf : Tendsto G (𝓝[≠] 0) (Bornology.cobounded ℂ) := hG.tendsto_zero
+  have hq_inf : Tendsto (fun w ↦ w ^ 2 * q w) (Bornology.cobounded ℂ) (𝓝 1) := by
+    rw [Metric.tendsto_nhds]
+    intro η hη
+    have h1 : ∀ᶠ u in 𝓝[≠] (0 : ℂ), u ∈ ball (0 : ℂ) 1 \ {0} →
+        dist (F u ^ 2 * q (F u)) 1 < η := by
+      have h2 := (hFlog.pow 2).inv₀ (by norm_num)
+      rw [neg_one_sq, inv_one] at h2
+      filter_upwards [Metric.tendsto_nhds.1 h2 η hη] with u hu huD
+      have h3 := hqF u huD
+      have h4 : u * deriv F u ≠ 0 := mul_ne_zero huD.2 (hF.deriv_ne_zero huD)
+      have h5 : F u ^ 2 * q (F u) = ((u * deriv F u / F u) ^ 2)⁻¹ := by
+        rw [div_pow, inv_div, eq_div_iff (pow_ne_zero 2 h4), mul_assoc, h3, mul_one]
+      rwa [h5]
+    obtain ⟨δ, hδ, hsub⟩ := Metric.mem_nhdsWithin_iff.1 h1
+    filter_upwards [hF.eventually_exists_preimage hδ] with w hw
+    obtain ⟨u, huD, huδ, rfl⟩ := hw
+    exact hsub ⟨by simpa using huδ, huD.2⟩ huD
+  have h1 := (hq_inf.comp hGinf).mul (hGlog.pow 2)
+  rw [neg_one_sq, one_mul] at h1
+  refine h1.congr' ?_
+  filter_upwards [hGinf.eventually (Bornology.eventually_ne_cobounded 0)] with z hz
+  simp only [Function.comp_apply]
+  field_simp
+
+/-- A value `F u`, `u` small, is taken by `G` at a point `z` with `κ ‖z‖ < ‖u‖`, if
+`κ ‖d‖ < ‖c‖`. -/
+private lemma eventually_exists_preimage_lt {F G : ℂ → ℂ} {c d : ℂ} (hF : IsExteriorMap F c)
+    (hG : IsExteriorMap G d) {κ : ℝ} (hκ : 0 < κ) (hκc : κ * ‖d‖ < ‖c‖) :
+    ∀ᶠ u in 𝓝[≠] (0 : ℂ), ∃ z ∈ ball (0 : ℂ) 1 \ {0}, G z = F u ∧ κ * ‖z‖ < ‖u‖ := by
+  classical
+  have hc0 : c ≠ 0 := hF.hasSimplePole.1
+  let Q : ℂ → ℂ → Prop := fun u z ↦ z ∈ ball (0 : ℂ) 1 \ {0} ∧ G z = F u
+  let Z : ℂ → ℂ := fun u ↦ if h : ∃ z, Q u z then h.choose else 0
+  have hFinf : Tendsto F (𝓝[≠] 0) (Bornology.cobounded ℂ) := hF.tendsto_zero
+  have hZ : ∀ ε > 0, ∀ᶠ u in 𝓝[≠] (0 : ℂ),
+      Z u ∈ ball (0 : ℂ) 1 \ {0} ∧ ‖Z u‖ < ε ∧ G (Z u) = F u := by
+    intro ε hε
+    filter_upwards [hFinf.eventually (hG.eventually_exists_preimage hε)] with u hu
+    obtain ⟨z, hzD, hzε, hz⟩ := hu
+    have hex : ∃ z, Q u z := ⟨z, hzD, hz⟩
+    have hZu : Z u = z := by
+      have h1 : Z u = hex.choose := dite_eq_left hex
+      rw [h1]
+      exact hG.injOn hex.choose_spec.1 hzD (hex.choose_spec.2.trans hz.symm)
+    rw [hZu]
+    exact ⟨hzD, hzε, hz⟩
+  have hZ0 : Tendsto Z (𝓝[≠] 0) (𝓝[≠] 0) := by
+    refine tendsto_nhdsWithin_iff.2 ⟨Metric.tendsto_nhds.2 fun ε hε ↦ ?_, ?_⟩
+    · filter_upwards [hZ ε hε] with u hu
+      rw [dist_zero_right]
+      exact hu.2.1
+    · filter_upwards [hZ 1 one_pos] with u hu using hu.1.2
+  obtain ⟨hGz, -⟩ := hG.local_data
+  obtain ⟨hFz, -⟩ := hF.local_data
+  have hrat : Tendsto (fun u ↦ Z u / u) (𝓝[≠] 0) (𝓝 (d / c)) := by
+    refine ((hGz.comp hZ0).div hFz hc0).congr' ?_
+    filter_upwards [hZ 1 one_pos, self_mem_nhdsWithin,
+      hFinf.eventually (Bornology.eventually_ne_cobounded 0)] with u hu hu0 hFu
+    have hu0 : u ≠ 0 := hu0
+    simp only [Pi.div_apply, Function.comp_apply, hu.2.2]
+    field_simp
+  have hlt : ‖d / c‖ < κ⁻¹ := by
+    rw [norm_div, div_lt_iff₀ (norm_pos_iff.2 hc0), inv_mul_eq_div, lt_div_iff₀ hκ, mul_comm]
+    exact hκc
+  filter_upwards [hrat.norm.eventually_lt_const hlt, hZ 1 one_pos, self_mem_nhdsWithin]
+    with u hu hZu hu0
+  refine ⟨Z u, hZu.1, hZu.2.2, ?_⟩
+  rw [norm_div, div_lt_iff₀ (norm_pos_iff.2 hu0), inv_mul_eq_div, lt_div_iff₀ hκ, mul_comm] at hu
+  exact hu
+
+/-- The integral of the means of `‖p‖` is the `|q|`-area of the image of the annulus by `G`. -/
+private lemma lintegral_meanNorm_eq_area {G q p : ℂ → ℂ} {d : ℂ} (hG : IsExteriorMap G d)
+    (hp : DifferentiableOn ℂ p (ball 0 1))
+    (hpG : ∀ z ∈ ball (0 : ℂ) 1 \ {0}, p z = z ^ 2 * q (G z) * deriv G z ^ 2)
+    {ε : ℝ} (hε : 0 < ε) :
+    ∫⁻ r in Ioo ε 1, ENNReal.ofReal (meanNorm p r / r) =
+      ∫⁻ w in G '' {z : ℂ | ε < ‖z‖ ∧ ‖z‖ < 1}, ‖q w‖ₑ := by
+  set Dε := {z : ℂ | ε < ‖z‖ ∧ ‖z‖ < 1} with hDε
+  have hDεo : IsOpen Dε := (isOpen_lt continuous_const continuous_norm).inter
+    (isOpen_lt continuous_norm continuous_const)
+  have hDεD : Dε ⊆ ball (0 : ℂ) 1 \ {0} := fun z hz ↦
+    ⟨mem_ball_zero_iff.2 hz.2, norm_pos_iff.1 (hε.trans hz.1)⟩
+  set p₁ := (ball (0 : ℂ) 1).indicator p with hp₁
+  have hp₁m : Measurable p₁ := by
+    classical
+    exact hp.continuousOn.measurable_piecewise continuousOn_const measurableSet_ball
+  have h1 : ∫⁻ r in Ioo ε 1, ENNReal.ofReal (meanNorm p r / r) =
+      ∫⁻ z in Dε, ‖p₁ z‖ₑ / ‖z‖ₑ ^ 2 := by
+    rw [hDε, setLIntegral_annulus hp₁m.eNorm hε.le]
+    refine setLIntegral_congr_fun measurableSet_Ioo fun r hr ↦ ?_
+    have hr0 : 0 < r := hε.trans hr.1
+    have hr' : r ∈ Ico (0 : ℝ) 1 := ⟨hr0.le, hr.2⟩
+    have h2 : ∀ θ, p₁ (r * cis θ) = p (r * cis θ) := fun θ ↦
+      indicator_of_mem (ofReal_mul_cis_mem hr' θ) _
+    simp only [h2]
+    rw [lintegral_meanNorm hp hr', ENNReal.ofReal_div_of_pos hr0]
+  rw [h1, TauCeti.lintegral_image_eq_lintegral_enorm_deriv_sq_mul
+    (fun z hz ↦ hG.differentiableOn.differentiableAt
+      ((isOpen_ball.sdiff isClosed_singleton).mem_nhds (hDεD hz))) hDεo.measurableSet
+    (hG.injOn.mono hDεD)]
+  refine setLIntegral_congr_fun hDεo.measurableSet fun z hz ↦ ?_
+  have hz0 : z ≠ 0 := (hDεD hz).2
+  have hzn : ‖z‖ₑ ^ 2 ≠ 0 := pow_ne_zero 2 (eNorm_ne_zero.2 hz0)
+  have hzt : ‖z‖ₑ ^ 2 ≠ ⊤ := ENNReal.pow_ne_top eNorm_ne_top
+  have e : ‖p₁ z‖ₑ = (‖deriv G z‖ₑ ^ 2 * ‖q (G z)‖ₑ) * ‖z‖ₑ ^ 2 := by
+    rw [hp₁, indicator_of_mem (hDεD hz).1, hpG z (hDεD hz)]
+    simp only [eNorm_mul, eNorm_pow]
+    ring
+  simp only [e]
+  exact ENNReal.mul_div_cancel_right hzn hzt
+
+/-- The `|q|`-area of a set `W` is at most the integral of `|u|⁻²` over the preimage of `W` by the
+welding `F`, since the omitted set of `F` is null. -/
+private lemma lintegral_area_le {n : ℕ} {P : NestedPartition n} {F q : ℂ → ℂ} {c : ℂ}
+    (hF : IsExteriorWelding P F c)
+    (hqF : ∀ u ∈ ball (0 : ℂ) 1 \ {0}, q (F u) * (u * deriv F u) ^ 2 = 1) {W : Set ℂ}
+    (hW : IsOpen W) :
+    ∫⁻ w in W, ‖q w‖ₑ ≤ ∫⁻ u in (ball (0 : ℂ) 1 \ {0}) ∩ F ⁻¹' W, (‖u‖ₑ ^ 2)⁻¹ := by
+  have hFe := hF.toIsExteriorMap
+  set D := ball (0 : ℂ) 1 \ {0}
+  have hDo : IsOpen D := isOpen_ball.sdiff isClosed_singleton
+  set A := D ∩ F ⁻¹' W
+  have hAo : IsOpen A := hFe.differentiableOn.continuousOn.isOpen_inter_preimage hDo hW
+  have hcov : W ⊆ F '' A ∪ omitted F := by
+    intro w hw
+    by_cases hwF : w ∈ omitted F
+    · exact Or.inr hwF
+    obtain ⟨u, hu, rfl⟩ := not_not.1 hwF
+    exact Or.inl ⟨u, ⟨hu, hw⟩, rfl⟩
+  have h1 : ∫⁻ w in W, ‖q w‖ₑ ≤ ∫⁻ w in F '' A, ‖q w‖ₑ := by
+    refine (lintegral_mono_set hcov).trans ((lintegral_union_le _ _ _).trans ?_)
+    rw [setLIntegral_measure_zero _ _ hF.isGluedMap.volume_omitted, add_zero]
+  refine h1.trans_eq ?_
+  rw [TauCeti.lintegral_image_eq_lintegral_enorm_deriv_sq_mul
+    (fun u (hu : u ∈ A) ↦ (hFe.differentiableOn.differentiableAt (hDo.mem_nhds hu.1)))
+    hAo.measurableSet (hF.injOn.mono inter_subset_left)]
+  refine setLIntegral_congr_fun hAo.measurableSet fun u hu ↦ ?_
+  refine ENNReal.eq_inv_of_mul_eq_one_left ?_
+  have := congrArg (‖·‖ₑ) (hqF u hu.1)
+  simp only [eNorm_mul, eNorm_pow, eNorm_one] at this
+  rw [← this]
+  ring
+
 /-- The density `p z = z² q (G z) G' z²` of the metric `|q| |dw|²` pulled back by `G`, and the
 comparison of areas. -/
 private lemma IsExteriorWelding.exists_density {n : ℕ} {P : NestedPartition n} {F G : ℂ → ℂ}
@@ -295,40 +419,14 @@ private lemma IsExteriorWelding.exists_density {n : ℕ} {P : NestedPartition n}
   have hDo : IsOpen D := isOpen_ball.sdiff isClosed_singleton
   have hVo : IsOpen (F '' P.leafPoints)ᶜ := (P.leafPoints_finite.image F).isClosed.isOpen_compl
   have hGV : ∀ z ∈ D, G z ∈ (F '' P.leafPoints)ᶜ := fun z hz h ↦ hleaf h ⟨z, hz, rfl⟩
-  set p₀ : ℂ → ℂ := fun z ↦ z ^ 2 * q (G z) * deriv G z ^ 2 with hp₀
+  set p₀ : ℂ → ℂ := fun z ↦ z ^ 2 * q (G z) * deriv G z ^ 2
   have hGan : ∀ z ∈ D, AnalyticAt ℂ G z := fun z hz ↦
     hG.differentiableOn.analyticAt (hDo.mem_nhds hz)
   have hp₀d : ∀ z ∈ D, DifferentiableAt ℂ p₀ z := fun z hz ↦
     (((differentiableAt_fun_id.pow 2).mul
       ((hq.differentiableAt (hVo.mem_nhds (hGV z hz))).comp z (hGan z hz).differentiableAt)).mul
       ((hGan z hz).deriv.differentiableAt.pow 2))
-  -- the limit at the origin
-  obtain ⟨-, hGlog, -⟩ := hG.local_data
-  obtain ⟨-, hFlog, -⟩ := hFe.local_data
-  have hGinf : Tendsto G (𝓝[≠] 0) (Bornology.cobounded ℂ) := hG.tendsto_zero
-  have hq_inf : Tendsto (fun w ↦ w ^ 2 * q w) (Bornology.cobounded ℂ) (𝓝 1) := by
-    rw [Metric.tendsto_nhds]
-    intro η hη
-    have h1 : ∀ᶠ u in 𝓝[≠] (0 : ℂ), u ∈ D → dist (F u ^ 2 * q (F u)) 1 < η := by
-      have h2 := (hFlog.pow 2).inv₀ (by norm_num)
-      rw [neg_one_sq, inv_one] at h2
-      filter_upwards [Metric.tendsto_nhds.1 h2 η hη] with u hu huD
-      have h3 := hqF u huD
-      have h4 : u * deriv F u ≠ 0 := mul_ne_zero huD.2 (hFe.deriv_ne_zero huD)
-      have h5 : F u ^ 2 * q (F u) = ((u * deriv F u / F u) ^ 2)⁻¹ := by
-        rw [div_pow, inv_div, eq_div_iff (pow_ne_zero 2 h4), mul_assoc, h3, mul_one]
-      rwa [h5]
-    obtain ⟨δ, hδ, hsub⟩ := Metric.mem_nhdsWithin_iff.1 h1
-    filter_upwards [hFe.eventually_exists_preimage hδ] with w hw
-    obtain ⟨u, huD, huδ, rfl⟩ := hw
-    exact hsub ⟨by simpa using huδ, huD.2⟩ huD
-  have hlim : Tendsto p₀ (𝓝[≠] 0) (𝓝 1) := by
-    have h1 := (hq_inf.comp hGinf).mul (hGlog.pow 2)
-    rw [neg_one_sq, one_mul] at h1
-    refine h1.congr' ?_
-    filter_upwards [hGinf.eventually (Bornology.eventually_ne_cobounded 0)] with z hz
-    simp only [Function.comp_apply, hp₀]
-    field_simp
+  have hlim : Tendsto p₀ (𝓝[≠] 0) (𝓝 1) := tendsto_density hFe hG hqF
   set p := Function.update p₀ 0 1
   have hpD : ∀ z ∈ D, p z = p₀ z := fun z hz ↦ Function.update_of_ne hz.2 _ _
   have hpev : ∀ z ∈ D, p =ᶠ[𝓝 z] p₀ := fun z hz ↦ by
@@ -336,7 +434,8 @@ private lemma IsExteriorWelding.exists_density {n : ℕ} {P : NestedPartition n}
   have hp0an : AnalyticAt ℂ p 0 := by
     refine analyticAt_of_differentiable_on_punctured_nhds_of_continuousAt ?_
       (continuousAt_update_same.2 hlim)
-    filter_upwards [IsExteriorMap.punctured_mem] with z hz
+    filter_upwards [sdiff_mem_nhdsWithin_compl (ball_mem_nhds (0 : ℂ) one_pos) {0}]
+      with z hz
     exact (hp₀d z hz).congr_of_eventuallyEq (hpev z hz)
   have hpdiff : DifferentiableOn ℂ p (ball 0 1) := by
     intro z hz
@@ -352,48 +451,7 @@ private lemma IsExteriorWelding.exists_density {n : ℕ} {P : NestedPartition n}
     obtain ⟨κ₁, h1, h2⟩ := exists_between this
     exact ⟨κ₁, h1, (lt_div_iff₀ hd').1 h2⟩
   have hκ10 : 0 < κ₁ := hκ.trans hκ1
-  have hc0 : c ≠ 0 := hF.hasSimplePole.1
-  have hkey : ∀ᶠ u in 𝓝[≠] (0 : ℂ), ∃ z ∈ D, G z = F u ∧ κ₁ * ‖z‖ < ‖u‖ := by
-    classical
-    let Q : ℂ → ℂ → Prop := fun u z ↦ z ∈ D ∧ G z = F u
-    let Z : ℂ → ℂ := fun u ↦ if h : ∃ z, Q u z then h.choose else 0
-    have hFinf : Tendsto F (𝓝[≠] 0) (Bornology.cobounded ℂ) := hFe.tendsto_zero
-    have hZ : ∀ ε > 0, ∀ᶠ u in 𝓝[≠] (0 : ℂ), Z u ∈ D ∧ ‖Z u‖ < ε ∧ G (Z u) = F u := by
-      intro ε hε
-      filter_upwards [hFinf.eventually (hG.eventually_exists_preimage hε)] with u hu
-      obtain ⟨z, hzD, hzε, hz⟩ := hu
-      have hex : ∃ z, Q u z := ⟨z, hzD, hz⟩
-      have hZu : Z u = z := by
-        have h1 : Z u = hex.choose := dite_eq_left hex
-        rw [h1]
-        exact hG.injOn hex.choose_spec.1 hzD (hex.choose_spec.2.trans hz.symm)
-      rw [hZu]
-      exact ⟨hzD, hzε, hz⟩
-    have hZ0 : Tendsto Z (𝓝[≠] 0) (𝓝[≠] 0) := by
-      refine tendsto_nhdsWithin_iff.2 ⟨Metric.tendsto_nhds.2 fun ε hε ↦ ?_, ?_⟩
-      · filter_upwards [hZ ε hε] with u hu
-        rw [dist_zero_right]
-        exact hu.2.1
-      · filter_upwards [hZ 1 one_pos] with u hu using hu.1.2
-    obtain ⟨hGz, -⟩ := hG.local_data
-    obtain ⟨hFz, -⟩ := hFe.local_data
-    have hrat : Tendsto (fun u ↦ Z u / u) (𝓝[≠] 0) (𝓝 (d / c)) := by
-      refine ((hGz.comp hZ0).div hFz hc0).congr' ?_
-      filter_upwards [hZ 1 one_pos, self_mem_nhdsWithin,
-        hFinf.eventually (Bornology.eventually_ne_cobounded 0)] with u hu hu0 hFu
-      have hu0 : u ≠ 0 := hu0
-      simp only [Pi.div_apply, Function.comp_apply, hu.2.2]
-      field_simp
-    have hlt : ‖d / c‖ < κ₁⁻¹ := by
-      rw [norm_div, div_lt_iff₀ (norm_pos_iff.2 hc0), inv_mul_eq_div, lt_div_iff₀ hκ10,
-        mul_comm]
-      exact hκ2
-    filter_upwards [hrat.norm.eventually_lt_const hlt, hZ 1 one_pos, self_mem_nhdsWithin]
-      with u hu hZu hu0
-    refine ⟨Z u, hZu.1, hZu.2.2, ?_⟩
-    rw [norm_div, div_lt_iff₀ (norm_pos_iff.2 hu0), inv_mul_eq_div, lt_div_iff₀ hκ10,
-      mul_comm] at hu
-    exact hu
+  have hkey := eventually_exists_preimage_lt hFe hG hκ10 hκ2
   obtain ⟨δ, hδ, hsub⟩ := Metric.mem_nhdsWithin_iff.1 hkey
   have hsmall : ∀ᶠ ε in 𝓝[>] (0 : ℝ), κ₁ * ε < δ ∧ κ₁ * ε < 1 ∧ ε < 1 := by
     have h1 : Tendsto (fun ε : ℝ ↦ κ₁ * ε) (𝓝[>] 0) (𝓝 0) := by
@@ -405,15 +463,12 @@ private lemma IsExteriorWelding.exists_density {n : ℕ} {P : NestedPartition n}
   filter_upwards [hsmall, self_mem_nhdsWithin] with ε hsm hε
   obtain ⟨hεδ, hε1, -⟩ := hsm
   have hε : 0 < ε := hε
-  set Dε := {z : ℂ | ε < ‖z‖ ∧ ‖z‖ < 1} with hDε
+  set Dε := {z : ℂ | ε < ‖z‖ ∧ ‖z‖ < 1}
   have hDεo : IsOpen Dε := (isOpen_lt continuous_const continuous_norm).inter
     (isOpen_lt continuous_norm continuous_const)
   have hDεD : Dε ⊆ D := fun z hz ↦
     ⟨mem_ball_zero_iff.2 hz.2, norm_pos_iff.1 (hε.trans hz.1)⟩
-  set A := D ∩ F ⁻¹' (G '' Dε)
-  have hAo : IsOpen A := hFe.differentiableOn.continuousOn.isOpen_inter_preimage hDo
-    (hG.isOpen_image hDεo hDεD)
-  have hAsub : A ⊆ {u : ℂ | κ * ε < ‖u‖ ∧ ‖u‖ < 1} := by
+  have hAsub : D ∩ F ⁻¹' (G '' Dε) ⊆ {u : ℂ | κ * ε < ‖u‖ ∧ ‖u‖ < 1} := by
     rintro u ⟨huD, z', hz', he⟩
     refine ⟨?_, mem_ball_zero_iff.1 huD.1⟩
     refine (mul_lt_mul_of_pos_right hκ1 hε).trans_le (le_of_not_gt fun hlt ↦ ?_)
@@ -421,57 +476,10 @@ private lemma IsExteriorWelding.exists_density {n : ℕ} {P : NestedPartition n}
     have := hG.injOn hzD (hDεD hz') (hzu.trans he.symm)
     subst this
     exact lt_irrefl _ (hz'.1.trans (lt_of_mul_lt_mul_left (hzn.trans hlt) hκ10.le))
-  -- areas
-  set p₁ := (ball (0 : ℂ) 1).indicator p with hp₁
-  have hp₁m : Measurable p₁ := by
-    classical
-    exact hpdiff.continuousOn.measurable_piecewise continuousOn_const measurableSet_ball
-  have h1 : ∫⁻ r in Ioo ε 1, ENNReal.ofReal (meanNorm p r / r) =
-      ∫⁻ z in Dε, ‖p₁ z‖ₑ / ‖z‖ₑ ^ 2 := by
-    rw [hDε, setLIntegral_annulus hp₁m.eNorm hε.le]
-    refine setLIntegral_congr_fun measurableSet_Ioo fun r hr ↦ ?_
-    have hr0 : 0 < r := hε.trans hr.1
-    have hr' : r ∈ Ico (0 : ℝ) 1 := ⟨hr0.le, hr.2⟩
-    have h2 : ∀ θ, p₁ (r * cis θ) = p (r * cis θ) := fun θ ↦
-      indicator_of_mem (ofReal_mul_cis_mem hr' θ) _
-    simp only [h2]
-    rw [lintegral_meanNorm hpdiff hr', ENNReal.ofReal_div_of_pos hr0]
-  have h2 : ∫⁻ z in Dε, ‖p₁ z‖ₑ / ‖z‖ₑ ^ 2 = ∫⁻ w in G '' Dε, ‖q w‖ₑ := by
-    rw [TauCeti.lintegral_image_eq_lintegral_enorm_deriv_sq_mul
-      (fun z hz ↦ (hGan z (hDεD hz)).differentiableAt) hDεo.measurableSet
-      (hG.injOn.mono hDεD)]
-    refine setLIntegral_congr_fun hDεo.measurableSet fun z hz ↦ ?_
-    have hz0 : z ≠ 0 := (hDεD hz).2
-    have hzn : ‖z‖ₑ ^ 2 ≠ 0 := pow_ne_zero 2 (eNorm_ne_zero.2 hz0)
-    have hzt : ‖z‖ₑ ^ 2 ≠ ⊤ := ENNReal.pow_ne_top eNorm_ne_top
-    have e : ‖p₁ z‖ₑ = (‖deriv G z‖ₑ ^ 2 * ‖q (G z)‖ₑ) * ‖z‖ₑ ^ 2 := by
-      rw [hp₁, indicator_of_mem (hDεD hz).1, hpD z (hDεD hz)]
-      simp only [hp₀, eNorm_mul, eNorm_pow]
-      ring
-    simp only [e]
-    exact ENNReal.mul_div_cancel_right hzn hzt
-  have h3 : ∫⁻ w in G '' Dε, ‖q w‖ₑ ≤ ∫⁻ w in F '' A, ‖q w‖ₑ := by
-    have hcov : G '' Dε ⊆ F '' A ∪ omitted F := by
-      intro w hw
-      by_cases hwF : w ∈ omitted F
-      · exact Or.inr hwF
-      obtain ⟨u, hu, rfl⟩ := not_not.1 hwF
-      exact Or.inl ⟨u, ⟨hu, hw⟩, rfl⟩
-    refine (lintegral_mono_set hcov).trans ((lintegral_union_le _ _ _).trans ?_)
-    rw [setLIntegral_measure_zero _ _ hF.isGluedMap.volume_omitted, add_zero]
-  have h4 : ∫⁻ w in F '' A, ‖q w‖ₑ = ∫⁻ u in A, (‖u‖ₑ ^ 2)⁻¹ := by
-    rw [TauCeti.lintegral_image_eq_lintegral_enorm_deriv_sq_mul
-      (fun u (hu : u ∈ A) ↦ (hFe.differentiableOn.differentiableAt (hDo.mem_nhds hu.1)))
-      hAo.measurableSet (hF.injOn.mono inter_subset_left)]
-    refine setLIntegral_congr_fun hAo.measurableSet fun u hu ↦ ?_
-    refine ENNReal.eq_inv_of_mul_eq_one_left ?_
-    have := congrArg (‖·‖ₑ) (hqF u hu.1)
-    simp only [eNorm_mul, eNorm_pow, eNorm_one] at this
-    rw [← this]
-    ring
-  rw [h1, h2]
-  refine h3.trans (h4.le.trans ((lintegral_mono_set hAsub).trans ?_))
   have hκε : κ * ε < 1 := (mul_lt_mul_of_pos_right hκ1 hε).trans hε1
+  rw [lintegral_meanNorm_eq_area hG hpdiff hpD hε]
+  refine (lintegral_area_le hF hqF (hG.isOpen_image hDεo hDεD)).trans
+    ((lintegral_mono_set hAsub).trans ?_)
   rw [setLIntegral_annulus_one (mul_pos hκ hε) hκε.le]
 
 /-- **Weldings are extremal.** -/
@@ -498,143 +506,166 @@ theorem IsExteriorWelding.norm_le {n : ℕ} {P : NestedPartition n} {F G : ℂ �
     Real.log_mul hκ0.ne' hε.ne'] at h4
   linarith [Real.log_pos hκ1]
 
+/-- The area bound on the annulus `a < |z| < b`: the integral of the means is at most that of
+the constant `2π`. -/
+private lemma integral_meanNorm_div_le {p : ℂ → ℂ} (hp : DifferentiableOn ℂ p (ball 0 1))
+    (hp0 : p 0 = 1)
+    (hub : ∀ κ : ℝ, 0 < κ → κ < 1 → ∀ᶠ ε in 𝓝[>] (0 : ℝ),
+      ∫⁻ r in Ioo ε 1, ENNReal.ofReal (meanNorm p r / r) ≤
+        ENNReal.ofReal (2 * π * Real.log (1 / (κ * ε))))
+    {a b : ℝ} (ha0 : 0 < a) (hab : a < b) (hb1 : b < 1) :
+    ∫ s in a..b, meanNorm p s / s ≤ 2 * π * Real.log (b / a) := by
+  have hb0 : 0 < b := ha0.trans hab
+  have hpos : ∀ s ∈ Icc a b, 0 < s := fun s hs ↦ ha0.trans_le hs.1
+  have hgc : ContinuousOn (fun s ↦ meanNorm p s / s) (Icc a b) :=
+    (continuousOn_meanNorm hp ha0.le hb1).div continuousOn_id fun s hs ↦ (hpos s hs).ne'
+  have hgnn : ∀ s ∈ Icc a b, 0 ≤ meanNorm p s / s := fun s hs ↦
+    div_nonneg (intervalIntegral.integral_nonneg (by linarith [Real.pi_pos])
+      fun _ _ ↦ norm_nonneg _) (hpos s hs).le
+  set J := ∫ s in a..b, meanNorm p s / s with hJ
+  have hJl : ∫⁻ s in Ioo a b, ENNReal.ofReal (meanNorm p s / s) = ENNReal.ofReal J := by
+    rw [hJ, intervalIntegral.integral_of_le hab.le, integral_Ioc_eq_integral_Ioo,
+      ofReal_integral_eq_lintegral_ofReal
+        (hgc.integrableOn_Icc.mono_set Ioo_subset_Icc_self)]
+    filter_upwards [ae_restrict_mem measurableSet_Ioo] with s hs
+    exact hgnn s (Ioo_subset_Icc_self hs)
+  have hJ0 : 0 ≤ J := intervalIntegral.integral_nonneg hab.le hgnn
+  have hJκ : ∀ κ : ℝ, 0 < κ → κ < 1 → J ≤ 2 * π * Real.log (b / (κ * a)) := by
+    intro κ hκ hκ1
+    have hsmall : ∀ᶠ ε in 𝓝[>] (0 : ℝ), ε ∈ Ioo 0 a := Ioo_mem_nhdsGT ha0
+    obtain ⟨ε, h1, hε, hεa⟩ := ((hub κ hκ hκ1).and hsmall).exists
+    have l1 := le_lintegral_meanNorm hp hp0 hε hεa.le (hab.le.trans hb1.le)
+    have l2 := le_lintegral_meanNorm hp hp0 hb0 hb1.le le_rfl
+    have hsplit : (∫⁻ s in Ioo ε a, ENNReal.ofReal (meanNorm p s / s)) +
+        (∫⁻ s in Ioo a b, ENNReal.ofReal (meanNorm p s / s)) +
+        (∫⁻ s in Ioo b 1, ENNReal.ofReal (meanNorm p s / s)) ≤
+          ∫⁻ s in Ioo ε 1, ENNReal.ofReal (meanNorm p s / s) := by
+      rw [← lintegral_union measurableSet_Ioo, ← lintegral_union measurableSet_Ioo]
+      · refine lintegral_mono_set (union_subset (union_subset ?_ ?_) ?_)
+        · exact Ioo_subset_Ioo le_rfl (hab.le.trans hb1.le)
+        · exact Ioo_subset_Ioo hεa.le hb1.le
+        · exact Ioo_subset_Ioo (hεa.le.trans hab.le) le_rfl
+      · refine disjoint_left.2 fun s hs hs' ↦ ?_
+        rcases hs with hs | hs
+        · exact lt_irrefl s (hs.2.trans (hab.trans hs'.1))
+        · exact lt_irrefl s (hs.2.trans hs'.1)
+      · exact disjoint_left.2 fun s hs hs' ↦ lt_irrefl s (hs.2.trans hs'.1)
+    have h2 := (add_le_add (add_le_add l1 hJl.ge) l2).trans (hsplit.trans h1)
+    have n1 : 0 ≤ 2 * π * Real.log (a / ε) :=
+      mul_nonneg Real.two_pi_pos.le (Real.log_nonneg ((one_le_div hε).2 hεa.le))
+    have n2 : 0 ≤ 2 * π * Real.log (1 / b) :=
+      mul_nonneg Real.two_pi_pos.le (Real.log_nonneg ((one_le_div hb0).2 hb1.le))
+    have n3 : 0 ≤ 2 * π * Real.log (1 / (κ * ε)) := by
+      refine mul_nonneg Real.two_pi_pos.le (Real.log_nonneg ((one_le_div (mul_pos hκ hε)).2 ?_))
+      exact (mul_le_of_le_one_left hε.le hκ1.le).trans (hεa.le.trans (hab.le.trans hb1.le))
+    rw [← ENNReal.ofReal_add n1 hJ0, ← ENNReal.ofReal_add (add_nonneg n1 hJ0) n2,
+      ENNReal.ofReal_le_ofReal_iff n3] at h2
+    rw [Real.log_div ha0.ne' hε.ne', one_div, one_div, Real.log_inv, Real.log_inv,
+      Real.log_mul hκ.ne' hε.ne'] at h2
+    rw [Real.log_div hb0.ne' (mul_pos hκ ha0).ne', Real.log_mul hκ.ne' ha0.ne']
+    linarith
+  -- let `κ → 1`
+  have ht : Tendsto (fun κ : ℝ ↦ 2 * π * Real.log (b / (κ * a))) (𝓝[<] 1)
+      (𝓝 (2 * π * Real.log (b / a))) := by
+    have : ContinuousAt (fun κ : ℝ ↦ 2 * π * Real.log (b / (κ * a))) 1 := by
+      refine continuousAt_const.mul (ContinuousAt.log ?_ ?_)
+      · exact continuousAt_const.div (continuousAt_id.mul continuousAt_const)
+          (by simpa using ha0.ne')
+      · rw [one_mul]
+        exact (div_pos hb0 ha0).ne'
+    have h1 := this.tendsto.mono_left (nhdsWithin_le_nhds (s := Iio (1 : ℝ)))
+    rwa [one_mul] at h1
+  refine ge_of_tendsto ht ?_
+  filter_upwards [Ioo_mem_nhdsLT one_pos] with κ hκ using hJκ κ hκ.1 hκ.2
+
+/-- In the case of equality the means of `‖p‖` are `2π`. -/
+private lemma meanNorm_eq_two_pi {p : ℂ → ℂ} (hp : DifferentiableOn ℂ p (ball 0 1))
+    (hp0 : p 0 = 1)
+    (hub : ∀ κ : ℝ, 0 < κ → κ < 1 → ∀ᶠ ε in 𝓝[>] (0 : ℝ),
+      ∫⁻ r in Ioo ε 1, ENNReal.ofReal (meanNorm p r / r) ≤
+        ENNReal.ofReal (2 * π * Real.log (1 / (κ * ε))))
+    {r : ℝ} (hr : r ∈ Ioo (0 : ℝ) 1) : meanNorm p r = 2 * π := by
+  obtain ⟨a, ha0, har⟩ := exists_between hr.1
+  obtain ⟨b, hrb, hb1⟩ := exists_between hr.2
+  have hab : a < b := har.trans hrb
+  have hb0 : 0 < b := ha0.trans hab
+  set f : ℝ → ℝ := fun r ↦ (meanNorm p r - 2 * π) / r with hf
+  have hpos : ∀ s ∈ Icc a b, 0 < s := fun s hs ↦ ha0.trans_le hs.1
+  have hcm : ContinuousOn (meanNorm p) (Icc a b) := continuousOn_meanNorm hp ha0.le hb1
+  have hfc : ContinuousOn f (Icc a b) :=
+    (hcm.sub continuousOn_const).div continuousOn_id fun s hs ↦ (hpos s hs).ne'
+  have hfnn : ∀ s ∈ Icc a b, 0 ≤ f s := fun s hs ↦
+    div_nonneg (sub_nonneg.2 (two_pi_le_meanNorm hp hp0 ⟨(hpos s hs).le, hs.2.trans_lt hb1⟩))
+      (hpos s hs).le
+  have hgi : IntervalIntegrable (fun s ↦ meanNorm p s / s) volume a b :=
+    (hcm.div continuousOn_id fun s hs ↦ (hpos s hs).ne').intervalIntegrable_of_Icc hab.le
+  have hJle := integral_meanNorm_div_le hp hp0 hub ha0 hab hb1
+  have hfint : ∫ s in a..b, f s =
+      (∫ s in a..b, meanNorm p s / s) - 2 * π * Real.log (b / a) := by
+    have hi : IntervalIntegrable (fun s : ℝ ↦ 2 * π * s⁻¹) volume a b :=
+      (continuousOn_const.mul (continuousOn_id.inv₀ fun s hs ↦
+        (hpos s hs).ne')).intervalIntegrable_of_Icc hab.le
+    have e : f = fun s ↦ meanNorm p s / s - 2 * π * s⁻¹ := by
+      funext s
+      rw [hf]
+      ring
+    rw [e, intervalIntegral.integral_sub hgi hi, intervalIntegral.integral_const_mul,
+      integral_inv_of_pos ha0 hb0]
+  have hfr : f r = 0 := by
+    refine le_antisymm (not_lt.1 fun hlt ↦ ?_) (hfnn r ⟨har.le, hrb.le⟩)
+    have := intervalIntegral.integral_pos (a := a) (b := b) hab hfc
+      (fun s hs ↦ hfnn s (Ioc_subset_Icc_self hs)) ⟨r, ⟨har.le, hrb.le⟩, hlt⟩
+    rw [hfint] at this
+    linarith
+  rw [hf] at hfr
+  simp only [div_eq_zero_iff, sub_eq_zero] at hfr
+  exact hfr.resolve_right hr.1.ne'
+
+/-- A holomorphic `p` with `p 0 = 1` and mean of `‖p‖` equal to `1` on circles is real. -/
+private lemma im_eq_zero_of_meanNorm {p : ℂ → ℂ} (hp : DifferentiableOn ℂ p (ball 0 1))
+    (hp0 : p 0 = 1) (hmean : ∀ r ∈ Ioo (0 : ℝ) 1, meanNorm p r = 2 * π) :
+    ∀ z ∈ ball (0 : ℂ) 1, z ≠ 0 → (p z).im = 0 := by
+  intro z hz hz0
+  set r := ‖z‖
+  have hrI : r ∈ Ioo (0 : ℝ) 1 := ⟨norm_pos_iff.2 hz0, mem_ball_zero_iff.1 hz⟩
+  have hr' : r ∈ Ico (0 : ℝ) 1 := Ioo_subset_Ico_self hrI
+  have hc := continuous_on_circle hp hr'
+  have hre : ∫ θ in -π..π, (p (r * cis θ)).re = 2 * π := by
+    have := reCLM.intervalIntegral_comp_comm (hc.intervalIntegrable (μ := volume) (-π) π)
+    simp only [reCLM_apply] at this
+    rw [this, integral_on_circle hp hr', hp0]
+    simp
+  set g : ℝ → ℝ := fun θ ↦ ‖p (r * cis θ)‖ - (p (r * cis θ)).re with hg
+  have hgc : Continuous g := hc.norm.sub (continuous_re.comp hc)
+  have hgnn : ∀ θ, 0 ≤ g θ := fun θ ↦ sub_nonneg.2 (re_le_norm _)
+  have hgint : ∫ θ in -π..π, g θ = 0 := by
+    change ∫ θ in -π..π, (‖p (r * cis θ)‖ - (p (r * cis θ)).re) = 0
+    have i1 : IntervalIntegrable (fun θ ↦ (p (r * cis θ)).re) volume (-π) π :=
+      (continuous_re.comp hc).intervalIntegrable _ _
+    rw [intervalIntegral.integral_sub (hc.norm.intervalIntegrable (μ := volume) _ _) i1]
+    change meanNorm p r - _ = 0
+    rw [hmean r hrI, hre, sub_self]
+  have hπ := Real.pi_pos
+  have hg0 : ∀ θ ∈ Icc (-π) π, g θ = 0 := by
+    intro θ hθ
+    refine le_antisymm (not_lt.1 fun hlt ↦ ?_) (hgnn θ)
+    have := intervalIntegral.integral_pos (a := -π) (b := π) (by linarith) hgc.continuousOn
+      (fun s _ ↦ hgnn s) ⟨θ, hθ, hlt⟩
+    rw [hgint] at this
+    exact lt_irrefl _ this
+  have h1 := hg0 (arg z) ⟨(neg_pi_lt_arg z).le, arg_le_pi z⟩
+  have h2 : (r : ℂ) * cis (arg z) = z := norm_mul_exp_arg_mul_I z
+  simp only [hg, h2] at h1
+  have h3 : (p z).re = ‖p z‖ := by linarith
+  exact (nonneg_iff.1 (re_eq_norm.1 h3)).2.symm
+
 /-- In the case of equality the density is constant. -/
 private lemma eq_one_of_area_le {p : ℂ → ℂ} (hp : DifferentiableOn ℂ p (ball 0 1)) (hp0 : p 0 = 1)
     (hub : ∀ κ : ℝ, 0 < κ → κ < 1 → ∀ᶠ ε in 𝓝[>] (0 : ℝ),
       ∫⁻ r in Ioo ε 1, ENNReal.ofReal (meanNorm p r / r) ≤
         ENNReal.ofReal (2 * π * Real.log (1 / (κ * ε)))) :
     EqOn p 1 (ball 0 1) := by
-  -- the means of `‖p‖` are `1`
-  have hmean : ∀ r ∈ Ioo (0 : ℝ) 1, meanNorm p r = 2 * π := by
-    intro r hr
-    obtain ⟨a, ha0, har⟩ := exists_between hr.1
-    obtain ⟨b, hrb, hb1⟩ := exists_between hr.2
-    have hab : a < b := har.trans hrb
-    have hb0 : 0 < b := ha0.trans hab
-    set f : ℝ → ℝ := fun r ↦ (meanNorm p r - 2 * π) / r with hf
-    have hpos : ∀ s ∈ Icc a b, 0 < s := fun s hs ↦ ha0.trans_le hs.1
-    have hcm : ContinuousOn (meanNorm p) (Icc a b) := continuousOn_meanNorm hp ha0.le hb1
-    have hfc : ContinuousOn f (Icc a b) :=
-      (hcm.sub continuousOn_const).div continuousOn_id fun s hs ↦ (hpos s hs).ne'
-    have hfnn : ∀ s ∈ Icc a b, 0 ≤ f s := fun s hs ↦
-      div_nonneg (sub_nonneg.2 (two_pi_le_meanNorm hp hp0 ⟨(hpos s hs).le, hs.2.trans_lt hb1⟩))
-        (hpos s hs).le
-    have hgc : ContinuousOn (fun s ↦ meanNorm p s / s) (Icc a b) :=
-      hcm.div continuousOn_id fun s hs ↦ (hpos s hs).ne'
-    have hgnn : ∀ s ∈ Icc a b, 0 ≤ meanNorm p s / s := fun s hs ↦
-      div_nonneg (intervalIntegral.integral_nonneg (by linarith [Real.pi_pos])
-        fun _ _ ↦ norm_nonneg _) (hpos s hs).le
-    have hgi : IntervalIntegrable (fun s ↦ meanNorm p s / s) volume a b :=
-      hgc.intervalIntegrable_of_Icc hab.le
-    set J := ∫ s in a..b, meanNorm p s / s with hJ
-    have hJl : ∫⁻ s in Ioo a b, ENNReal.ofReal (meanNorm p s / s) = ENNReal.ofReal J := by
-      rw [hJ, intervalIntegral.integral_of_le hab.le, integral_Ioc_eq_integral_Ioo,
-        ofReal_integral_eq_lintegral_ofReal
-          (hgc.integrableOn_Icc.mono_set Ioo_subset_Icc_self)]
-      filter_upwards [ae_restrict_mem measurableSet_Ioo] with s hs
-      exact hgnn s (Ioo_subset_Icc_self hs)
-    have hJ0 : 0 ≤ J := intervalIntegral.integral_nonneg hab.le hgnn
-    have hJκ : ∀ κ : ℝ, 0 < κ → κ < 1 → J ≤ 2 * π * Real.log (b / (κ * a)) := by
-      intro κ hκ hκ1
-      have hsmall : ∀ᶠ ε in 𝓝[>] (0 : ℝ), ε ∈ Ioo 0 a := Ioo_mem_nhdsGT ha0
-      obtain ⟨ε, h1, hε, hεa⟩ := ((hub κ hκ hκ1).and hsmall).exists
-      have l1 := le_lintegral_meanNorm hp hp0 hε hεa.le (hab.le.trans hb1.le)
-      have l2 := le_lintegral_meanNorm hp hp0 hb0 hb1.le le_rfl
-      have hsplit : (∫⁻ s in Ioo ε a, ENNReal.ofReal (meanNorm p s / s)) +
-          (∫⁻ s in Ioo a b, ENNReal.ofReal (meanNorm p s / s)) +
-          (∫⁻ s in Ioo b 1, ENNReal.ofReal (meanNorm p s / s)) ≤
-            ∫⁻ s in Ioo ε 1, ENNReal.ofReal (meanNorm p s / s) := by
-        rw [← lintegral_union measurableSet_Ioo, ← lintegral_union measurableSet_Ioo]
-        · refine lintegral_mono_set (union_subset (union_subset ?_ ?_) ?_)
-          · exact Ioo_subset_Ioo le_rfl (hab.le.trans hb1.le)
-          · exact Ioo_subset_Ioo hεa.le hb1.le
-          · exact Ioo_subset_Ioo (hεa.le.trans hab.le) le_rfl
-        · refine disjoint_left.2 fun s hs hs' ↦ ?_
-          rcases hs with hs | hs
-          · exact lt_irrefl s (hs.2.trans (hab.trans hs'.1))
-          · exact lt_irrefl s (hs.2.trans hs'.1)
-        · exact disjoint_left.2 fun s hs hs' ↦ lt_irrefl s (hs.2.trans hs'.1)
-      have h2 := (add_le_add (add_le_add l1 hJl.ge) l2).trans (hsplit.trans h1)
-      have n1 : 0 ≤ 2 * π * Real.log (a / ε) :=
-        mul_nonneg Real.two_pi_pos.le (Real.log_nonneg ((one_le_div hε).2 hεa.le))
-      have n2 : 0 ≤ 2 * π * Real.log (1 / b) :=
-        mul_nonneg Real.two_pi_pos.le (Real.log_nonneg ((one_le_div hb0).2 hb1.le))
-      have n3 : 0 ≤ 2 * π * Real.log (1 / (κ * ε)) := by
-        refine mul_nonneg Real.two_pi_pos.le (Real.log_nonneg ((one_le_div (mul_pos hκ hε)).2 ?_))
-        exact (mul_le_of_le_one_left hε.le hκ1.le).trans (hεa.le.trans (hab.le.trans hb1.le))
-      rw [← ENNReal.ofReal_add n1 hJ0, ← ENNReal.ofReal_add (add_nonneg n1 hJ0) n2,
-        ENNReal.ofReal_le_ofReal_iff n3] at h2
-      rw [Real.log_div ha0.ne' hε.ne', one_div, one_div, Real.log_inv, Real.log_inv,
-        Real.log_mul hκ.ne' hε.ne'] at h2
-      rw [Real.log_div hb0.ne' (mul_pos hκ ha0).ne', Real.log_mul hκ.ne' ha0.ne']
-      linarith
-    have hJle : J ≤ 2 * π * Real.log (b / a) := by
-      have ht : Tendsto (fun κ : ℝ ↦ 2 * π * Real.log (b / (κ * a))) (𝓝[<] 1)
-          (𝓝 (2 * π * Real.log (b / a))) := by
-        have : ContinuousAt (fun κ : ℝ ↦ 2 * π * Real.log (b / (κ * a))) 1 := by
-          refine continuousAt_const.mul (ContinuousAt.log ?_ ?_)
-          · exact continuousAt_const.div (continuousAt_id.mul continuousAt_const)
-              (by simpa using ha0.ne')
-          · rw [one_mul]
-            exact (div_pos hb0 ha0).ne'
-        have h1 := this.tendsto.mono_left (nhdsWithin_le_nhds (s := Iio (1 : ℝ)))
-        rwa [one_mul] at h1
-      refine ge_of_tendsto ht ?_
-      filter_upwards [Ioo_mem_nhdsLT one_pos] with κ hκ using hJκ κ hκ.1 hκ.2
-    have hfint : ∫ s in a..b, f s = J - 2 * π * Real.log (b / a) := by
-      have hi : IntervalIntegrable (fun s : ℝ ↦ 2 * π * s⁻¹) volume a b :=
-        (continuousOn_const.mul (continuousOn_id.inv₀ fun s hs ↦
-          (hpos s hs).ne')).intervalIntegrable_of_Icc hab.le
-      have e : f = fun s ↦ meanNorm p s / s - 2 * π * s⁻¹ := by
-        funext s
-        rw [hf]
-        ring
-      rw [e, intervalIntegral.integral_sub hgi hi, intervalIntegral.integral_const_mul,
-        integral_inv_of_pos ha0 hb0]
-    have hfr : f r = 0 := by
-      refine le_antisymm (not_lt.1 fun hlt ↦ ?_) (hfnn r ⟨har.le, hrb.le⟩)
-      have := intervalIntegral.integral_pos (a := a) (b := b) hab hfc
-        (fun s hs ↦ hfnn s (Ioc_subset_Icc_self hs)) ⟨r, ⟨har.le, hrb.le⟩, hlt⟩
-      rw [hfint] at this
-      linarith
-    rw [hf] at hfr
-    simp only [div_eq_zero_iff, sub_eq_zero] at hfr
-    exact hfr.resolve_right hr.1.ne'
-  -- `p` is real
-  have hreal : ∀ z ∈ ball (0 : ℂ) 1, z ≠ 0 → (p z).im = 0 := by
-    intro z hz hz0
-    set r := ‖z‖
-    have hrI : r ∈ Ioo (0 : ℝ) 1 := ⟨norm_pos_iff.2 hz0, mem_ball_zero_iff.1 hz⟩
-    have hr' : r ∈ Ico (0 : ℝ) 1 := Ioo_subset_Ico_self hrI
-    have hc := continuous_on_circle hp hr'
-    have hre : ∫ θ in -π..π, (p (r * cis θ)).re = 2 * π := by
-      have := reCLM.intervalIntegral_comp_comm (hc.intervalIntegrable (μ := volume) (-π) π)
-      simp only [reCLM_apply] at this
-      rw [this, integral_on_circle hp hr', hp0]
-      simp
-    set g : ℝ → ℝ := fun θ ↦ ‖p (r * cis θ)‖ - (p (r * cis θ)).re with hg
-    have hgc : Continuous g := hc.norm.sub (continuous_re.comp hc)
-    have hgnn : ∀ θ, 0 ≤ g θ := fun θ ↦ sub_nonneg.2 (re_le_norm _)
-    have hgint : ∫ θ in -π..π, g θ = 0 := by
-      change ∫ θ in -π..π, (‖p (r * cis θ)‖ - (p (r * cis θ)).re) = 0
-      have i1 : IntervalIntegrable (fun θ ↦ (p (r * cis θ)).re) volume (-π) π :=
-        (continuous_re.comp hc).intervalIntegrable _ _
-      rw [intervalIntegral.integral_sub (hc.norm.intervalIntegrable (μ := volume) _ _) i1]
-      change meanNorm p r - _ = 0
-      rw [hmean r hrI, hre, sub_self]
-    have hπ := Real.pi_pos
-    have hg0 : ∀ θ ∈ Icc (-π) π, g θ = 0 := by
-      intro θ hθ
-      refine le_antisymm (not_lt.1 fun hlt ↦ ?_) (hgnn θ)
-      have := intervalIntegral.integral_pos (a := -π) (b := π) (by linarith) hgc.continuousOn
-        (fun s _ ↦ hgnn s) ⟨θ, hθ, hlt⟩
-      rw [hgint] at this
-      exact lt_irrefl _ this
-    have h1 := hg0 (arg z) ⟨(neg_pi_lt_arg z).le, arg_le_pi z⟩
-    have h2 : (r : ℂ) * cis (arg z) = z := norm_mul_exp_arg_mul_I z
-    simp only [hg, h2] at h1
-    have h3 : (p z).re = ‖p z‖ := by linarith
-    exact (nonneg_iff.1 (re_eq_norm.1 h3)).2.symm
+  have hreal := im_eq_zero_of_meanNorm hp hp0 fun _ hr ↦ meanNorm_eq_two_pi hp hp0 hub hr
   -- hence constant
   have han : AnalyticOnNhd ℂ p (ball 0 1) := hp.analyticOnNhd isOpen_ball
   rcases han.is_constant_or_isOpen (convex_ball _ _).isPreconnected with ⟨w, hw⟩ | hopen
@@ -658,21 +689,17 @@ private lemma eq_one_of_area_le {p : ℂ → ℂ} (hp : DifferentiableOn ℂ p (
   linarith
 
 private lemma isPreconnected_punctured : IsPreconnected (ball (0 : ℂ) 1 \ {0}) := by
-  have h : (fun x : ℝ × ℝ ↦ (x.1 : ℂ) * cis x.2) '' (Ioo (0 : ℝ) 1 ×ˢ univ) =
-      ball (0 : ℂ) 1 \ {0} := by
+  have h : exp '' {w : ℂ | w.re < 0} = ball (0 : ℂ) 1 \ {0} := by
     ext z
     constructor
-    · rintro ⟨⟨r, θ⟩, ⟨hr, -⟩, rfl⟩
-      refine ⟨?_, mul_ne_zero (ofReal_ne_zero.2 hr.1.ne') (cis_ne_zero θ)⟩
-      rw [mem_ball_zero_iff, norm_mul, norm_cis, mul_one, norm_real, Real.norm_eq_abs,
-        abs_of_pos hr.1]
-      exact hr.2
+    · rintro ⟨w, hw, rfl⟩
+      exact ⟨by simpa [norm_exp] using hw, exp_ne_zero w⟩
     · intro hz
-      exact ⟨(‖z‖, arg z), ⟨⟨norm_pos_iff.2 hz.2, mem_ball_zero_iff.1 hz.1⟩, mem_univ _⟩,
-        norm_mul_exp_arg_mul_I z⟩
+      refine ⟨log z, ?_, exp_log hz.2⟩
+      rw [mem_ofPred_eq, log_re]
+      exact Real.log_neg (norm_pos_iff.2 hz.2) (mem_ball_zero_iff.1 hz.1)
   rw [← h]
-  refine (isPreconnected_Ioo.prod isPreconnected_univ).image _ (Continuous.continuousOn ?_)
-  exact (continuous_ofReal.comp continuous_fst).mul (continuous_cis.comp continuous_snd)
+  exact (convex_halfSpace_re_lt 0).isPreconnected.image _ continuous_exp.continuousOn
 
 /-- A holomorphic function with `z H' = H` near `0` is linear near `0`. -/
 private lemma eventually_eq_mul_deriv {H : ℂ → ℂ} (hH : AnalyticAt ℂ H 0) (hH0 : H 0 = 0)
@@ -707,23 +734,13 @@ private lemma eventually_eq_mul_deriv {H : ℂ → ℂ} (hH : AnalyticAt ℂ H 0
   filter_upwards [ball_mem_nhds (0 : ℂ) hδ] with z hz
   rw [hHK z, hconst z hz, hK, dslope_same, mul_comm]
 
-/-- **Uniqueness of the extremal map.** -/
-theorem IsExteriorWelding.exists_rotation_of_norm_eq {n : ℕ} {P : NestedPartition n} {F G : ℂ → ℂ}
-    {c d : ℂ} (hF : IsExteriorWelding P F c) (hG : IsExteriorMap G d)
-    (hleaf : F '' P.leafPoints ⊆ omitted G) (heq : ‖d‖ = ‖c‖) :
-    ∃ u : ℂ, ‖u‖ = 1 ∧ ∀ z ∈ ball (0 : ℂ) 1 \ {0}, G z = F (u * z) := by
-  obtain ⟨q, p, hp, hp0, hpG, hqF, hub⟩ := hF.exists_density hG hleaf
-  have hc0 : c ≠ 0 := hF.hasSimplePole.1
+/-- The transition map `H = F⁻¹ ∘ G` between two exterior maps near the origin. -/
+private lemma exists_transition {F G : ℂ → ℂ} {c d : ℂ} (hFe : IsExteriorMap F c)
+    (hG : IsExteriorMap G d) :
+    ∃ H : ℂ → ℂ, AnalyticAt ℂ H 0 ∧ H 0 = 0 ∧ deriv H 0 = c / d ∧ (∀ᶠ z in 𝓝[≠] 0, H z ≠ 0) ∧
+      Tendsto H (𝓝[≠] 0) (𝓝[≠] 0) ∧ ∀ᶠ z in 𝓝[≠] (0 : ℂ), F (H z) = G z := by
+  have hc0 : c ≠ 0 := hFe.hasSimplePole.1
   have hd0 : d ≠ 0 := hG.hasSimplePole.1
-  have hFe := hF.toIsExteriorMap
-  have hp1 : EqOn p 1 (ball 0 1) := by
-    refine eq_one_of_area_le hp hp0 fun κ hκ hκ1 ↦ hub κ hκ ?_
-    rw [heq]
-    exact mul_lt_of_lt_one_left (norm_pos_iff.2 hc0) hκ1
-  set D := ball (0 : ℂ) 1 \ {0}
-  have hDo : IsOpen D := isOpen_ball.sdiff isClosed_singleton
-  have hDn : D ∈ 𝓝[≠] (0 : ℂ) := IsExteriorMap.punctured_mem
-  -- the map `H = F⁻¹ ∘ G`
   obtain ⟨-, -, ψF, hψF, hψF0, hψFd, hψFe⟩ := hFe.local_data
   obtain ⟨-, -, ψG, hψG, hψG0, hψGd, hψGe⟩ := hG.local_data
   obtain ⟨φ, hφ0, hφc, hφ⟩ := exists_local_inverse hψF (hψFd ▸ inv_ne_zero hc0)
@@ -763,35 +780,65 @@ theorem IsExteriorWelding.exists_rotation_of_norm_eq {n : ℕ} {P : NestedPartit
     have h1 : ∀ᶠ z in 𝓝 (0 : ℂ), ψF (H z) = ψG z := hψGc.eventually (hφ.mono fun w hw ↦ hw.1)
     filter_upwards [nhdsWithin_le_nhds h1, hHt.eventually hψFe, hψGe] with z h1 h2 h3
     exact inv_injective (by rw [← h2, h1, h3])
-  have hderiv : ∀ᶠ z in 𝓝[≠] (0 : ℂ), z * deriv H z / H z = 1 ∨ z * deriv H z / H z = -1 := by
-    have h1 : ∀ᶠ z in 𝓝[≠] (0 : ℂ), ∀ᶠ y in 𝓝 z, F (H y) = G y := by
-      have := eventually_eventually_nhdsWithin.2 hGF
-      filter_upwards [this, self_mem_nhdsWithin] with z hz hz0
-      rwa [isOpen_compl_singleton.nhdsWithin_eq hz0] at hz
-    filter_upwards [h1, hHt.eventually hDn, hDn,
-      nhdsWithin_le_nhds hHan.eventually_analyticAt] with z h1 hHz hz hzan
-    have hF' := (hFe.differentiableOn.differentiableAt (hDo.mem_nhds hHz)).hasDerivAt
-    have hcomp : HasDerivAt (fun y ↦ F (H y)) (deriv F (H z) * deriv H z) z :=
-      HasDerivAt.comp z hF' hzan.differentiableAt.hasDerivAt
-    have hG' : deriv G z = deriv F (H z) * deriv H z :=
-      (Filter.EventuallyEq.deriv_eq (h1.mono fun y hy ↦ hy.symm)).trans hcomp.deriv
-    have e1 : z ^ 2 * q (G z) * deriv G z ^ 2 = 1 := by
-      rw [← hpG z hz, hp1 hz.1, Pi.one_apply]
-    have e2 := hqF (H z) hHz
-    rw [h1.self_of_nhds] at e2
-    have hF0 : deriv F (H z) ≠ 0 := hFe.deriv_ne_zero hHz
-    have hq0 : q (G z) ≠ 0 := by
-      intro h0
-      rw [h0, zero_mul] at e2
-      exact zero_ne_one e2
-    have e3 : (z * deriv H z) ^ 2 = H z ^ 2 := by
-      have : (q (G z) * deriv F (H z) ^ 2) * ((z * deriv H z) ^ 2 - H z ^ 2) = 0 := by
-        rw [hG'] at e1
-        linear_combination e1 - e2
-      exact sub_eq_zero.1 ((mul_eq_zero.1 this).resolve_left
-        (mul_ne_zero hq0 (pow_ne_zero 2 hF0)))
-    refine sq_eq_one_iff.1 ?_
-    rw [div_pow, e3, div_self (pow_ne_zero 2 hHz.2)]
+  exact ⟨H, hHan, hH0, hHd, hHne, hHt, hGF⟩
+
+/-- If the densities of `F` and `G` are both `1`, then `z H' / H = ±1` for the transition map. -/
+private lemma eventually_log_deriv_transition {F G H q : ℂ → ℂ} {c : ℂ} (hFe : IsExteriorMap F c)
+    (hqF : ∀ u ∈ ball (0 : ℂ) 1 \ {0}, q (F u) * (u * deriv F u) ^ 2 = 1)
+    (hqG : ∀ z ∈ ball (0 : ℂ) 1 \ {0}, z ^ 2 * q (G z) * deriv G z ^ 2 = 1)
+    (hHan : AnalyticAt ℂ H 0) (hHt : Tendsto H (𝓝[≠] 0) (𝓝[≠] 0))
+    (hGF : ∀ᶠ z in 𝓝[≠] (0 : ℂ), F (H z) = G z) :
+    ∀ᶠ z in 𝓝[≠] (0 : ℂ), z * deriv H z / H z = 1 ∨ z * deriv H z / H z = -1 := by
+  set D := ball (0 : ℂ) 1 \ {0}
+  have hDo : IsOpen D := isOpen_ball.sdiff isClosed_singleton
+  have hDn : D ∈ 𝓝[≠] (0 : ℂ) := sdiff_mem_nhdsWithin_compl (ball_mem_nhds _ one_pos) _
+  have h1 : ∀ᶠ z in 𝓝[≠] (0 : ℂ), ∀ᶠ y in 𝓝 z, F (H y) = G y := by
+    have := eventually_eventually_nhdsWithin.2 hGF
+    filter_upwards [this, self_mem_nhdsWithin] with z hz hz0
+    rwa [isOpen_compl_singleton.nhdsWithin_eq hz0] at hz
+  filter_upwards [h1, hHt.eventually hDn, hDn,
+    nhdsWithin_le_nhds hHan.eventually_analyticAt] with z h1 hHz hz hzan
+  have hF' := (hFe.differentiableOn.differentiableAt (hDo.mem_nhds hHz)).hasDerivAt
+  have hcomp : HasDerivAt (fun y ↦ F (H y)) (deriv F (H z) * deriv H z) z :=
+    HasDerivAt.comp z hF' hzan.differentiableAt.hasDerivAt
+  have hG' : deriv G z = deriv F (H z) * deriv H z :=
+    (Filter.EventuallyEq.deriv_eq (h1.mono fun y hy ↦ hy.symm)).trans hcomp.deriv
+  have e1 := hqG z hz
+  have e2 := hqF (H z) hHz
+  rw [h1.self_of_nhds] at e2
+  have hF0 : deriv F (H z) ≠ 0 := hFe.deriv_ne_zero hHz
+  have hq0 : q (G z) ≠ 0 := by
+    intro h0
+    rw [h0, zero_mul] at e2
+    exact zero_ne_one e2
+  have e3 : (z * deriv H z) ^ 2 = H z ^ 2 := by
+    have : (q (G z) * deriv F (H z) ^ 2) * ((z * deriv H z) ^ 2 - H z ^ 2) = 0 := by
+      rw [hG'] at e1
+      linear_combination e1 - e2
+    exact sub_eq_zero.1 ((mul_eq_zero.1 this).resolve_left
+      (mul_ne_zero hq0 (pow_ne_zero 2 hF0)))
+  refine sq_eq_one_iff.1 ?_
+  rw [div_pow, e3, div_self (pow_ne_zero 2 hHz.2)]
+
+/-- **Uniqueness of the extremal map.** -/
+theorem IsExteriorWelding.exists_rotation_of_norm_eq {n : ℕ} {P : NestedPartition n} {F G : ℂ → ℂ}
+    {c d : ℂ} (hF : IsExteriorWelding P F c) (hG : IsExteriorMap G d)
+    (hleaf : F '' P.leafPoints ⊆ omitted G) (heq : ‖d‖ = ‖c‖) :
+    ∃ u : ℂ, ‖u‖ = 1 ∧ ∀ z ∈ ball (0 : ℂ) 1 \ {0}, G z = F (u * z) := by
+  obtain ⟨q, p, hp, hp0, hpG, hqF, hub⟩ := hF.exists_density hG hleaf
+  have hc0 : c ≠ 0 := hF.hasSimplePole.1
+  have hd0 : d ≠ 0 := hG.hasSimplePole.1
+  have hFe := hF.toIsExteriorMap
+  have hp1 : EqOn p 1 (ball 0 1) := by
+    refine eq_one_of_area_le hp hp0 fun κ hκ hκ1 ↦ hub κ hκ ?_
+    rw [heq]
+    exact mul_lt_of_lt_one_left (norm_pos_iff.2 hc0) hκ1
+  set D := ball (0 : ℂ) 1 \ {0}
+  have hDo : IsOpen D := isOpen_ball.sdiff isClosed_singleton
+  have hDn : D ∈ 𝓝[≠] (0 : ℂ) := sdiff_mem_nhdsWithin_compl (ball_mem_nhds _ one_pos) _
+  obtain ⟨H, hHan, hH0, hHd, hHne, hHt, hGF⟩ := exists_transition hFe hG
+  have hderiv := eventually_log_deriv_transition hFe hqF
+    (fun z hz ↦ by rw [← hpG z hz, hp1 hz.1, Pi.one_apply]) hHan hHt hGF
   have hlim : Tendsto (fun z ↦ z * deriv H z / H z) (𝓝[≠] 0) (𝓝 1) := by
     have h1 : Tendsto (slope H 0) (𝓝[≠] 0) (𝓝 (deriv H 0)) :=
       hasDerivAt_iff_tendsto_slope.1 hHan.differentiableAt.hasDerivAt
