@@ -6,20 +6,25 @@ Authors: Joaquim Ortega-Cerdà
 module
 
 public import PolyaTchebotarev.Applications.BrownianStopping
+import TauCeti.Analysis.Complex.Conformal.ImageSimplyConnected
 import TauCeti.Analysis.Complex.Conformal.Inverse.Function
 
 /-!
 # The expected exit time of Brownian motion
 
-Lemma 5.3. The exit point of a smaller domain is studied with the mean value property of harmonic
-functions and with the function `|w|² - 2 t`, without stochastic integrals.
+Lemma 5.3 of the paper (Bañuelos–Carroll) for the image of a smaller disc, and the expected exit
+time from a disc. The exit point of a bounded domain is obtained as the limit of the positions at
+the stopping times of `BrownianStopping`; it satisfies the mean value property of harmonic
+functions, and the expected exit time is half its second moment. No stochastic integrals are used.
+For `D = F '' ball 0 r` the exit point is `F Y` with `|Y| = r`, the means of the powers of `Y`
+vanish, and Parseval's identity gives the series.
 
 See `blueprint/M25_ExitTime.md`.
 
 ## Implementation notes
 
-* The orthogonality of the powers of `Y = F⁻¹ (X)` is applied to the partial sums of the power
-  series, followed by dominated convergence, instead of to the double series.
+The orthogonality of the powers of `Y` is applied to the partial sums of the power series, followed
+by dominated convergence, instead of to the double series.
 -/
 
 open Complex Metric Set Filter MeasureTheory
@@ -52,20 +57,78 @@ private lemma notMem_at_exitTime {D : Set ℂ} (hD : IsOpen D) {z : ℂ} {ω : �
   rw [heq, ENNReal.toNNReal_coe]
   exact hcl.csInf_mem hne (OrderBot.bddBelow _)
 
-omit [MeasurableSpace Ω] in
-/-- Up to the exit time, a continuous path started in `D` is in the closure of `D`. -/
-private lemma mem_closure_of_le_exitTime {D : Set ℂ} {z : ℂ} (hz : z ∈ D) {ω : Ω}
-    (hc : Continuous (B · ω)) (h0 : B 0 ω = 0) {S : ℝ≥0} (hS : (S : ℝ≥0∞) ≤ exitTime B z D ω) :
-    z + B S ω ∈ closure D := by
-  rcases eq_zero_or_pos S with rfl | hpos
-  · rw [h0, add_zero]
-    exact subset_closure hz
-  have := nhdsLT_neBot_of_exists_lt ⟨0, hpos⟩
-  refine mem_closure_of_tendsto (b := 𝓝[<] S) (f := fun s ↦ z + B s ω)
-    (((hc.tendsto _).const_add z).mono_left nhdsWithin_le_nhds) ?_
-  filter_upwards [self_mem_nhdsWithin] with s hs
-  by_contra hsD
-  exact (((ENNReal.coe_lt_coe.2 hs).trans_le hS).trans_le (iInf₂_le s hsD)).false
+/-- A harmonic function on a neighbourhood `U` of a compact set `K` agrees on `K` with a bounded
+continuous function on the plane. -/
+private lemma exists_bounded_continuous_eqOn {K U : Set ℂ} (hK : IsCompact K) (hne : K.Nonempty)
+    (hU : IsOpen U) (hKU : K ⊆ U) {f : ℂ → ℝ} (hf : InnerProductSpace.HarmonicOnNhd f U) :
+    ∃ g : ℂ → ℝ, Continuous g ∧ (∃ M, ∀ x, |g x| ≤ M) ∧ ∀ w ∈ K, g w = f w := by
+  obtain ⟨δ, hδ, hδU⟩ := hK.exists_cthickening_subset_open hU hKU
+  set χ : ℂ → ℝ := fun w ↦ max 0 (min 1 (2 - 2 * infDist w (K) / δ)) with hχ
+  set g : ℂ → ℝ := fun w ↦ χ w * f w with hg
+  have hχc : Continuous χ := by
+    have := continuous_infDist_pt (K)
+    fun_prop
+  have hχ0 : ∀ w, w ∉ cthickening δ (K) → χ w = 0 := by
+    intro w hw
+    have h1 : δ < infDist w (K) := by
+      rw [cthickening_eq_biUnion_closedBall _ hδ.le, hK.isClosed.closure_eq] at hw
+      by_contra h
+      obtain ⟨y, hy, hyd⟩ := hK.exists_infDist_eq_dist hne w
+      exact hw (mem_biUnion hy (mem_closedBall.2 (hyd ▸ not_lt.1 h)))
+    have h2 : 2 - 2 * infDist w (K) / δ ≤ 0 := by
+      rw [sub_nonpos, le_div_iff₀ hδ]
+      linarith
+    exact max_eq_left ((min_le_right _ _).trans h2)
+  have hgD : ∀ w ∈ K, g w = f w := by
+    intro w hw
+    have : χ w = 1 := by
+      simp only [hχ, infDist_zero_of_mem hw, mul_zero, zero_div, sub_zero]
+      norm_num
+    simp only [hg, this, one_mul]
+  have hgc : Continuous g := by
+    refine continuous_iff_continuousAt.2 fun w ↦ ?_
+    by_cases hw : w ∈ U
+    · exact hχc.continuousAt.mul (hf w hw).1.continuousAt
+    · have h0 : g =ᶠ[𝓝 w] fun _ ↦ 0 := by
+        filter_upwards [isClosed_cthickening.isOpen_compl.mem_nhds
+          (fun h ↦ hw (hδU h))] with v hv
+        simp only [hg, hχ0 v hv, zero_mul]
+      exact continuousAt_const.congr h0.symm
+  have hgs : HasCompactSupport g :=
+    HasCompactSupport.intro (hK.cthickening (r := δ)) fun w hw ↦ by
+      simp only [hg, hχ0 w hw, zero_mul]
+  obtain ⟨M, hM⟩ := hgs.exists_bound_of_continuous hgc
+  exact ⟨g, hgc, ⟨M, hM⟩, hgD⟩
+
+/-- The mean value identity passes from the stopping times to the exit point. -/
+private lemma integral_harmonic_exitPoint [IsProbabilityMeasure P] {D U : Set ℂ} (hD : IsOpen D)
+    (hbd : Bornology.IsBounded D) (hU : IsOpen U) (hcl : closure D ⊆ U) {z : ℂ} (hz : z ∈ D)
+    {S : ℕ → Ω → ℝ≥0} {τ : Ω → ℝ≥0}
+    (hBS : ∀ n, AEMeasurable (fun ω ↦ B (S n ω) ω) P)
+    (hharm : ∀ n, ∀ g : ℂ → ℝ, Continuous g → (∃ M, ∀ x, |g x| ≤ M) →
+      InnerProductSpace.HarmonicOnNhd g D → ∫ ω, g (z + B (S n ω) ω) ∂P = g z)
+    (hlim : ∀ᵐ ω ∂P, Tendsto (fun n ↦ B (S n ω) ω) atTop (𝓝 (B (τ ω) ω)))
+    (hXfr : ∀ᵐ ω ∂P, z + B (τ ω) ω ∈ frontier D) {f : ℂ → ℝ}
+    (hf : InnerProductSpace.HarmonicOnNhd f U) : ∫ ω, f (z + B (τ ω) ω) ∂P = f z := by
+  obtain ⟨g, hgc, ⟨M, hM⟩, hgD⟩ := exists_bounded_continuous_eqOn hbd.isCompact_closure
+    ⟨z, subset_closure hz⟩ hU hcl hf
+  have hgharm : InnerProductSpace.HarmonicOnNhd g D := by
+    intro w hw
+    refine (InnerProductSpace.harmonicAt_congr_nhds ?_).2 (hf w (hcl (subset_closure hw)))
+    filter_upwards [hD.mem_nhds hw] with v hv using hgD v (subset_closure hv)
+  have h1 : Tendsto (fun n ↦ ∫ ω, g (z + B (S n ω) ω) ∂P) atTop
+      (𝓝 (∫ ω, g (z + B (τ ω) ω) ∂P)) := by
+    refine tendsto_integral_of_dominated_convergence (fun _ ↦ M)
+      (fun n ↦ hgc.comp_aestronglyMeasurable ((hBS n).const_add z).aestronglyMeasurable)
+      (integrable_const _) (fun _ ↦ ae_of_all _ fun _ ↦ hM _) ?_
+    filter_upwards [hlim] with ω h
+    exact (hgc.tendsto _).comp (h.const_add z)
+  have h2 (n : ℕ) : ∫ ω, g (z + B (S n ω) ω) ∂P = g z :=
+    hharm n g hgc ⟨M, hM⟩ hgharm
+  simp only [h2] at h1
+  rw [← hgD z (subset_closure hz), tendsto_nhds_unique tendsto_const_nhds h1]
+  refine integral_congr_ae ?_
+  filter_upwards [hXfr] with ω h using (hgD _ (frontier_subset_closure h)).symm
 
 /-- **The exit point** of a bounded domain. -/
 theorem IsPlanarBrownianMotion.exists_exitPoint {Ω : Type*} [MeasurableSpace Ω]
@@ -139,61 +202,8 @@ theorem IsPlanarBrownianMotion.exists_exitPoint {Ω : Type*} [MeasurableSpace Ω
     rw [hD.frontier_eq]
     refine ⟨mem_closure_of_le_exitTime hz hω.1 hω.2 ?_, notMem_at_exitTime hD hω.1 h.ne⟩
     exact (ENNReal.coe_toNNReal h.ne).le
-  refine ⟨fun ω ↦ z + B (τ ω) ω, hBτ.const_add z, hXfr, fun f hf ↦ ?_, ?_⟩
-  · have hcpt : IsCompact (closure D) := hbd.isCompact_closure
-    obtain ⟨δ, hδ, hδU⟩ := hcpt.exists_cthickening_subset_open hU hcl
-    set χ : ℂ → ℝ := fun w ↦ max 0 (min 1 (2 - 2 * infDist w (closure D) / δ)) with hχ
-    set g : ℂ → ℝ := fun w ↦ χ w * f w with hg
-    have hχc : Continuous χ := by
-      have := continuous_infDist_pt (closure D)
-      fun_prop
-    have hχ0 : ∀ w, w ∉ cthickening δ (closure D) → χ w = 0 := by
-      intro w hw
-      have h1 : δ < infDist w (closure D) := by
-        rw [cthickening_eq_biUnion_closedBall _ hδ.le, closure_closure] at hw
-        by_contra h
-        obtain ⟨y, hy, hyd⟩ := hcpt.exists_infDist_eq_dist ⟨z, subset_closure hz⟩ w
-        exact hw (mem_biUnion hy (mem_closedBall.2 (hyd ▸ not_lt.1 h)))
-      have h2 : 2 - 2 * infDist w (closure D) / δ ≤ 0 := by
-        rw [sub_nonpos, le_div_iff₀ hδ]
-        linarith
-      exact max_eq_left ((min_le_right _ _).trans h2)
-    have hgD : ∀ w ∈ closure D, g w = f w := by
-      intro w hw
-      have : χ w = 1 := by
-        simp only [hχ, infDist_zero_of_mem hw, mul_zero, zero_div, sub_zero]
-        norm_num
-      simp only [hg, this, one_mul]
-    have hgc : Continuous g := by
-      refine continuous_iff_continuousAt.2 fun w ↦ ?_
-      by_cases hw : w ∈ U
-      · exact hχc.continuousAt.mul (hf w hw).1.continuousAt
-      · have h0 : g =ᶠ[𝓝 w] fun _ ↦ 0 := by
-          filter_upwards [isClosed_cthickening.isOpen_compl.mem_nhds
-            (fun h ↦ hw (hδU h))] with v hv
-          simp only [hg, hχ0 v hv, zero_mul]
-        exact continuousAt_const.congr h0.symm
-    have hgs : HasCompactSupport g :=
-      HasCompactSupport.intro (hcpt.cthickening (r := δ)) fun w hw ↦ by
-        simp only [hg, hχ0 w hw, zero_mul]
-    obtain ⟨M, hM⟩ := hgs.exists_bound_of_continuous hgc
-    have hgharm : InnerProductSpace.HarmonicOnNhd g D := by
-      intro w hw
-      refine (InnerProductSpace.harmonicAt_congr_nhds ?_).2 (hf w (hcl (subset_closure hw)))
-      filter_upwards [hD.mem_nhds hw] with v hv using hgD v (subset_closure hv)
-    have h1 : Tendsto (fun n ↦ ∫ ω, g (z + B (S n ω) ω) ∂P) atTop
-        (𝓝 (∫ ω, g (z + B (τ ω) ω) ∂P)) := by
-      refine tendsto_integral_of_dominated_convergence (fun _ ↦ M)
-        (fun n ↦ hgc.comp_aestronglyMeasurable ((hBS n).const_add z).aestronglyMeasurable)
-        (integrable_const _) (fun _ ↦ ae_of_all _ fun _ ↦ hM _) ?_
-      filter_upwards [hlim] with ω h
-      exact (hgc.tendsto _).comp (h.const_add z)
-    have h2 (n : ℕ) : ∫ ω, g (z + B (S n ω) ω) ∂P = g z :=
-      hharm n g hgc ⟨M, hM⟩ hgharm
-    simp only [h2] at h1
-    rw [← hgD z (subset_closure hz), tendsto_nhds_unique tendsto_const_nhds h1]
-    refine integral_congr_ae ?_
-    filter_upwards [hXfr] with ω h using (hgD _ (frontier_subset_closure h)).symm
+  refine ⟨fun ω ↦ z + B (τ ω) ω, hBτ.const_add z, hXfr, fun f hf ↦
+    integral_harmonic_exitPoint hD hbd hU hcl hz hBS hharm hlim hXfr hf, ?_⟩
   · have hdct : Tendsto (fun n ↦ ∫⁻ ω, ‖B (S n ω) ω‖ₑ ^ 2 ∂P) atTop
         (𝓝 (∫⁻ ω, ‖B (τ ω) ω‖ₑ ^ 2 ∂P)) := by
       refine tendsto_lintegral_of_dominated_convergence' (fun _ ↦ ENNReal.ofReal (R + R) ^ 2)
@@ -235,40 +245,21 @@ theorem IsPlanarBrownianMotion.lintegral_exitTime_iUnion {Ω : Type*} [Measurabl
   rw [lintegral_congr_ae (hpath.mono fun ω h ↦ h.2),
     lintegral_iSup' (fun k ↦ hB.aemeasurable_exitTime (hD k) z) (hpath.mono fun ω h ↦ h.1)]
 
-/-- Lemma 5.3 in the image of a smaller disc. -/
-theorem IsPlanarBrownianMotion.lintegral_exitTime_ball {Ω : Type*} [MeasurableSpace Ω]
-    {B : ℝ≥0 → Ω → ℂ} {P : Measure Ω} (hB : IsPlanarBrownianMotion B P) {F : ℂ → ℂ}
+/-- The preimage `Y` in the circle `|y| = r` of the exit point of `F '' ball 0 r`: the means of
+its powers vanish. -/
+private lemma exists_preimage_exitPoint [IsProbabilityMeasure P] {F : ℂ → ℂ}
     (hF : DifferentiableOn ℂ F (ball 0 1)) (hinj : InjOn F (ball 0 1)) {r : ℝ}
-    (hr : r ∈ Ioo (0 : ℝ) 1) :
-    ∫⁻ ω, exitTime B (F 0) (F '' ball 0 r) ω ∂P =
-      2⁻¹ * ∑' n : ℕ, ENNReal.ofReal
-        (‖iteratedDeriv (n + 1) F 0 / (n + 1).factorial‖ ^ 2 * r ^ (2 * (n + 1))) := by
-  have := hB.isProbabilityMeasure
-  obtain ⟨hr0, hr1⟩ := hr
+    (hr1 : r < 1) (hD : IsOpen (F '' ball 0 r))
+    (hclK : closure (F '' ball 0 r) ⊆ F '' closedBall 0 r) {X : Ω → ℂ} (hXm : AEMeasurable X P)
+    (hXfr : ∀ᵐ ω ∂P, X ω ∈ frontier (F '' ball 0 r))
+    (hXh : ∀ f : ℂ → ℝ, InnerProductSpace.HarmonicOnNhd f (F '' ball 0 1) →
+      ∫ ω, f (X ω) ∂P = f (F 0)) :
+    ∃ Y : Ω → ℂ, AEMeasurable Y P ∧ (∀ᵐ ω ∂P, ‖Y ω‖ = r ∧ F (Y ω) = X ω) ∧
+      ∀ k ≠ 0, ∫ ω, Y ω ^ k ∂P = 0 := by
   have hrU : closedBall (0 : ℂ) r ⊆ ball 0 1 := closedBall_subset_ball hr1
-  have hrD : ball (0 : ℂ) r ⊆ ball 0 1 := ball_subset_closedBall.trans hrU
-  have hopen : ∀ s ⊆ ball (0 : ℂ) 1, IsOpen s → IsOpen (F '' s) := by
-    rcases (hF.analyticOnNhd isOpen_ball).is_constant_or_isOpen
-      (convex_ball (0 : ℂ) 1).isPreconnected with ⟨w, hw⟩ | h
-    · have h1 : (1 / 2 : ℂ) ∈ ball (0 : ℂ) 1 := by
-        rw [mem_ball_zero_iff]
-        norm_num
-      have h0 : (0 : ℂ) ∈ ball (0 : ℂ) 1 := mem_ball_self one_pos
-      have := hinj h1 h0 ((hw _ h1).trans (hw _ h0).symm)
-      norm_num at this
-    · exact h
   set D := F '' ball 0 r
   set U := F '' ball 0 1
-  have hD : IsOpen D := hopen _ hrD isOpen_ball
-  have hU : IsOpen U := hopen _ Subset.rfl isOpen_ball
-  have hK : IsCompact (F '' closedBall 0 r) :=
-    (isCompact_closedBall _ _).image_of_continuousOn (hF.continuousOn.mono hrU)
-  have hDK : D ⊆ F '' closedBall 0 r := image_mono ball_subset_closedBall
-  have hclK : closure D ⊆ F '' closedBall 0 r := closure_minimal hDK hK.isClosed
-  have hz : F 0 ∈ D := mem_image_of_mem F (mem_ball_self hr0)
-  obtain ⟨X, hXm, hXfr, hXh, hXe⟩ := hB.exists_exitPoint hD (hK.isBounded.subset hDK) hU
-    (hclK.trans (image_mono hrU)) hz
-  -- the preimage of the exit point
+  have hU : IsOpen U := TauCeti.isOpen_image_of_differentiableOn_of_injOn isOpen_ball hF hinj
   set G := Function.invFunOn F (ball 0 1)
   have hGd : DifferentiableOn ℂ G U := DifferentiableOn.invFunOn hF isOpen_ball hinj
   have hG0 : G (F 0) = 0 := hinj.leftInvOn_invFunOn (mem_ball_self one_pos)
@@ -321,19 +312,27 @@ theorem IsPlanarBrownianMotion.lintegral_exitTime_ball {Ω : Type*} [MeasurableS
     · have h := integral_im (hYi k)
       simp only [RCLike.im_to_complex] at h
       rw [← h, him, Complex.zero_im]
-  -- orthogonality of the powers
+  exact ⟨Y, hYm, hYX.mono fun ω h ↦ ⟨h.1, h.2.1⟩, hmean⟩
+
+/-- Orthogonality: if `|Y| = r` and the means of the powers of `Y` vanish, then the second moment
+of a polynomial in `Y` without constant term is given by Parseval's identity. -/
+private lemma integral_norm_sum_mul_pow_sq [IsProbabilityMeasure P] {Y : Ω → ℂ}
+    (hYm : AEMeasurable Y P) {r : ℝ} (hY : ∀ᵐ ω ∂P, ‖Y ω‖ = r)
+    (hmean : ∀ k ≠ 0, ∫ ω, Y ω ^ k ∂P = 0) (a : ℕ → ℂ) (N : ℕ) :
+    ∫ ω, ‖∑ n ∈ Finset.range N, a n * Y ω ^ (n + 1)‖ ^ 2 ∂P
+      = ∑ n ∈ Finset.range N, ‖a n‖ ^ 2 * r ^ (2 * (n + 1)) := by
   set c : ℕ → ℕ → Ω → ℂ := fun n l ω ↦ Y ω ^ n * starRingEnd ℂ (Y ω ^ l) with hc
   have hci (n l : ℕ) : Integrable (c n l) P := by
     refine Integrable.of_bound ((hYm.pow_const n).aestronglyMeasurable.mul
       (Complex.continuous_conj.comp_aestronglyMeasurable
         (hYm.pow_const l).aestronglyMeasurable)) (r ^ n * r ^ l) ?_
-    filter_upwards [hYX] with ω h
+    filter_upwards [hY] with ω h
     rw [hc]
-    simp only [norm_mul, Complex.norm_conj, norm_pow, h.1, le_refl]
+    simp only [norm_mul, Complex.norm_conj, norm_pow, h, le_refl]
   have horth_gt (n l : ℕ) (h : l < n) : ∫ ω, c n l ω ∂P = 0 := by
     have e : c n l =ᵐ[P] fun ω ↦ ((r : ℂ) ^ 2) ^ l * Y ω ^ (n - l) := by
-      filter_upwards [hYX] with ω hω
-      have h2 : Y ω * starRingEnd ℂ (Y ω) = (r : ℂ) ^ 2 := by rw [Complex.mul_conj', hω.1]
+      filter_upwards [hY] with ω hω
+      have h2 : Y ω * starRingEnd ℂ (Y ω) = (r : ℂ) ^ 2 := by rw [Complex.mul_conj', hω]
       simp only [hc, map_pow]
       rw [← h2, mul_pow, mul_right_comm, ← pow_add, Nat.add_sub_cancel' h.le]
     rw [integral_congr_ae e, integral_const_mul, hmean _ (Nat.sub_ne_zero_of_lt h), mul_zero]
@@ -341,8 +340,8 @@ theorem IsPlanarBrownianMotion.lintegral_exitTime_ball {Ω : Type*} [MeasurableS
     split_ifs with h
     · subst h
       have e : c n n =ᵐ[P] fun _ ↦ (r : ℂ) ^ (2 * n) := by
-        filter_upwards [hYX] with ω hω
-        simp only [hc, Complex.mul_conj', norm_pow, hω.1, Complex.ofReal_pow, ← pow_mul,
+        filter_upwards [hY] with ω hω
+        simp only [hc, Complex.mul_conj', norm_pow, hω, Complex.ofReal_pow, ← pow_mul,
           mul_comm n]
       rw [integral_congr_ae e, integral_const, probReal_univ, one_smul]
     rcases lt_or_gt_of_ne h with h | h
@@ -351,6 +350,56 @@ theorem IsPlanarBrownianMotion.lintegral_exitTime_ball {Ω : Type*} [MeasurableS
         simp only [hc, map_mul, Complex.conj_conj, mul_comm]
       rw [e, integral_conj, horth_gt l n h, map_zero]
     · exact horth_gt n l h
+  apply Complex.ofReal_injective
+  have e (ω : Ω) : ((‖∑ n ∈ Finset.range N, a n * Y ω ^ (n + 1)‖ ^ 2 : ℝ) : ℂ) =
+      ∑ n ∈ Finset.range N, ∑ l ∈ Finset.range N,
+      a n * starRingEnd ℂ (a l) * c (n + 1) (l + 1) ω := by
+    rw [Complex.ofReal_pow, ← Complex.mul_conj']
+    simp only [map_sum, Finset.sum_mul_sum]
+    refine Finset.sum_congr rfl fun n _ ↦ Finset.sum_congr rfl fun l _ ↦ ?_
+    simp only [hc, map_mul]
+    ring
+  have hi (n l : ℕ) :
+      Integrable (fun ω ↦ a n * starRingEnd ℂ (a l) * c (n + 1) (l + 1) ω) P :=
+    (hci _ _).const_mul _
+  rw [← integral_complex_ofReal]
+  simp only [e]
+  rw [integral_finsetSum _ fun n _ ↦ integrable_finsetSum _ fun l _ ↦ hi n l,
+    Complex.ofReal_sum]
+  refine Finset.sum_congr rfl fun n hn ↦ ?_
+  rw [integral_finsetSum _ fun l _ ↦ hi n l]
+  simp only [integral_const_mul, horth, Nat.add_right_cancel_iff, mul_ite, mul_zero,
+    Finset.sum_ite_eq, ite_eq_left hn, Complex.mul_conj']
+  push_cast
+  ring
+
+/-- Lemma 5.3 in the image of a smaller disc. -/
+theorem IsPlanarBrownianMotion.lintegral_exitTime_ball {Ω : Type*} [MeasurableSpace Ω]
+    {B : ℝ≥0 → Ω → ℂ} {P : Measure Ω} (hB : IsPlanarBrownianMotion B P) {F : ℂ → ℂ}
+    (hF : DifferentiableOn ℂ F (ball 0 1)) (hinj : InjOn F (ball 0 1)) {r : ℝ}
+    (hr : r ∈ Ioo (0 : ℝ) 1) :
+    ∫⁻ ω, exitTime B (F 0) (F '' ball 0 r) ω ∂P =
+      2⁻¹ * ∑' n : ℕ, ENNReal.ofReal
+        (‖iteratedDeriv (n + 1) F 0 / (n + 1).factorial‖ ^ 2 * r ^ (2 * (n + 1))) := by
+  have := hB.isProbabilityMeasure
+  obtain ⟨hr0, hr1⟩ := hr
+  have hrU : closedBall (0 : ℂ) r ⊆ ball 0 1 := closedBall_subset_ball hr1
+  have hrD : ball (0 : ℂ) r ⊆ ball 0 1 := ball_subset_closedBall.trans hrU
+  set D := F '' ball 0 r
+  set U := F '' ball 0 1
+  have hD : IsOpen D := TauCeti.isOpen_image_of_differentiableOn_of_injOn isOpen_ball
+    (hF.mono hrD) (hinj.mono hrD)
+  have hU : IsOpen U := TauCeti.isOpen_image_of_differentiableOn_of_injOn isOpen_ball hF hinj
+  have hK : IsCompact (F '' closedBall 0 r) :=
+    (isCompact_closedBall _ _).image_of_continuousOn (hF.continuousOn.mono hrU)
+  have hDK : D ⊆ F '' closedBall 0 r := image_mono ball_subset_closedBall
+  have hclK : closure D ⊆ F '' closedBall 0 r := closure_minimal hDK hK.isClosed
+  have hz : F 0 ∈ D := mem_image_of_mem F (mem_ball_self hr0)
+  obtain ⟨X, hXm, hXfr, hXh, hXe⟩ := hB.exists_exitPoint hD (hK.isBounded.subset hDK) hU
+    (hclK.trans (image_mono hrU)) hz
+  -- the preimage of the exit point
+  obtain ⟨Y, hYm, hY, hmean⟩ := exists_preimage_exitPoint hF hinj hr1 hD hclK hXm hXfr hXh
+  have hYr : ∀ᵐ ω ∂P, ‖Y ω‖ = r := hY.mono fun ω h ↦ h.1
   -- the power series
   set a : ℕ → ℂ := fun n ↦ iteratedDeriv (n + 1) F 0 / (n + 1).factorial with ha
   have hser : ∀ y ∈ ball (0 : ℂ) 1, HasSum (fun n ↦ a n * y ^ (n + 1)) (F y - F 0) := by
@@ -366,45 +415,25 @@ theorem IsPlanarBrownianMotion.lintegral_exitTime_ball {Ω : Type*} [MeasurableS
     have hrn : ‖(r : ℂ)‖ = r := by rw [Complex.norm_real, Real.norm_of_nonneg hr0.le]
     have h := (hser (r : ℂ) (hrU (mem_closedBall_zero_iff.2 hrn.le))).summable.norm
     simpa only [norm_mul, norm_pow, hrn] using h
-  set Q : ℕ → Ω → ℂ := fun N ω ↦ ∑ n ∈ Finset.range N, a n * Y ω ^ (n + 1) with hQ
+  set Q : ℕ → Ω → ℂ := fun N ω ↦ ∑ n ∈ Finset.range N, a n * Y ω ^ (n + 1)
   have hQm (N : ℕ) : AEStronglyMeasurable (Q N) P :=
     (Finset.aemeasurable_fun_sum _ fun n _ ↦
       (hYm.pow_const (n + 1)).const_mul (a n)).aestronglyMeasurable
   have hQsq (N : ℕ) : ∫ ω, ‖Q N ω‖ ^ 2 ∂P
-      = ∑ n ∈ Finset.range N, ‖a n‖ ^ 2 * r ^ (2 * (n + 1)) := by
-    apply Complex.ofReal_injective
-    have e (ω : Ω) : ((‖Q N ω‖ ^ 2 : ℝ) : ℂ) = ∑ n ∈ Finset.range N, ∑ l ∈ Finset.range N,
-        a n * starRingEnd ℂ (a l) * c (n + 1) (l + 1) ω := by
-      rw [Complex.ofReal_pow, ← Complex.mul_conj', hQ]
-      simp only [map_sum, Finset.sum_mul_sum]
-      refine Finset.sum_congr rfl fun n _ ↦ Finset.sum_congr rfl fun l _ ↦ ?_
-      simp only [hc, map_mul]
-      ring
-    have hi (n l : ℕ) :
-        Integrable (fun ω ↦ a n * starRingEnd ℂ (a l) * c (n + 1) (l + 1) ω) P :=
-      (hci _ _).const_mul _
-    rw [← integral_complex_ofReal]
-    simp only [e]
-    rw [integral_finsetSum _ fun n _ ↦ integrable_finsetSum _ fun l _ ↦ hi n l,
-      Complex.ofReal_sum]
-    refine Finset.sum_congr rfl fun n hn ↦ ?_
-    rw [integral_finsetSum _ fun l _ ↦ hi n l]
-    simp only [integral_const_mul, horth, Nat.add_right_cancel_iff, mul_ite, mul_zero,
-      Finset.sum_ite_eq, ite_eq_left hn, Complex.mul_conj']
-    push_cast
-    ring
+      = ∑ n ∈ Finset.range N, ‖a n‖ ^ 2 * r ^ (2 * (n + 1)) :=
+    integral_norm_sum_mul_pow_sq hYm hYr hmean a N
   set M : ℝ := ∑' n, ‖a n‖ * r ^ (n + 1)
   have hlim : Tendsto (fun N ↦ ∫ ω, ‖Q N ω‖ ^ 2 ∂P) atTop (𝓝 (∫ ω, ‖X ω - F 0‖ ^ 2 ∂P)) := by
     refine tendsto_integral_of_dominated_convergence (fun _ ↦ M ^ 2)
       (fun N ↦ (hQm N).norm.pow 2) (integrable_const _) (fun N ↦ ?_) ?_
-    · filter_upwards [hYX] with ω h
+    · filter_upwards [hYr] with ω h
       rw [Real.norm_of_nonneg (sq_nonneg _)]
       refine pow_le_pow_left₀ (norm_nonneg _) ((norm_sum_le _ _).trans ?_) 2
-      simp only [norm_mul, norm_pow, h.1]
+      simp only [norm_mul, norm_pow, h]
       exact hsum.sum_le_tsum _ fun n _ ↦ mul_nonneg (norm_nonneg _) (pow_nonneg hr0.le _)
-    · filter_upwards [hYX] with ω h
+    · filter_upwards [hY] with ω h
       have h1 := (hser (Y ω) (hrU (mem_closedBall_zero_iff.2 h.1.le))).tendsto_sum_nat
-      rw [h.2.1] at h1
+      rw [h.2] at h1
       exact h1.norm.pow 2
   simp only [hQsq] at hlim
   have hnn (n : ℕ) : 0 ≤ ‖a n‖ ^ 2 * r ^ (2 * (n + 1)) :=
@@ -418,10 +447,8 @@ theorem IsPlanarBrownianMotion.lintegral_exitTime_ball {Ω : Type*} [MeasurableS
     rw [Real.norm_of_nonneg (sq_nonneg _)]
     refine pow_le_pow_left₀ (norm_nonneg _) ((norm_sub_le _ _).trans (add_le_add ?_ le_rfl)) 2
     exact hR _ (hclK (frontier_subset_closure h))
-  have e : ∫⁻ ω, ‖X ω - F 0‖ₑ ^ 2 ∂P = ENNReal.ofReal (∫ ω, ‖X ω - F 0‖ ^ 2 ∂P) := by
-    rw [ofReal_integral_eq_lintegral_ofReal hXi (ae_of_all _ fun _ ↦ sq_nonneg _)]
-    simp only [ENNReal.ofReal_pow (norm_nonneg _), ofReal_norm]
-  rw [hXe, e, ← htsum.tsum_eq, ENNReal.ofReal_tsum_of_nonneg hnn htsum.summable]
+  rw [hXe, lintegral_enorm_sq_eq_ofReal_integral hXi, ← htsum.tsum_eq,
+    ENNReal.ofReal_tsum_of_nonneg hnn htsum.summable]
 
 /-- The expected exit time from a disc. -/
 theorem lintegral_exitTime_ball_eq_aux {Ω : Type*} [MeasurableSpace Ω] {B : ℝ≥0 → Ω → ℂ}
@@ -457,9 +484,7 @@ theorem lintegral_exitTime_ball_eq_aux {Ω : Type*} [MeasurableSpace Ω] {B : �
       integral_add hri hii, integral_const_mul, integral_const_mul, hre, him, integral_const,
       probReal_univ, one_smul, Complex.sq_norm, Complex.normSq_apply]
     ring
-  have e' : ∫⁻ ω, ‖X ω - z‖ₑ ^ 2 ∂P = ENNReal.ofReal (R ^ 2 - ‖z‖ ^ 2) := by
-    rw [← hval, ofReal_integral_eq_lintegral_ofReal hi (ae_of_all _ fun _ ↦ sq_nonneg _)]
-    simp only [ENNReal.ofReal_pow (norm_nonneg _), ofReal_norm]
-  rw [hXe, e', ENNReal.ofReal_div_of_pos two_pos, ENNReal.ofReal_ofNat, ENNReal.div_eq_inv_mul]
+  rw [hXe, lintegral_enorm_sq_eq_ofReal_integral hi, hval, ENNReal.ofReal_div_of_pos two_pos,
+    ENNReal.ofReal_ofNat, ENNReal.div_eq_inv_mul]
 
 end PolyaTchebotarev

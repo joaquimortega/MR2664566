@@ -14,16 +14,15 @@ import TauCeti.Analysis.Complex.Conformal.Moebius
 /-!
 # The theorem of Makai and Hayman
 
-Koebe's theorem in terms of the inradius, Hardy's inequality in the disc, and Theorem 5.1 with the
-constant `1 / 16`.
+Theorem 5.1 of the paper with the constant `1 / 16`: `λ_D ≥ 1 / (16 R_D²)` for every simply
+connected domain `D` with inradius `R_D`. The paper quotes this theorem of Makai and Hayman.
+
+The proof uses a conformal map `F` of the disc onto `D`. Koebe's theorem gives
+`(1 - |z|²) |F' z| ≤ 4 R_D`, the Dirichlet integral is a conformal invariant, and Hardy's
+inequality `∫ u² / (1 - |z|²)² ≤ ∫ |∇u|²` holds in the disc. Hardy's inequality is proved by
+integrating the divergence of the field `-u² (x, y) / (1 - |z|²)`.
 
 See `blueprint/M22_Makai.md`.
-
-## Implementation notes
-
-* The paper quotes the theorem of Makai and Hayman; here it is proved with the constant `1 / 16`.
-* In Hardy's inequality the field `u² ∇φ / φ`, `φ = √(1 - |z|²)`, of the blueprint is written
-  directly as `-u² (x, y) / (1 - |z|²)`, so that no square root appears.
 -/
 
 open Complex Metric Set Filter MeasureTheory
@@ -71,23 +70,24 @@ theorem exists_conformal {D : Set ℂ} (hD : IsOpen D) (hs : IsSimplyConnected D
   rw [Function.comp_apply, this]
   exact hleft hz
 
+/-- A disc contained in `D` bounds the inradius of `D` from below. -/
+theorem ofReal_le_inradius_of_ball_subset {D : Set ℂ} {z : ℂ} {r : ℝ} (h : ball z r ⊆ D) :
+    ENNReal.ofReal r ≤ inradius D := by
+  refine le_iSup_of_le z (le_iSup₂_of_le r.toNNReal ?_ le_rfl)
+  rcases le_total 0 r with hr | hr
+  · rwa [Real.coe_toNNReal r hr]
+  · simp [Real.toNNReal_of_nonpos hr]
+
+/-- The inradius of the plane is infinite. -/
+theorem inradius_univ : inradius (univ : Set ℂ) = ⊤ := by
+  refine ENNReal.eq_top_of_forall_nnreal_le fun r ↦ ?_
+  simpa using ofReal_le_inradius_of_ball_subset (z := 0) (r := r) (subset_univ _)
+
 /-- The image of a conformal map contains discs of radius `(1 - |z|²) |F' z| / 4`. -/
 theorem ofReal_le_inradius {D : Set ℂ} {F : ℂ → ℂ} (hF : DifferentiableOn ℂ F (ball 0 1))
     (hbij : BijOn F (ball 0 1) D) {z : ℂ} (hz : z ∈ ball (0 : ℂ) 1) :
-    ENNReal.ofReal ((1 - ‖z‖ ^ 2) * ‖deriv F z‖ / 4) ≤ inradius D := by
-  have hsub : ball (F z) ((1 - ‖z‖ ^ 2) * ‖deriv F z‖ / 4) ⊆ D := by
-    rw [← hbij.image_eq]
-    exact ball_subset_image_of_mem hF hbij.injOn hz
-  set r := ((1 - ‖z‖ ^ 2) * ‖deriv F z‖ / 4).toNNReal with hr
-  have hr' : ball (F z) (r : ℝ) ⊆ D := by
-    refine (ball_subset_ball' ?_).trans hsub
-    have h0 : 0 ≤ (1 - ‖z‖ ^ 2) * ‖deriv F z‖ / 4 := by
-      have : ‖z‖ ^ 2 ≤ 1 :=
-        pow_le_one₀ (norm_nonneg _) (mem_ball_zero_iff.1 hz).le
-      have := sub_nonneg.2 this
-      positivity
-    rw [dist_self, add_zero, hr, Real.coe_toNNReal _ h0]
-  exact le_iSup_of_le (F z) (le_iSup₂_of_le r hr' le_rfl)
+    ENNReal.ofReal ((1 - ‖z‖ ^ 2) * ‖deriv F z‖ / 4) ≤ inradius D :=
+  ofReal_le_inradius_of_ball_subset (hbij.image_eq ▸ ball_subset_image_of_mem hF hbij.injOn hz)
 
 /-- Composition with a multiplication of `ℂ` multiplies the operator norm of a linear form. -/
 private lemma norm_comp_mul (L : ℂ →L[ℝ] ℝ) (c : ℂ) :
@@ -127,6 +127,37 @@ private lemma enorm_fderiv_indicator_comp {F : ℂ → ℂ} (hF : Differentiable
   have h := ((hu.differentiable one_ne_zero (F z)).hasFDerivAt.comp z hFz)
   rw [(indicator_comp_eventuallyEq u F hz).fderiv_eq, h.fderiv, ← ofReal_norm, norm_comp_mul,
     ENNReal.ofReal_mul (norm_nonneg _), ofReal_norm, ofReal_norm]
+
+/-- The `L²` norm of a continuous function which is not zero is not zero. -/
+theorem lintegral_enorm_sq_ne_zero {u : ℂ → ℝ} (hu : Continuous u) (hu0 : u ≠ 0) :
+    ∫⁻ z, ‖u z‖ₑ ^ 2 ≠ 0 := by
+  intro h
+  rw [lintegral_eq_zero_iff (by fun_prop)] at h
+  refine hu0 ((Continuous.ae_eq_iff_eq volume hu continuous_const).1 ?_)
+  filter_upwards [h] with z hz
+  exact (by simpa using hz : u z = 0)
+
+/-- The `L²` norm of a continuous function with compact support is finite. -/
+theorem lintegral_enorm_sq_ne_top {u : ℂ → ℝ} (hu : Continuous u) (hc : HasCompactSupport u) :
+    ∫⁻ z, ‖u z‖ₑ ^ 2 ≠ ⊤ := by
+  have h := (hu.memLp_of_hasCompactSupport (p := 2) (μ := volume) hc).eLpNorm_lt_top
+  have h' := lintegral_rpow_eNorm_lt_top_of_eLpNorm_lt_top two_ne_zero ENNReal.ofNat_ne_top h
+  refine ne_of_lt (lt_of_eq_of_lt (lintegral_congr fun z ↦ ?_) h')
+  simp
+
+/-- The `L²` norm of a function supported in `D`, computed in the disc by the change of variables
+`w = F z`. -/
+theorem lintegral_enorm_sq_of_bijOn {D : Set ℂ} {F : ℂ → ℂ}
+    (hF : DifferentiableOn ℂ F (ball 0 1)) (hbij : BijOn F (ball 0 1) D) {u : ℂ → ℝ}
+    (hs : tsupport u ⊆ D) :
+    ∫⁻ w, ‖u w‖ₑ ^ 2 = ∫⁻ z in ball (0 : ℂ) 1, ‖deriv F z‖ₑ ^ 2 * ‖u (F z)‖ₑ ^ 2 := by
+  have h : ∫⁻ w, ‖u w‖ₑ ^ 2 = ∫⁻ w in F '' ball 0 1, ‖u w‖ₑ ^ 2 := by
+    refine (setLIntegral_eq_of_support_subset fun w hw ↦ ?_).symm
+    rw [hbij.image_eq]
+    refine hs (subset_tsupport u fun h ↦ hw ?_)
+    simp [h]
+  rw [h, TauCeti.lintegral_image_eq_lintegral_enorm_deriv_sq_mul
+    (fun z hz ↦ hF.differentiableAt (isOpen_ball.mem_nhds hz)) measurableSet_ball hbij.injOn]
 
 /-- **Conformal invariance of the energy.** -/
 theorem lintegral_fderiv_comp_sq {D : Set ℂ} {F : ℂ → ℂ} (hF : DifferentiableOn ℂ F (ball 0 1))
@@ -196,27 +227,12 @@ theorem contDiff_indicator_comp {D : Set ℂ} {F : ℂ → ℂ} (hF : Differenti
 
 /-- A real linear form on `ℂ` dominates the sum of the squares of its two coordinates. -/
 private lemma sq_add_sq_le_norm_sq (L : ℂ →L[ℝ] ℝ) : L 1 ^ 2 + L I ^ 2 ≤ ‖L‖ ^ 2 := by
-  set a := L 1
-  set b := L I
-  set w : ℂ := a + b * I with hw
-  have hLw : L w = a ^ 2 + b ^ 2 := by
-    have : w = a • (1 : ℂ) + b • I := by simp [hw, Complex.real_smul]
-    rw [this, map_add, map_smul, map_smul, smul_eq_mul, smul_eq_mul]
-    ring
-  have hnw : ‖w‖ ^ 2 = a ^ 2 + b ^ 2 := by
-    rw [Complex.sq_norm, hw, Complex.normSq_add_mul_I]
-  have h0 : (0 : ℝ) ≤ a ^ 2 + b ^ 2 := by positivity
-  have h := L.le_opNorm w
-  rw [hLw, Real.norm_of_nonneg h0] at h
-  have h2 : (a ^ 2 + b ^ 2) ^ 2 ≤ ‖L‖ ^ 2 * (a ^ 2 + b ^ 2) := by
-    rw [← hnw]
-    rw [← hnw] at h h0
-    calc (‖w‖ ^ 2) ^ 2 ≤ (‖L‖ * ‖w‖) ^ 2 := pow_le_pow_left₀ h0 h 2
-      _ = _ := by ring
-  rcases h0.lt_or_eq with hpos | hzero
-  · nlinarith
-  · rw [← hzero]
-    positivity
+  set w := (InnerProductSpace.toDual ℝ ℂ).symm L with hw
+  have h (v : ℂ) : L v = inner ℝ w v := by rw [hw, InnerProductSpace.toDual_symm_apply]
+  have hn : ‖L‖ = ‖w‖ := by rw [hw, LinearIsometryEquiv.norm_map]
+  refine le_of_eq ?_
+  rw [hn, h, h, Complex.sq_norm, Complex.normSq_apply]
+  simp [Complex.inner, sq]
 
 /-- The integral of a partial derivative of a `C¹` function with compact support is zero. -/
 private lemma integral_fderiv_apply_eq_zero {g : ℂ → ℝ} (hg : ContDiff ℝ 1 g)
@@ -291,34 +307,38 @@ private lemma fderiv_hardy_field {u : ℂ → ℝ} (hu : ContDiff ℝ 1 u) (hs :
     rw [hx.fderiv_eq, hy.fderiv_eq]
     simp [v, huz, hfu]
 
-/-- **Hardy's inequality in the disc.** -/
-theorem lintegral_hardy_disc {u : ℂ → ℝ} (hu : ContDiff ℝ 1 u) (hc : HasCompactSupport u)
+/-- A continuous function which vanishes wherever `u` and its partial derivatives vanish is
+integrable, if `u` has compact support. -/
+private lemma integrable_of_eq_zero_of_fderiv {u g : ℂ → ℝ} (hc : HasCompactSupport u)
+    (hg : Continuous g) (h0 : ∀ z, u z = 0 → fderiv ℝ u z = 0 → g z = 0) : Integrable g := by
+  refine hg.integrable_of_hasCompactSupport
+    (HasCompactSupport.of_support_subset_isCompact hc fun z hz ↦ ?_)
+  by_contra h
+  have h' : u =ᶠ[𝓝 z] 0 := notMem_tsupport_iff_eventuallyEq.1 h
+  have hfu : fderiv ℝ u z = 0 := by
+    rw [h'.fderiv_eq]
+    simp
+  exact hz (h0 z h'.self_of_nhds hfu)
+
+/-- Hardy's inequality for `v = u / (1 - |z|²)`: the integral of `v²` is at most the energy of `u`.
+The integral of the divergence of the field vanishes, and it remains to complete two squares. -/
+private lemma integral_hardy_le {u : ℂ → ℝ} (hu : ContDiff ℝ 1 u) (hc : HasCompactSupport u)
     (hs : tsupport u ⊆ ball 0 1) :
-    ∫⁻ z in ball (0 : ℂ) 1, ‖u z‖ₑ ^ 2 / ENNReal.ofReal ((1 - ‖z‖ ^ 2) ^ 2) ≤
-      ∫⁻ z, ‖fderiv ℝ u z‖ₑ ^ 2 := by
+    ∫ z, (u z * (1 - ‖z‖ ^ 2)⁻¹) ^ 2 ≤ ∫ z, (fderiv ℝ u z 1 ^ 2 + fderiv ℝ u z I ^ 2) := by
   obtain ⟨hv, hdiv⟩ := fderiv_hardy_field hu hs
   set v : ℂ → ℝ := fun z ↦ u z * (1 - ‖z‖ ^ 2)⁻¹ with hvdef
   set p : ℂ → ℝ := fun z ↦ fderiv ℝ u z 1 with hp
   set q : ℂ → ℝ := fun z ↦ fderiv ℝ u z I with hq
   have hpc : Continuous p := (hu.continuous_fderiv one_ne_zero).clm_apply continuous_const
   have hqc : Continuous q := (hu.continuous_fderiv one_ne_zero).clm_apply continuous_const
-  have hint {g : ℂ → ℝ} (hg : Continuous g) (h0 : ∀ z, u z = 0 → p z = 0 → q z = 0 → g z = 0) :
-      Integrable g := by
-    refine hg.integrable_of_hasCompactSupport
-      (HasCompactSupport.of_support_subset_isCompact hc fun z hz ↦ ?_)
-    by_contra h
-    have h' : u =ᶠ[𝓝 z] 0 := notMem_tsupport_iff_eventuallyEq.1 h
-    have hfu : fderiv ℝ u z = 0 := by
-      rw [h'.fderiv_eq]
-      simp
-    exact hz (h0 z h'.self_of_nhds (by simp [hp, hfu]) (by simp [hq, hfu]))
   have hv0 (z : ℂ) (h : u z = 0) : v z = 0 := by simp [hvdef, h]
   have hvc' : Continuous v := hv.continuous
   have huc : Continuous u := hu.continuous
   have hsq : Integrable fun z ↦ v z ^ 2 :=
-    hint (hvc'.pow 2) fun z h _ _ ↦ by simp [hv0 z h]
+    integrable_of_eq_zero_of_fderiv hc (hvc'.pow 2) fun z h _ ↦ by simp [hv0 z h]
   have hE : Integrable fun z ↦ p z ^ 2 + q z ^ 2 :=
-    hint ((hpc.pow 2).add (hqc.pow 2)) fun z _ h h' ↦ by simp [h, h']
+    integrable_of_eq_zero_of_fderiv hc ((hpc.pow 2).add (hqc.pow 2)) fun z _ h ↦ by
+      simp [hp, hq, h]
   -- the integral of the divergence vanishes
   have hfield (g : ℂ → ℝ) (hg : ContDiff ℝ 1 g) :
       ContDiff ℝ 1 (fun y ↦ u y * v y * g y) ∧ HasCompactSupport (fun y ↦ u y * v y * g y) :=
@@ -334,12 +354,12 @@ theorem lintegral_hardy_disc {u : ℂ → ℝ} (hu : ContDiff ℝ 1 u) (hc : Has
     simp_rw [hp, hq, ← hdiv]
     rw [integral_add (hdint hX.1 hX.2 1) (hdint hY.1 hY.2 I),
       integral_fderiv_apply_eq_zero hX.1 hX.2, integral_fderiv_apply_eq_zero hY.1 hY.2, add_zero]
+  have hd : Integrable fun z ↦ -(2 * v z * (z.re * p z + z.im * q z)) - 2 * (u z * v z)
+      - 2 * ‖z‖ ^ 2 * v z ^ 2 :=
+    integrable_of_eq_zero_of_fderiv hc (by fun_prop) fun z h _ ↦ by simp [hv0 z h, h]
   -- the pointwise inequality
   have hle : ∫ z, v z ^ 2 ≤ ∫ z, ((p z ^ 2 + q z ^ 2) -
       (-(2 * v z * (z.re * p z + z.im * q z)) - 2 * (u z * v z) - 2 * ‖z‖ ^ 2 * v z ^ 2)) := by
-    have hd : Integrable fun z ↦ -(2 * v z * (z.re * p z + z.im * q z)) - 2 * (u z * v z)
-        - 2 * ‖z‖ ^ 2 * v z ^ 2 :=
-      hint (by fun_prop) fun z h _ _ ↦ by simp [hv0 z h, h]
     refine integral_mono hsq (hE.sub hd) fun z ↦ ?_
     have hnorm : ‖z‖ ^ 2 = z.re ^ 2 + z.im ^ 2 := by
       rw [Complex.sq_norm, Complex.normSq_apply]
@@ -361,11 +381,26 @@ theorem lintegral_hardy_disc {u : ℂ → ℝ} (hu : ContDiff ℝ 1 u) (hc : Has
     rw [huv]
     rw [hnorm] at hr ⊢
     nlinarith [sq_nonneg (p z + v z * z.re), sq_nonneg (q z + v z * z.im)]
-  have hmain : ∫ z, v z ^ 2 ≤ ∫ z, (p z ^ 2 + q z ^ 2) := by
-    have hd : Integrable fun z ↦ -(2 * v z * (z.re * p z + z.im * q z)) - 2 * (u z * v z)
-        - 2 * ‖z‖ ^ 2 * v z ^ 2 :=
-      hint (by fun_prop) fun z h _ _ ↦ by simp [hv0 z h, h]
-    rwa [integral_sub hE hd, h0, sub_zero] at hle
+  rwa [integral_sub hE hd, h0, sub_zero] at hle
+
+/-- **Hardy's inequality in the disc.** -/
+theorem lintegral_hardy_disc {u : ℂ → ℝ} (hu : ContDiff ℝ 1 u) (hc : HasCompactSupport u)
+    (hs : tsupport u ⊆ ball 0 1) :
+    ∫⁻ z in ball (0 : ℂ) 1, ‖u z‖ₑ ^ 2 / ENNReal.ofReal ((1 - ‖z‖ ^ 2) ^ 2) ≤
+      ∫⁻ z, ‖fderiv ℝ u z‖ₑ ^ 2 := by
+  set v : ℂ → ℝ := fun z ↦ u z * (1 - ‖z‖ ^ 2)⁻¹ with hvdef
+  have hpc : Continuous fun z ↦ fderiv ℝ u z 1 :=
+    (hu.continuous_fderiv one_ne_zero).clm_apply continuous_const
+  have hqc : Continuous fun z ↦ fderiv ℝ u z I :=
+    (hu.continuous_fderiv one_ne_zero).clm_apply continuous_const
+  have hv0 (z : ℂ) (h : u z = 0) : v z = 0 := by simp [hvdef, h]
+  have hsq : Integrable fun z ↦ v z ^ 2 :=
+    integrable_of_eq_zero_of_fderiv hc ((fderiv_hardy_field hu hs).1.continuous.pow 2)
+      fun z h _ ↦ by simp [show u z * (1 - ‖z‖ ^ 2)⁻¹ = 0 from hv0 z h, v]
+  have hE : Integrable fun z ↦ fderiv ℝ u z 1 ^ 2 + fderiv ℝ u z I ^ 2 :=
+    integrable_of_eq_zero_of_fderiv hc ((hpc.pow 2).add (hqc.pow 2)) fun z _ h ↦ by simp [h]
+  have hmain : ∫ z, v z ^ 2 ≤ ∫ z, (fderiv ℝ u z 1 ^ 2 + fderiv ℝ u z I ^ 2) :=
+    integral_hardy_le hu hc hs
   -- back to lower integrals
   have hL : ∫⁻ z in ball (0 : ℂ) 1, ‖u z‖ₑ ^ 2 / ENNReal.ofReal ((1 - ‖z‖ ^ 2) ^ 2) =
       ENNReal.ofReal (∫ z, v z ^ 2) := by
@@ -391,13 +426,50 @@ theorem lintegral_hardy_disc {u : ℂ → ℝ} (hu : ContDiff ℝ 1 u) (hc : Has
   rw [← ofReal_norm, ← ENNReal.ofReal_pow (norm_nonneg _)]
   exact ENNReal.ofReal_le_ofReal (sq_add_sq_le_norm_sq _)
 
+/-- The Poincaré inequality with the inradius: Koebe's theorem bounds `|F'|`, and Hardy's
+inequality and the conformal invariance of the energy conclude. -/
+private lemma lintegral_enorm_sq_le_of_inradius {D : Set ℂ} {F : ℂ → ℂ}
+    (hF : DifferentiableOn ℂ F (ball 0 1)) (hbij : BijOn F (ball 0 1) D) {R : ℝ} (hR : 0 < R)
+    (hRD : inradius D = ENNReal.ofReal R) {u : ℂ → ℝ} (hu : ContDiff ℝ (⊤ : ℕ∞) u)
+    (hc : HasCompactSupport u) (hs : tsupport u ⊆ D) :
+    ∫⁻ z, ‖u z‖ₑ ^ 2 ≤ ENNReal.ofReal (16 * R ^ 2) * ∫⁻ z, ‖fderiv ℝ u z‖ₑ ^ 2 := by
+  have hu1 : ContDiff ℝ 1 u := hu.of_le (by exact_mod_cast le_top)
+  obtain ⟨hv1, hv2, hv3⟩ := contDiff_indicator_comp hF hbij hu hc hs
+  set v := (ball (0 : ℂ) 1).indicator (u ∘ F)
+  rw [lintegral_enorm_sq_of_bijOn hF hbij hs]
+  calc ∫⁻ z in ball (0 : ℂ) 1, ‖deriv F z‖ₑ ^ 2 * ‖u (F z)‖ₑ ^ 2
+      ≤ ∫⁻ z in ball (0 : ℂ) 1, ENNReal.ofReal (16 * R ^ 2) *
+          (‖v z‖ₑ ^ 2 / ENNReal.ofReal ((1 - ‖z‖ ^ 2) ^ 2)) := by
+        refine setLIntegral_mono' measurableSet_ball fun z hz ↦ ?_
+        have : ‖z‖ ^ 2 < 1 :=
+          pow_lt_one₀ (norm_nonneg _) (mem_ball_zero_iff.1 hz) two_ne_zero
+        have hpos : 0 < 1 - ‖z‖ ^ 2 := by linarith
+        have hder : ‖deriv F z‖ ≤ 4 * R / (1 - ‖z‖ ^ 2) := by
+          have h := ofReal_le_inradius hF hbij hz
+          rw [hRD, ENNReal.ofReal_le_ofReal_iff hR.le] at h
+          rw [le_div_iff₀ hpos]
+          linarith
+        have hvz : v z = u (F z) := indicator_of_mem hz _
+        rw [hvz, ← ofReal_norm (deriv F z), ← ENNReal.ofReal_pow (norm_nonneg _),
+          ENNReal.div_eq_inv_mul, ← mul_assoc,
+          ← ENNReal.ofReal_inv_of_pos (pow_pos hpos 2),
+          ← ENNReal.ofReal_mul (by positivity)]
+        gcongr
+        refine (pow_le_pow_left₀ (norm_nonneg _) hder 2).trans_eq ?_
+        rw [div_pow, div_eq_mul_inv]
+        ring
+    _ ≤ ENNReal.ofReal (16 * R ^ 2) * ∫⁻ z, ‖fderiv ℝ u z‖ₑ ^ 2 := by
+        rw [lintegral_const_mul' _ _ ENNReal.ofReal_ne_top,
+          ← lintegral_fderiv_comp_sq hF hbij hu1 hs]
+        exact mul_le_mul_right
+          (lintegral_hardy_disc (hv1.of_le (by exact_mod_cast le_top)) hv2 hv3) _
+
+/-- **Theorem 5.1** with the constant `1 / 16`: the first eigenvalue of a simply connected domain
+is at least `1 / (16 R_D²)`. -/
 theorem dirichletEigenvalue_ge {D : Set ℂ} (hD : IsOpen D) (hs : IsSimplyConnected D) :
     (1 / 16 : ℝ≥0∞) / inradius D ^ 2 ≤ dirichletEigenvalue D := by
   rcases eq_or_ne D univ with rfl | hne
-  · have : inradius (univ : Set ℂ) = ⊤ := by
-      refine ENNReal.eq_top_of_forall_nnreal_le fun r ↦ ?_
-      exact le_iSup_of_le 0 (le_iSup₂_of_le r (subset_univ _) le_rfl)
-    simp [this]
+  · simp [inradius_univ]
   obtain ⟨z₀, hz₀⟩ : D.Nonempty := hs.nonempty
   obtain ⟨F, hF, hbij, -⟩ := exists_conformal hD hs hne hz₀
   rcases eq_or_ne (inradius D) ⊤ with htop | htop
@@ -406,67 +478,10 @@ theorem dirichletEigenvalue_ge {D : Set ℂ} (hD : IsOpen D) (hs : IsSimplyConne
   have hRD : inradius D = ENNReal.ofReal R := (ENNReal.ofReal_toReal htop).symm
   have hRpos : 0 < R := by
     obtain ⟨r, hr, hsub⟩ := Metric.isOpen_iff.1 hD z₀ hz₀
-    have h : ENNReal.ofReal r ≤ inradius D := by
-      refine le_iSup_of_le z₀ (le_iSup₂_of_le r.toNNReal ?_ le_rfl)
-      rwa [Real.coe_toNNReal _ hr.le]
-    rw [hRD] at h
-    rcases le_or_gt R 0 with h0 | h0
-    · rw [ENNReal.ofReal_of_nonpos h0, nonpos_iff_eq_zero, ENNReal.ofReal_eq_zero] at h
-      linarith
-    · exact h0
+    refine ENNReal.ofReal_pos.1 (lt_of_lt_of_le (ENNReal.ofReal_pos.2 hr) ?_)
+    exact hRD ▸ ofReal_le_inradius_of_ball_subset hsub
   unfold dirichletEigenvalue
   refine le_iInf fun u ↦ le_iInf fun hu ↦ le_iInf fun hc ↦ le_iInf fun hsu ↦ le_iInf fun hu0 ↦ ?_
-  set A := ∫⁻ z, ‖fderiv ℝ u z‖ₑ ^ 2 with hA
-  set B := ∫⁻ z, ‖u z‖ₑ ^ 2 with hB
-  have hu1 : ContDiff ℝ 1 u := hu.of_le (by exact_mod_cast le_top)
-  have huc : Continuous u := hu.continuous
-  have hB0 : B ≠ 0 := by
-    intro h
-    rw [hB, lintegral_eq_zero_iff (by fun_prop)] at h
-    refine hu0 ((Continuous.ae_eq_iff_eq volume huc continuous_const).1 ?_)
-    filter_upwards [h] with z hz
-    exact (by simpa using hz : u z = 0)
-  have hBtop : B ≠ ⊤ := by
-    have h := (huc.memLp_of_hasCompactSupport (p := 2) (μ := volume) hc).eLpNorm_lt_top
-    have h' := lintegral_rpow_eNorm_lt_top_of_eLpNorm_lt_top two_ne_zero ENNReal.ofNat_ne_top h
-    refine ne_of_lt (lt_of_eq_of_lt (lintegral_congr fun z ↦ ?_) h')
-    simp
-  obtain ⟨hv1, hv2, hv3⟩ := contDiff_indicator_comp hF hbij hu hc hsu
-  set v := (ball (0 : ℂ) 1).indicator (u ∘ F)
-  have hBv : B ≤ ENNReal.ofReal (16 * R ^ 2) * A := by
-    have h1 : B = ∫⁻ w in F '' ball 0 1, ‖u w‖ₑ ^ 2 := by
-      refine (setLIntegral_eq_of_support_subset fun w hw ↦ ?_).symm
-      rw [hbij.image_eq]
-      refine hsu (subset_tsupport u fun h ↦ hw ?_)
-      simp [h]
-    rw [h1, TauCeti.lintegral_image_eq_lintegral_enorm_deriv_sq_mul
-      (fun z hz ↦ hF.differentiableAt (isOpen_ball.mem_nhds hz)) measurableSet_ball hbij.injOn]
-    calc ∫⁻ z in ball (0 : ℂ) 1, ‖deriv F z‖ₑ ^ 2 * ‖u (F z)‖ₑ ^ 2
-        ≤ ∫⁻ z in ball (0 : ℂ) 1, ENNReal.ofReal (16 * R ^ 2) *
-            (‖v z‖ₑ ^ 2 / ENNReal.ofReal ((1 - ‖z‖ ^ 2) ^ 2)) := by
-          refine setLIntegral_mono' measurableSet_ball fun z hz ↦ ?_
-          have : ‖z‖ ^ 2 < 1 :=
-            pow_lt_one₀ (norm_nonneg _) (mem_ball_zero_iff.1 hz) two_ne_zero
-          have hpos : 0 < 1 - ‖z‖ ^ 2 := by linarith
-          have hder : ‖deriv F z‖ ≤ 4 * R / (1 - ‖z‖ ^ 2) := by
-            have h := ofReal_le_inradius hF hbij hz
-            rw [hRD, ENNReal.ofReal_le_ofReal_iff hRpos.le] at h
-            rw [le_div_iff₀ hpos]
-            linarith
-          have hvz : v z = u (F z) := indicator_of_mem hz _
-          rw [hvz, ← ofReal_norm (deriv F z), ← ENNReal.ofReal_pow (norm_nonneg _),
-            ENNReal.div_eq_inv_mul, ← mul_assoc,
-            ← ENNReal.ofReal_inv_of_pos (pow_pos hpos 2),
-            ← ENNReal.ofReal_mul (by positivity)]
-          gcongr
-          refine (pow_le_pow_left₀ (norm_nonneg _) hder 2).trans_eq ?_
-          rw [div_pow, div_eq_mul_inv]
-          ring
-      _ ≤ ENNReal.ofReal (16 * R ^ 2) * A := by
-          rw [lintegral_const_mul' _ _ ENNReal.ofReal_ne_top, hA,
-            ← lintegral_fderiv_comp_sq hF hbij hu1 hsu]
-          exact mul_le_mul_right
-            (lintegral_hardy_disc (hv1.of_le (by exact_mod_cast le_top)) hv2 hv3) _
   have hc16 : (1 / 16 : ℝ≥0∞) / inradius D ^ 2 * ENNReal.ofReal (16 * R ^ 2) = 1 := by
     have h16 : (1 / 16 : ℝ≥0∞) = ENNReal.ofReal (1 / 16) := by
       rw [ENNReal.ofReal_div_of_pos (by norm_num), ENNReal.ofReal_one, ENNReal.ofReal_ofNat]
@@ -474,8 +489,10 @@ theorem dirichletEigenvalue_ge {D : Set ℂ} (hD : IsOpen D) (hs : IsSimplyConne
       ← ENNReal.ofReal_mul (by positivity), ← ENNReal.ofReal_one]
     congr 1
     field_simp
-  rw [ENNReal.le_div_iff_mul_le (Or.inl hB0) (Or.inl hBtop)]
-  refine (mul_le_mul_right hBv _).trans_eq ?_
+  rw [ENNReal.le_div_iff_mul_le (Or.inl (lintegral_enorm_sq_ne_zero hu.continuous hu0))
+    (Or.inl (lintegral_enorm_sq_ne_top hu.continuous hc))]
+  refine (mul_le_mul_right (lintegral_enorm_sq_le_of_inradius hF hbij hRpos hRD hu hc hsu)
+    _).trans_eq ?_
   rw [← mul_assoc, hc16, one_mul]
 
 end PolyaTchebotarev

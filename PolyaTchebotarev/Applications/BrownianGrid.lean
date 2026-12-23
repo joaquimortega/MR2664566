@@ -12,8 +12,8 @@ public import PolyaTchebotarev.Applications.BrownianIncrements
 
 Planar Brownian motion is observed at the dyadic times of `[0, t]` until it comes close to the
 closed set `K`, and the estimate of the increments controls the expectation of
-`f (x + B_S) - 2 λ S`.
-No stochastic integrals and no strong Markov property are used.
+`f (x + B_S) - 2 λ S`. No stochastic integrals and no strong Markov property are used. The result,
+`exists_stopping_drift`, is used for Lemma 5.3 of the paper; see `blueprint/M25_ExitTime.md`.
 
 Adapted from `UnavoidableBalls/Brownian.lean` of the formalization of the paper MR2297888 (license
 Apache-2.0, same author): transferred from `ℝᵈ` to `ℂ`, and the harmonic case (`λ = 0`)
@@ -402,6 +402,71 @@ private lemma abs_integral_gridTime_sub_le (hB : IsPlanarBrownianMotion B P) {f 
   refine (Finset.abs_sum_le_sum_abs _ _).trans ((Finset.sum_le_sum hstep).trans_eq ?_)
   rw [Finset.sum_const, Finset.card_range, nsmul_eq_mul, Nat.cast_pow, Nat.cast_ofNat]
 
+/-- The position of the path converges along convergent random times. -/
+private lemma aemeasurable_apply_of_tendsto (hB : IsPlanarBrownianMotion B P)
+    {T : ℕ → Ω → ℝ≥0} {S : Ω → ℝ≥0} (hT : ∀ n, AEMeasurable (fun ω ↦ B (T n ω) ω) P)
+    (h : ∀ ω, Tendsto (fun n ↦ T n ω) atTop (𝓝 (S ω))) :
+    (∀ᵐ ω ∂P, Tendsto (fun n ↦ B (T n ω) ω) atTop (𝓝 (B (S ω) ω))) ∧
+      AEMeasurable (fun ω ↦ B (S ω) ω) P := by
+  have hae : ∀ᵐ ω ∂P, Tendsto (fun n ↦ B (T n ω) ω) atTop (𝓝 (B (S ω) ω)) := by
+    filter_upwards [hB.ae_continuous] with ω hω
+    exact (hω.1.tendsto _).comp (h ω)
+  exact ⟨hae, aemeasurable_of_tendsto_metrizable_ae atTop hT hae⟩
+
+/-- Dominated convergence for `f (x + B_T) - 2 λ T` along convergent random times `T ≤ t`. -/
+private lemma tendsto_integral_stopped (hB : IsPlanarBrownianMotion B P) {f : ℂ → ℝ} {M lam : ℝ}
+    (hf : Continuous f) (hM : ∀ y, |f y| ≤ M) (hlam : 0 ≤ lam) {T : ℕ → Ω → ℝ≥0}
+    {S : Ω → ℝ≥0} (hTm : ∀ n, AEMeasurable (T n) P) (hTt : ∀ n ω, T n ω ≤ t)
+    (hT : ∀ n, AEMeasurable (fun ω ↦ B (T n ω) ω) P)
+    (h : ∀ ω, Tendsto (fun n ↦ T n ω) atTop (𝓝 (S ω))) :
+    Tendsto (fun n ↦ ∫ ω, (f (x + B (T n ω) ω) - 2 * lam * (T n ω : ℝ)) ∂P) atTop
+      (𝓝 (∫ ω, (f (x + B (S ω) ω) - 2 * lam * (S ω : ℝ)) ∂P)) := by
+  have := hB.isProbabilityMeasure
+  refine tendsto_integral_of_dominated_convergence (fun _ ↦ M + 2 * lam * t)
+    (fun n ↦ ((hf.comp_aestronglyMeasurable ((hT n).const_add x).aestronglyMeasurable).sub
+      ((hTm n).coe_nnreal_real.const_mul _).aestronglyMeasurable))
+    (integrable_const _) (fun n ↦ ae_of_all _ fun ω ↦ ?_) ?_
+  · refine (norm_sub_le _ _).trans (add_le_add (hM _) ?_)
+    rw [Real.norm_of_nonneg (by positivity)]
+    exact mul_le_mul_of_nonneg_left (NNReal.coe_le_coe.2 (hTt n ω)) (by positivity)
+  · filter_upwards [(aemeasurable_apply_of_tendsto hB hT h).1] with ω hω
+    exact ((hf.tendsto _).comp (hω.const_add x)).sub
+      ((NNReal.tendsto_coe.2 (h ω)).const_mul _)
+
+/-- The identity `E (f (x + B_S) - 2 λ S) = f x` for the limit `S` of the grid times of one
+closed neighbourhood of `K`. -/
+private lemma integral_hitTime (hB : IsPlanarBrownianMotion B P) {f : ℂ → ℝ} {M η lam : ℝ}
+    (hf : Continuous f) (hM : ∀ y, |f y| ≤ M) (hη : 0 < η) (hlam : 0 ≤ lam) (ht : 0 < t)
+    (hloc : ∀ (y : ℂ) (ρ : ℝ), 0 < ρ → closedBall y ρ ⊆ Kᶜ →
+      ∫ z in ball 0 ρ, (f (y + z) - f y - lam * ‖z‖ ^ 2) = 0) :
+    ∫ ω, (f (x + B (hitTime (cthickening η K) x t (B · ω)) ω)
+      - 2 * lam * (hitTime (cthickening η K) x t (B · ω) : ℝ)) ∂P = f x := by
+  have := hB.isProbabilityMeasure
+  have hLm : MeasurableSet (cthickening η K) := isClosed_cthickening.measurableSet
+  have h2 := tendsto_integral_stopped hB (x := x) (t := t) hf hM hlam
+    (T := fun m ω ↦ gridTime (cthickening η K) x t (B · ω) m)
+    (fun _ ↦ aemeasurable_gridTime hB hLm) (fun _ _ ↦ gridTime_le)
+    (fun _ ↦ aemeasurable_apply_gridTime hB hLm ht) (fun _ ↦ tendsto_gridTime)
+  refine tendsto_nhds_unique h2 (tendsto_iff_norm_sub_tendsto_zero.2 ?_)
+  have hM0 : 0 ≤ M := (abs_nonneg _).trans (hM 0)
+  obtain ⟨C, hC0, hC⟩ := exists_abs_integral_increment_sub_le
+  set A : ℝ := C * (M / η ^ 4 + lam / η ^ 2)
+  have : 0 ≤ A := by positivity
+  have h0 : Tendsto (fun m : ℕ ↦ A * (t : ℝ) ^ 2 * (1 / 2) ^ m) atTop (𝓝 0) := by
+    simpa using (tendsto_pow_atTop_nhds_zero_of_lt_one (r := (1 / 2 : ℝ)) (by norm_num)
+      (by norm_num)).const_mul (A * (t : ℝ) ^ 2)
+  refine squeeze_zero (fun _ ↦ norm_nonneg _) (fun m ↦ ?_) h0
+  refine (abs_integral_gridTime_sub_le hB (lam := lam)
+    (E := A * ((t / 2 ^ m : ℝ≥0) : ℝ) ^ 2) hf hM ht (by positivity) m
+    fun y hy s ↦ ?_).trans_eq ?_
+  · exact hC hB hf hM hη hlam
+      (fun ρ hρ hρη ↦ hloc y ρ hρ ((closedBall_subset_ball hρη).trans hy)) s _
+  have h2 : (2 : ℝ) ^ m * (1 / 2) ^ m = 1 := by
+    rw [← mul_pow, mul_one_div_cancel two_ne_zero, one_pow]
+  have h3 : (t : ℝ) / 2 ^ m = t * (1 / 2) ^ m := by rw [div_pow, one_pow, mul_one_div]
+  rw [NNReal.coe_div, NNReal.coe_pow, NNReal.coe_ofNat, h3]
+  linear_combination (A * (t : ℝ) ^ 2 * (1 / 2) ^ m) * h2
+
 /-- **Optional stopping.** Let `K` be a closed set and `t ≥ 0`. There is a random time `S ≤ t` such
 that almost surely either `S` is the first time at which `x + B` is in `K`, or `S = t` and the path
 does not meet `K` before the time `t`, and such that `E (f (x + B_S) - 2 λ S) = f x` for every
@@ -426,73 +491,26 @@ theorem exists_stopping_drift (hB : IsPlanarBrownianMotion B P) {K : Set ℂ} (h
     rw [integral_congr_ae h, integral_const, probReal_univ, one_smul]
   set L : ℕ → Set ℂ := fun j ↦ cthickening (1 / (j + 1)) K
   have hLm (j : ℕ) : MeasurableSet (L j) := isClosed_cthickening.measurableSet
-  -- the position of the path along convergent random times
-  have hpos {T : ℕ → Ω → ℝ≥0} {S : Ω → ℝ≥0}
-      (hT : ∀ n, AEMeasurable (fun ω ↦ B (T n ω) ω) P)
-      (h : ∀ ω, Tendsto (fun n ↦ T n ω) atTop (𝓝 (S ω))) :
-      (∀ᵐ ω ∂P, Tendsto (fun n ↦ B (T n ω) ω) atTop (𝓝 (B (S ω) ω))) ∧
-        AEMeasurable (fun ω ↦ B (S ω) ω) P := by
-    have hae : ∀ᵐ ω ∂P, Tendsto (fun n ↦ B (T n ω) ω) atTop (𝓝 (B (S ω) ω)) := by
-      filter_upwards [hB.ae_continuous] with ω hω
-      exact (hω.1.tendsto _).comp (h ω)
-    exact ⟨hae, aemeasurable_of_tendsto_metrizable_ae atTop hT hae⟩
   have hS1 (j : ℕ) : AEMeasurable (fun ω ↦ B (hitTime (L j) x t (B · ω)) ω) P :=
-    (hpos (T := fun m ω ↦ gridTime (L j) x t (B · ω) m)
+    (aemeasurable_apply_of_tendsto hB (T := fun m ω ↦ gridTime (L j) x t (B · ω) m)
       (fun _ ↦ aemeasurable_apply_gridTime hB (hLm j) ht) (fun _ ↦ tendsto_gridTime)).2
   have hhitm (j : ℕ) : AEMeasurable (fun ω ↦ hitTime (L j) x t (B · ω)) P :=
     AEMeasurable.iInf fun _ ↦ aemeasurable_gridTime hB (hLm j)
   have hstop : AEMeasurable (fun ω ↦ stopTime K x t (B · ω)) P := AEMeasurable.iSup hhitm
   have hS2 : AEMeasurable (fun ω ↦ B (stopTime K x t (B · ω)) ω) P :=
-    (hpos (T := fun j ω ↦ hitTime (L j) x t (B · ω)) hS1 (fun _ ↦ tendsto_hitTime)).2
+    (aemeasurable_apply_of_tendsto hB (T := fun j ω ↦ hitTime (L j) x t (B · ω)) hS1
+      (fun _ ↦ tendsto_hitTime)).2
   refine ⟨fun ω ↦ stopTime K x t (B · ω), hstop, hS2, fun _ ↦ stopTime_le, ?_, ?_⟩
   · filter_upwards [hB.ae_continuous] with ω hω
     refine ⟨fun s hs ↦ notMem_of_lt_stopTime hω.1 ht hs, ?_⟩
     rcases stopTime_le.lt_or_eq with h | h
     exacts [Or.inl (mem_of_stopTime_lt hω.1 hK h), Or.inr h]
   intro f lam hf ⟨M, hM⟩ hlam hloc
-  -- dominated convergence along convergent random times
-  have hlim {T : ℕ → Ω → ℝ≥0} {S : Ω → ℝ≥0} (hTm : ∀ n, AEMeasurable (T n) P)
-      (hTt : ∀ n ω, T n ω ≤ t) (hT : ∀ n, AEMeasurable (fun ω ↦ B (T n ω) ω) P)
-      (h : ∀ ω, Tendsto (fun n ↦ T n ω) atTop (𝓝 (S ω))) :
-      Tendsto (fun n ↦ ∫ ω, (f (x + B (T n ω) ω) - 2 * lam * (T n ω : ℝ)) ∂P) atTop
-        (𝓝 (∫ ω, (f (x + B (S ω) ω) - 2 * lam * (S ω : ℝ)) ∂P)) := by
-    refine tendsto_integral_of_dominated_convergence (fun _ ↦ M + 2 * lam * t)
-      (fun n ↦ ((hf.comp_aestronglyMeasurable ((hT n).const_add x).aestronglyMeasurable).sub
-        ((hTm n).coe_nnreal_real.const_mul _).aestronglyMeasurable))
-      (integrable_const _) (fun n ↦ ae_of_all _ fun ω ↦ ?_) ?_
-    · refine (norm_sub_le _ _).trans (add_le_add (hM _) ?_)
-      rw [Real.norm_of_nonneg (by positivity)]
-      exact mul_le_mul_of_nonneg_left (NNReal.coe_le_coe.2 (hTt n ω)) (by positivity)
-    · filter_upwards [(hpos hT h).1] with ω hω
-      exact ((hf.tendsto _).comp (hω.const_add x)).sub
-        ((NNReal.tendsto_coe.2 (h ω)).const_mul _)
-  obtain ⟨C, hC0, hC⟩ := exists_abs_integral_increment_sub_le
-  have hM0 : 0 ≤ M := (abs_nonneg _).trans (hM 0)
   have hhit (j : ℕ) : ∫ ω, (f (x + B (hitTime (L j) x t (B · ω)) ω)
-      - 2 * lam * (hitTime (L j) x t (B · ω) : ℝ)) ∂P = f x := by
-    have h2 := hlim (T := fun m ω ↦ gridTime (L j) x t (B · ω) m)
-      (fun _ ↦ aemeasurable_gridTime hB (hLm j)) (fun _ _ ↦ gridTime_le)
-      (fun _ ↦ aemeasurable_apply_gridTime hB (hLm j) ht) (fun _ ↦ tendsto_gridTime)
-    refine tendsto_nhds_unique h2 (tendsto_iff_norm_sub_tendsto_zero.2 ?_)
-    set η : ℝ := 1 / (j + 1)
-    have hη : 0 < η := by positivity
-    set A : ℝ := C * (M / η ^ 4 + lam / η ^ 2)
-    have : 0 ≤ A := by positivity
-    have h0 : Tendsto (fun m : ℕ ↦ A * (t : ℝ) ^ 2 * (1 / 2) ^ m) atTop (𝓝 0) := by
-      simpa using (tendsto_pow_atTop_nhds_zero_of_lt_one (r := (1 / 2 : ℝ)) (by norm_num)
-        (by norm_num)).const_mul (A * (t : ℝ) ^ 2)
-    refine squeeze_zero (fun _ ↦ norm_nonneg _) (fun m ↦ ?_) h0
-    refine (abs_integral_gridTime_sub_le hB (lam := lam)
-      (E := A * ((t / 2 ^ m : ℝ≥0) : ℝ) ^ 2) hf hM ht (by positivity) m
-      fun y hy s ↦ ?_).trans_eq ?_
-    · exact hC hB hf hM hη hlam
-        (fun ρ hρ hρη ↦ hloc y ρ hρ ((closedBall_subset_ball hρη).trans hy)) s _
-    have h2 : (2 : ℝ) ^ m * (1 / 2) ^ m = 1 := by
-      rw [← mul_pow, mul_one_div_cancel two_ne_zero, one_pow]
-    have h3 : (t : ℝ) / 2 ^ m = t * (1 / 2) ^ m := by rw [div_pow, one_pow, mul_one_div]
-    rw [NNReal.coe_div, NNReal.coe_pow, NNReal.coe_ofNat, h3]
-    linear_combination (A * (t : ℝ) ^ 2 * (1 / 2) ^ m) * h2
-  have h2 := hlim (T := fun j ω ↦ hitTime (L j) x t (B · ω))
+      - 2 * lam * (hitTime (L j) x t (B · ω) : ℝ)) ∂P = f x :=
+    integral_hitTime hB hf hM (by positivity) hlam ht hloc
+  have h2 := tendsto_integral_stopped hB (x := x) (t := t) hf hM hlam
+    (T := fun j ω ↦ hitTime (L j) x t (B · ω))
     (S := fun ω ↦ stopTime K x t (B · ω)) hhitm (fun _ _ ↦ hitTime_le) hS1
     (fun _ ↦ tendsto_hitTime)
   refine tendsto_nhds_unique h2 ?_

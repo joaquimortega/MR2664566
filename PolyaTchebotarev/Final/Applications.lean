@@ -14,16 +14,20 @@ public import PolyaTchebotarev.Extremal.Laurentiev
 public import TauCeti.Analysis.Complex.Conformal.ImageSimplyConnected
 
 /-!
-# Assembly of the continuity remark and of the applications
+# The continuity remark and the applications
 
-Helper lemmas for `PolyaTchebotarev.Main`: Remark 4.1, Lemmas 5.2 and 5.3, the inequalities
-(5.2) and (5.3), and Proposition 5.4. See `blueprint/M28_Main.md`.
+The proofs behind the theorems of `PolyaTchebotarev.Main` on Remark 4.1 and Section 5 of the paper:
+the continuity of the extremal map with respect to the points; Lemma 5.2, by approximating the
+first eigenfunction `J₀ (j₀ |z|)` of the disc by smooth functions with compact support; Lemma 5.3,
+by exhausting the domain with images of smaller discs; the inequalities (5.2) and (5.3); and
+Proposition 5.4, where the conformal map of the disc onto `D_{w₁,w₂,R}` is a cube root of
+`φ⁻¹ ∘ F`, `F` being the exterior map of the extremal continuum. See `blueprint/M28_Main.md`.
 
 ## Implementation notes
 
-* SIMPLIFICATION: in Proposition 5.4 the surjectivity of the cube root onto `D` follows from a
-  count of the roots of `X³ - z³`, without the identity `f (ω z) = ω f z`; and `g → 0` at the origin
-  from the boundedness of `u φ u`.
+In Proposition 5.4 the surjectivity of the cube root onto `D` follows from a count of the roots of
+`X³ - z³`, without the identity `f (ω z) = ω f z`; and `g → 0` at the origin from the boundedness
+of `g` together with `F → ∞`.
 -/
 
 open Complex Metric Set Filter MeasureTheory Polynomial
@@ -177,49 +181,17 @@ lemma exists_smooth_cutoff {ε : ℝ} (hε : 0 < ε) :
   rw [abs_le]
   constructor <;> linarith
 
-private lemma besselJZero_zero : besselJZero 0 = 1 := by
-  unfold besselJZero
-  rw [tsum_eq_single 0 fun k hk ↦ by simp [zero_pow (mul_ne_zero two_ne_zero hk)]]
-  simp
-
-private lemma besselJZero_pos {x : ℝ} (hx0 : 0 ≤ x) (hx : x < besselZero) :
-    0 < besselJZero x := by
-  have hc : Continuous besselJZero := (contDiff_besselJZero (n := 0)).continuous
-  by_contra h
-  have h0 : (0 : ℝ) ∈ Icc (besselJZero x) (besselJZero 0) := by
-    rw [besselJZero_zero]
-    exact ⟨not_lt.1 h, zero_le_one⟩
-  obtain ⟨y, hy, hy0⟩ := intermediate_value_Icc' hx0 hc.continuousOn h0
-  have hy1 : 0 < y := by
-    refine hy.1.lt_of_ne fun e ↦ ?_
-    rw [← e, besselJZero_zero] at hy0
-    exact one_ne_zero hy0
-  exact (hy.2.trans_lt hx).not_ge (isLeast_besselZero_aux.2 ⟨hy1, hy0⟩)
-
-/-- The norm of `J₀ (j₀ r)` in the unit disc, in polar coordinates, is positive. -/
-lemma integral_besselJZero_sq_pos :
-    0 < ∫ r in (0 : ℝ)..1, besselJZero (besselZero * r) ^ 2 * r := by
-  have hc : Continuous besselJZero := (contDiff_besselJZero (n := 0)).continuous
-  have hj := isLeast_besselZero_aux.1.1
-  refine intervalIntegral.intervalIntegral_pos_of_pos_on
-    (Continuous.intervalIntegrable (by fun_prop) _ _) (fun r hr ↦ ?_) one_pos
-  have : 0 < besselJZero (besselZero * r) :=
-    besselJZero_pos (mul_nonneg hj.le hr.1.le) (mul_lt_of_lt_one_right hj hr.2)
-  have := hr.1
-  positivity
-
-/-- The inequality of Lemma 5.2 with the test function replaced by `J₀ (j₀ |z|)`. -/
-lemma dirichletEigenvalue_mul_lintegral_le {D : Set ℂ} {F : ℂ → ℂ}
-    (hF : DifferentiableOn ℂ F (ball 0 1)) (hbij : BijOn F (ball 0 1) D) :
-    dirichletEigenvalue D * ∫⁻ z in ball (0 : ℂ) 1,
-        ENNReal.ofReal (besselJZero (besselZero * ‖z‖) ^ 2 * ‖deriv F z‖ ^ 2) ≤
-      ENNReal.ofReal (besselZero ^ 2) * ENNReal.ofReal
-        (2 * π * ∫ r in (0 : ℝ)..1, besselJZero (besselZero * r) ^ 2 * r) := by
+/-- Smooth radial functions of the disc that vanish near the circle, approximate `J₀ (j₀ |z|)`
+within `2 ε` and have no more energy than it. -/
+private lemma exists_radial_approx {ε : ℝ} (hε0 : 0 < ε) (hε4 : ε ≤ 1 / 4) :
+    ∃ G : ℝ → ℝ, ContDiff ℝ (⊤ : ℕ∞) G ∧ (∃ r < 1, ∀ t, r ≤ t → G t = 0) ∧
+      (∃ t ∈ Ioo (0 : ℝ) 1, G t ≠ 0) ∧
+      (∀ x ∈ Ico (0 : ℝ) 1, |G (x ^ 2) - besselJZero (besselZero * x)| ≤ 2 * ε) ∧
+      ∀ x ∈ Ico (0 : ℝ) 1, (2 * x * deriv G (x ^ 2)) ^ 2 ≤
+        (besselZero * deriv besselJZero (besselZero * x)) ^ 2 := by
   set j := besselZero
   have hj : 0 < j := isLeast_besselZero_aux.1.1
   have hJs : ContDiff ℝ (⊤ : ℕ∞) besselJZero := contDiff_besselJZero
-  have hJ'c : Continuous (deriv besselJZero) :=
-    hJs.continuous_deriv (by exact_mod_cast le_top)
   obtain ⟨H0, hH0, hJH⟩ := exists_besselJZero_eq
   set H : ℝ → ℝ := fun s ↦ H0 (j ^ 2 * s)
   have hHs : ContDiff ℝ (⊤ : ℕ∞) H := hH0.comp (contDiff_const.mul contDiff_id)
@@ -248,6 +220,70 @@ lemma dirichletEigenvalue_mul_lintegral_le {D : Set ℂ} {F : ℂ → ℂ}
     rw [funext hHJ] at h1
     have := h1.unique h2
     linarith
+  obtain ⟨χ, hχs, hχ0, hχd, hχ⟩ := exists_smooth_cutoff hε0
+  set G : ℝ → ℝ := fun s ↦ if s < 1 then χ (H s) else 0 with hGdef
+  obtain ⟨δ, hδ, hδH⟩ := Metric.eventually_nhds_iff.1
+    ((hHs.continuous.tendsto 1).eventually_lt_const (u := ε) (by rwa [hH1]))
+  set r : ℝ := 1 - min δ 1 / 2 with hr
+  have hm0 : 0 < min δ 1 := lt_min hδ one_pos
+  have hr1 : r < 1 := by rw [hr]; linarith
+  have hGr : ∀ t, r ≤ t → G t = 0 := by
+    intro t ht
+    rcases lt_or_ge t 1 with h | h
+    · simp only [hGdef, ite_eq_left h]
+      refine hχ0 _ (hδH ?_).le
+      rw [Real.dist_eq, abs_sub_lt_iff]
+      constructor
+      · linarith
+      · linarith [min_le_left δ 1]
+    · simp [hGdef, h.not_gt]
+  have hGlt : ∀ s < 1, G =ᶠ[𝓝 s] fun s ↦ χ (H s) := fun s hs ↦ by
+    filter_upwards [Iio_mem_nhds hs] with t ht
+    exact ite_eq_left ht
+  have hGs : ContDiff ℝ (⊤ : ℕ∞) G := by
+    refine contDiff_iff_contDiffAt.2 fun s ↦ ?_
+    rcases lt_or_ge s 1 with h | h
+    · exact (hχs.comp hHs).contDiffAt.congr_of_eventuallyEq (hGlt s h)
+    · refine (contDiffAt_const (c := (0 : ℝ))).congr_of_eventuallyEq ?_
+      filter_upwards [Ioi_mem_nhds (hr1.trans_le h)] with t ht
+      exact hGr t (le_of_lt ht)
+  have hG0 : ∃ t ∈ Ioo (0 : ℝ) 1, G t ≠ 0 := by
+    have h1 : ∀ᶠ t in 𝓝[>] (0 : ℝ), 3 / 4 < H t :=
+      nhdsWithin_le_nhds (hHs.continuous.continuousAt.eventually_const_lt (by
+        rw [hH00]; norm_num))
+    obtain ⟨t, ht, ht'⟩ := (h1.and (Ioo_mem_nhdsGT one_pos)).exists
+    refine ⟨t, ht', ?_⟩
+    simp only [hGdef, ite_eq_left ht'.2]
+    have := (abs_le.1 (hχ (H t) (by linarith))).1
+    exact (by linarith : (0 : ℝ) < χ (H t)).ne'
+  have hx1 : ∀ x ∈ Ico (0 : ℝ) 1, x ^ 2 < 1 := fun x hx ↦
+    pow_lt_one₀ hx.1 hx.2 two_ne_zero
+  refine ⟨G, hGs, ⟨r, hr1, hGr⟩, hG0, fun x hx ↦ ?_, fun x hx ↦ ?_⟩
+  · simp only [hGdef, ite_eq_left (hx1 x hx), ← hHJ]
+    refine hχ _ ?_
+    rw [hHJ]
+    exact (besselJZero_pos (mul_nonneg hj.le hx.1) (mul_lt_of_lt_one_right hj hx.2)).le
+  rw [← hHder x, (hGlt _ (hx1 x hx)).deriv_eq]
+  have hcomp : deriv (fun s ↦ χ (H s)) (x ^ 2) = deriv χ (H (x ^ 2)) * deriv H (x ^ 2) :=
+    ((hχs.differentiable (by simp) _).hasDerivAt.comp _ (hHd _).hasDerivAt).deriv
+  rw [hcomp]
+  refine sq_le_sq.2 ?_
+  rw [abs_mul, abs_mul (2 * x), abs_mul (deriv χ _)]
+  gcongr
+  refine mul_le_of_le_one_left (abs_nonneg _) ?_
+  rw [abs_of_nonneg (hχd _).1]
+  exact (hχd _).2
+
+/-- The inequality of Lemma 5.2 with the test function replaced by `J₀ (j₀ |z|)`. -/
+lemma dirichletEigenvalue_mul_lintegral_le {D : Set ℂ} {F : ℂ → ℂ}
+    (hF : DifferentiableOn ℂ F (ball 0 1)) (hbij : BijOn F (ball 0 1) D) :
+    dirichletEigenvalue D * ∫⁻ z in ball (0 : ℂ) 1,
+        ENNReal.ofReal (besselJZero (besselZero * ‖z‖) ^ 2 * ‖deriv F z‖ ^ 2) ≤
+      ENNReal.ofReal (besselZero ^ 2) * ENNReal.ofReal
+        (2 * π * ∫ r in (0 : ℝ)..1, besselJZero (besselZero * r) ^ 2 * r) := by
+  set j := besselZero
+  have hJ'c : Continuous (deriv besselJZero) :=
+    (contDiff_besselJZero (n := (⊤ : ℕ∞))).continuous_deriv (by exact_mod_cast le_top)
   -- the radial test functions
   set R := ∫⁻ z in ball (0 : ℂ) 1, ENNReal.ofReal ((j * deriv besselJZero (j * ‖z‖)) ^ 2)
     with hR
@@ -261,76 +297,18 @@ lemma dirichletEigenvalue_mul_lintegral_le {D : Set ℂ} {F : ℂ → ℂ}
     rw [intervalIntegral.integral_const_mul, integral_deriv_besselJZero_sq]
     ring
   have key : ∀ k : ℕ, ∃ G : ℝ → ℝ, Continuous G ∧
-      (∀ s ∈ Ico (0 : ℝ) 1, |G s - H s| ≤ 2 * (1 / (k + 4))) ∧
+      (∀ x ∈ Ico (0 : ℝ) 1, |G (x ^ 2) - besselJZero (j * x)| ≤ 2 * (1 / (k + 4))) ∧
       dirichletEigenvalue D * ∫⁻ z in ball (0 : ℂ) 1,
         ENNReal.ofReal (G (‖z‖ ^ 2) ^ 2 * ‖deriv F z‖ ^ 2) ≤ R := by
     intro k
-    set ε : ℝ := 1 / (k + 4) with hε
-    have hε0 : 0 < ε := by positivity
-    have hε4 : ε ≤ 1 / 4 := by
-      rw [hε]
-      exact one_div_le_one_div_of_le (by norm_num) (by linarith [k.cast_nonneg (α := ℝ)])
-    obtain ⟨χ, hχs, hχ0, hχd, hχ⟩ := exists_smooth_cutoff hε0
-    set G : ℝ → ℝ := fun s ↦ if s < 1 then χ (H s) else 0 with hGdef
-    obtain ⟨δ, hδ, hδH⟩ := Metric.eventually_nhds_iff.1
-      ((hHs.continuous.tendsto 1).eventually_lt_const (u := ε) (by rwa [hH1]))
-    set r : ℝ := 1 - min δ 1 / 2 with hr
-    have hm0 : 0 < min δ 1 := lt_min hδ one_pos
-    have hr1 : r < 1 := by rw [hr]; linarith
-    have hGr : ∀ t, r ≤ t → G t = 0 := by
-      intro t ht
-      rcases lt_or_ge t 1 with h | h
-      · simp only [hGdef, ite_eq_left h]
-        refine hχ0 _ (hδH ?_).le
-        rw [Real.dist_eq, abs_sub_lt_iff]
-        constructor
-        · linarith
-        · linarith [min_le_left δ 1]
-      · simp [hGdef, h.not_gt]
-    have hGlt : ∀ s < 1, G =ᶠ[𝓝 s] fun s ↦ χ (H s) := fun s hs ↦ by
-      filter_upwards [Iio_mem_nhds hs] with t ht
-      exact ite_eq_left ht
-    have hGs : ContDiff ℝ (⊤ : ℕ∞) G := by
-      refine contDiff_iff_contDiffAt.2 fun s ↦ ?_
-      rcases lt_or_ge s 1 with h | h
-      · exact (hχs.comp hHs).contDiffAt.congr_of_eventuallyEq (hGlt s h)
-      · refine (contDiffAt_const (c := (0 : ℝ))).congr_of_eventuallyEq ?_
-        filter_upwards [Ioi_mem_nhds (hr1.trans_le h)] with t ht
-        exact hGr t (le_of_lt ht)
-    have hG0 : ∃ t ∈ Ioo (0 : ℝ) 1, G t ≠ 0 := by
-      have h1 : ∀ᶠ t in 𝓝[>] (0 : ℝ), 3 / 4 < H t :=
-        nhdsWithin_le_nhds (hHs.continuous.continuousAt.eventually_const_lt (by
-          rw [hH00]; norm_num))
-      obtain ⟨t, ht, ht'⟩ := (h1.and (Ioo_mem_nhdsGT one_pos)).exists
-      refine ⟨t, ht', ?_⟩
-      simp only [hGdef, ite_eq_left ht'.2]
-      have := (abs_le.1 (hχ (H t) (by linarith))).1
-      exact (by linarith : (0 : ℝ) < χ (H t)).ne'
-    refine ⟨G, hGs.continuous, fun s hs ↦ ?_, ?_⟩
-    · simp only [hGdef, ite_eq_left hs.2]
-      refine hχ _ ?_
-      have h := hHJ (Real.sqrt s)
-      rw [Real.sq_sqrt hs.1] at h
-      rw [h]
-      refine (besselJZero_pos (mul_nonneg hj.le (Real.sqrt_nonneg s)) ?_).le
-      exact mul_lt_of_lt_one_right hj
-        ((Real.sqrt_lt' one_pos).2 (by simpa using hs.2))
+    have hε4 : (1 : ℝ) / (k + 4) ≤ 1 / 4 :=
+      one_div_le_one_div_of_le (by norm_num) (by linarith [k.cast_nonneg (α := ℝ)])
+    obtain ⟨G, hGs, ⟨r, hr1, hGr⟩, hG0, hGJ, hGd⟩ :=
+      exists_radial_approx (by positivity) hε4
+    refine ⟨G, hGs.continuous, hGJ, ?_⟩
     refine (dirichletEigenvalue_mul_le_of_radial hF hbij hGs hr1 hGr hG0).trans ?_
     refine setLIntegral_mono' measurableSet_ball fun z hz ↦ ENNReal.ofReal_le_ofReal ?_
-    have hz1 : ‖z‖ ^ 2 < 1 := by
-      have := mem_ball_zero_iff.1 hz
-      nlinarith [norm_nonneg z]
-    rw [← hHder ‖z‖, (hGlt _ hz1).deriv_eq]
-    have hcomp : deriv (fun s ↦ χ (H s)) (‖z‖ ^ 2) =
-        deriv χ (H (‖z‖ ^ 2)) * deriv H (‖z‖ ^ 2) :=
-      ((hχs.differentiable (by simp) _).hasDerivAt.comp _ (hHd _).hasDerivAt).deriv
-    rw [hcomp]
-    refine sq_le_sq.2 ?_
-    rw [abs_mul, abs_mul (2 * ‖z‖), abs_mul (deriv χ _)]
-    gcongr
-    refine mul_le_of_le_one_left (abs_nonneg _) ?_
-    rw [abs_of_nonneg (hχd _).1]
-    exact (hχd _).2
+    exact hGd _ ⟨norm_nonneg _, mem_ball_zero_iff.1 hz⟩
   choose G hGc hGH hGR using key
   rw [← hRval]
   rcases eq_or_ne (dirichletEigenvalue D) 0 with h0 | h0
@@ -349,17 +327,13 @@ lemma dirichletEigenvalue_mul_lintegral_le {D : Set ℂ} {F : ℂ → ℂ}
       Tendsto (fun k ↦ ENNReal.ofReal (G k (‖z‖ ^ 2) ^ 2 * ‖deriv F z‖ ^ 2)) atTop
         (𝓝 (ENNReal.ofReal (besselJZero (j * ‖z‖) ^ 2 * ‖deriv F z‖ ^ 2))) := by
     intro z hz
-    have hz1 : ‖z‖ ^ 2 ∈ Ico (0 : ℝ) 1 := by
-      have := mem_ball_zero_iff.1 hz
-      exact ⟨sq_nonneg _, by nlinarith [norm_nonneg z]⟩
-    have h1 : Tendsto (fun k ↦ G k (‖z‖ ^ 2)) atTop (𝓝 (H (‖z‖ ^ 2))) := by
+    have h1 : Tendsto (fun k ↦ G k (‖z‖ ^ 2)) atTop (𝓝 (besselJZero (j * ‖z‖))) := by
       refine tendsto_iff_norm_sub_tendsto_zero.2 (squeeze_zero (fun _ ↦ norm_nonneg _)
-        (fun k ↦ hGH k _ hz1) ?_)
+        (fun k ↦ hGH k _ ⟨norm_nonneg _, mem_ball_zero_iff.1 hz⟩) ?_)
       have h2 : Tendsto (fun k : ℕ ↦ 1 / ((k : ℝ) + 4)) atTop (𝓝 0) := by
         have := (tendsto_add_atTop_iff_nat 4).2 (tendsto_const_div_atTop_nhds_zero_nat (1 : ℝ))
         simpa using this
       simpa using h2.const_mul 2
-    rw [hHJ] at h1
     exact ENNReal.tendsto_ofReal ((h1.pow 2).mul_const _)
   have hmeas : ∀ k, Measurable
       fun z : ℂ ↦ ENNReal.ofReal (G k (‖z‖ ^ 2) ^ 2 * ‖deriv F z‖ ^ 2) := fun k ↦
@@ -466,10 +440,7 @@ lemma iSup_lintegral_exitTime_le {Ω : Type*} [MeasurableSpace Ω] {B : ℝ≥0 
     (hs : IsSimplyConnected D) :
     ⨆ z ∈ D, ∫⁻ ω, exitTime B z D ω ∂P ≤ (32 : ℝ≥0) * inradius D ^ 2 := by
   rcases eq_or_ne D univ with h | h
-  · have htop : inradius D = ⊤ := by
-      refine ENNReal.eq_top_of_forall_nnreal_le fun r ↦ ?_
-      exact le_iSup_of_le 0 (le_iSup_of_le r (le_iSup_of_le (h ▸ subset_univ _) le_rfl))
-    rw [htop, ENNReal.top_pow two_ne_zero, ENNReal.mul_top (by simp)]
+  · rw [h, inradius_univ, ENNReal.top_pow two_ne_zero, ENNReal.mul_top (by simp)]
     exact le_top
   refine iSup₂_le fun z hz ↦ ?_
   obtain ⟨F, hF, hbij, rfl⟩ := exists_conformal hD hs h hz
@@ -589,6 +560,79 @@ lemma norm_deriv_le_of_bijOn {f g : ℂ → ℂ} {D : Set ℂ} (hf : Differentia
   rw [hchain.deriv, norm_mul]
   exact mul_le_of_le_one_right (norm_nonneg _) hle
 
+/-- If `g F = (-(1 - g / R³)² R³ - g p) / μ` with `F` an exterior map and `g → 0` at the origin,
+then `g' 0 = -R³ / (μ c)`, where `c` is the residue of `F`. -/
+private lemma deriv_eq_of_mul_exterior {R c : ℝ} {F g : ℂ → ℂ} {p μ : ℂ} (hc : 0 < c)
+    (hF : IsExteriorMap F c) (hgd : DifferentiableOn ℂ g (ball 0 1)) (hg0 : g 0 = 0)
+    (hgt : Tendsto g (𝓝[≠] 0) (𝓝 0))
+    (hprod : ∀ z ∈ ball (0 : ℂ) 1 \ {0},
+      g z * F z = (-(1 - g z / (R : ℂ) ^ 3) ^ 2 * (R : ℂ) ^ 3 - g z * p) / μ)
+    (hF0 : ∀ z ∈ ball (0 : ℂ) 1 \ {0}, F z ≠ 0) :
+    deriv g 0 = -((R : ℂ) ^ 3) / (μ * (c : ℂ)) := by
+  have hpunct : ∀ᶠ z in 𝓝[≠] (0 : ℂ), z ∈ ball (0 : ℂ) 1 \ {0} :=
+    sdiff_mem_nhdsWithin_compl (ball_mem_nhds 0 one_pos) {0}
+  have hslope : Tendsto (fun z ↦ g z / z) (𝓝[≠] 0) (𝓝 (deriv g 0)) := by
+    have h := (hgd.differentiableAt (ball_mem_nhds 0 one_pos)).hasDerivAt.tendsto_slope
+    refine h.congr fun z ↦ ?_
+    rw [slope_def_field, hg0, sub_zero, sub_zero]
+  obtain ⟨-, h, hh, hFh⟩ := hF.hasSimplePole
+  have hzF : Tendsto (fun z ↦ z * F z) (𝓝[≠] 0) (𝓝 (c : ℂ)) := by
+    have h1 : Tendsto (fun z ↦ (c : ℂ) + z * h z) (𝓝[≠] 0) (𝓝 ((c : ℂ) + 0 * h 0)) :=
+      (tendsto_const_nhds.add (continuousAt_id.mul
+        (hh.differentiableAt (ball_mem_nhds 0 one_pos)).continuousAt)).mono_left
+        nhdsWithin_le_nhds
+    rw [zero_mul, add_zero] at h1
+    refine h1.congr' ?_
+    filter_upwards [hpunct] with z hz
+    have hz0 : z ≠ 0 := hz.2
+    rw [hFh z hz]
+    field_simp
+  have hgF : Tendsto (fun z ↦ g z * F z) (𝓝[≠] 0) (𝓝 (-((R : ℂ) ^ 3) / μ)) := by
+    have h1 : Tendsto (fun z ↦ (-(1 - g z / (R : ℂ) ^ 3) ^ 2 * (R : ℂ) ^ 3 - g z * p) / μ)
+        (𝓝[≠] 0) (𝓝 ((-(1 - 0 / (R : ℂ) ^ 3) ^ 2 * (R : ℂ) ^ 3 - 0 * p) / μ)) :=
+      (((((hgt.div_const _).const_sub 1).pow 2).neg.mul_const _).sub
+        (hgt.mul_const _)).div_const _
+    simp only [zero_div, sub_zero, one_pow, neg_mul, one_mul, zero_mul] at h1
+    refine h1.congr' ?_
+    filter_upwards [hpunct] with z hz
+    rw [hprod z hz, neg_mul]
+  have hc0 : (c : ℂ) ≠ 0 := by exact_mod_cast hc.ne'
+  have h2 := hgF.div hzF hc0
+  rw [← div_div]
+  refine tendsto_nhds_unique hslope (h2.congr' ?_)
+  filter_upwards [hpunct] with z hz
+  rw [Pi.div_apply, mul_div_mul_right _ _ (hF0 z hz)]
+
+/-- If `g F = (-(1 - g / R³)² R³ - g p) / μ` with `|g| ≤ R³` and `F → ∞` at the origin, then
+`g → 0` at the origin. -/
+private lemma tendsto_zero_of_mul_exterior {R : ℝ} (hR : 0 < R) {F g : ℂ → ℂ} {p μ : ℂ}
+    (hF : Tendsto (fun z ↦ ‖F z‖) (𝓝[≠] 0) atTop)
+    (hg : ∀ z ∈ ball (0 : ℂ) 1 \ {0}, ‖g z‖ ≤ R ^ 3)
+    (hprod : ∀ z ∈ ball (0 : ℂ) 1 \ {0},
+      g z * F z = (-(1 - g z / (R : ℂ) ^ 3) ^ 2 * (R : ℂ) ^ 3 - g z * p) / μ) :
+    Tendsto g (𝓝[≠] 0) (𝓝 0) := by
+  have hpunct : ∀ᶠ z in 𝓝[≠] (0 : ℂ), z ∈ ball (0 : ℂ) 1 \ {0} :=
+    sdiff_mem_nhdsWithin_compl (ball_mem_nhds 0 one_pos) {0}
+  set M : ℝ := (4 * R ^ 3 + R ^ 3 * ‖p‖) / ‖μ‖
+  refine squeeze_zero_norm' ?_ (hF.const_div_atTop M)
+  filter_upwards [hpunct, hF.eventually_gt_atTop 0] with z hz hFz
+  rw [le_div_iff₀ hFz, ← norm_mul, hprod z hz, norm_div]
+  refine div_le_div_of_nonneg_right ?_ (norm_nonneg _)
+  have hu : ‖g z‖ ≤ R ^ 3 := hg z hz
+  have hR3 : ‖(R : ℂ) ^ 3‖ = R ^ 3 := by
+    rw [norm_pow, Complex.norm_real, Real.norm_of_nonneg hR.le]
+  have h1 : ‖1 - g z / (R : ℂ) ^ 3‖ ≤ 2 := by
+    refine (norm_sub_le _ _).trans ?_
+    rw [norm_one, norm_div, hR3]
+    have : ‖g z‖ / R ^ 3 ≤ 1 := (div_le_one (by positivity)).2 hu
+    linarith
+  refine (norm_sub_le _ _).trans (add_le_add ?_ ?_)
+  · rw [norm_mul, norm_neg, norm_pow, hR3]
+    refine mul_le_mul_of_nonneg_right ?_ (by positivity)
+    nlinarith [norm_nonneg (1 - g z / (R : ℂ) ^ 3)]
+  · rw [norm_mul]
+    gcongr
+
 /-- The map `g = φ⁻¹ ∘ F` of the disc, where `F` is the exterior map of the extremal continuum of
 the six points: its image is the domain `Ω` of the proof of Proposition 5.4. -/
 lemma exists_omega_map {R : ℝ} (hR : 2 < R) {z₁ z₂ : ℂ} {K : Set ℂ}
@@ -632,30 +676,11 @@ lemma exists_omega_map {R : ℝ} (hR : 2 < R) {z₁ z₂ : ℂ} {K : Set ℂ}
       (-(1 - g z / (R : ℂ) ^ 3) ^ 2 * (R : ℂ) ^ 3 - g z * psi R 1) / (μ : ℂ) := fun z hz ↦ by
     rw [← (hgS z hz).2]
     exact mul_phi hR0.ne' (hgS z hz).1.2
-  have hpunct : ∀ᶠ z in 𝓝[≠] (0 : ℂ), z ∈ ball (0 : ℂ) 1 \ {0} :=
-    inter_mem (nhdsWithin_le_nhds (ball_mem_nhds 0 one_pos)) self_mem_nhdsWithin
   have hFinf : Tendsto (fun z ↦ ‖F z‖) (𝓝[≠] 0) atTop :=
     tendsto_norm_cobounded_atTop.comp hF.tendsto_zero
-  have hgt : Tendsto g (𝓝[≠] 0) (𝓝 0) := by
-    set M : ℝ := (4 * R ^ 3 + R ^ 3 * ‖psi R 1‖) / ‖(μ : ℂ)‖
-    refine squeeze_zero_norm' ?_ (hFinf.const_div_atTop M)
-    filter_upwards [hpunct, hFinf.eventually_gt_atTop 0] with z hz hFz
-    rw [le_div_iff₀ hFz, ← norm_mul, hprod z hz, norm_div]
-    refine div_le_div_of_nonneg_right ?_ (norm_nonneg _)
-    have hu : ‖g z‖ ≤ R ^ 3 := (mem_ball_zero_iff.1 (hgS z hz).1.1).le
-    have hR3 : ‖(R : ℂ) ^ 3‖ = R ^ 3 := by
-      rw [norm_pow, Complex.norm_real, Real.norm_of_nonneg hR0.le]
-    have h1 : ‖1 - g z / (R : ℂ) ^ 3‖ ≤ 2 := by
-      refine (norm_sub_le _ _).trans ?_
-      rw [norm_one, norm_div, hR3]
-      have : ‖g z‖ / R ^ 3 ≤ 1 := (div_le_one (by positivity)).2 hu
-      linarith
-    refine (norm_sub_le _ _).trans (add_le_add ?_ ?_)
-    · rw [norm_mul, norm_neg, norm_pow, hR3]
-      refine mul_le_mul_of_nonneg_right ?_ (by positivity)
-      nlinarith [norm_nonneg (1 - g z / (R : ℂ) ^ 3)]
-    · rw [norm_mul]
-      gcongr
+  have hgt : Tendsto g (𝓝[≠] 0) (𝓝 0) :=
+    tendsto_zero_of_mul_exterior hR0 hFinf
+      (fun z hz ↦ (mem_ball_zero_iff.1 (hgS z hz).1.1).le) hprod
   have hgd : DifferentiableOn ℂ g (ball 0 1) := by
     refine (Complex.differentiableOn_compl_singleton_and_continuousAt_iff
       (ball_mem_nhds 0 one_pos)).1 ⟨?_, ?_⟩
@@ -692,41 +717,10 @@ lemma exists_omega_map {R : ℝ} (hR : 2 < R) {z₁ z₂ : ℂ} {K : Set ℂ}
       refine ⟨z, hz.1, ?_⟩
       rw [hgz z hz, hzu]
       exact hφ.injOn.leftInvOn_invFunOn huS
-  · have hslope : Tendsto (fun z ↦ g z / z) (𝓝[≠] 0) (𝓝 (deriv g 0)) := by
-      have h := (hgd.differentiableAt (ball_mem_nhds 0 one_pos)).hasDerivAt.tendsto_slope
-      refine h.congr fun z ↦ ?_
-      rw [slope_def_field, hg0, sub_zero, sub_zero]
-    obtain ⟨-, h, hh, hFh⟩ := hF.hasSimplePole
-    have hzF : Tendsto (fun z ↦ z * F z) (𝓝[≠] 0) (𝓝 (c : ℂ)) := by
-      have h1 : Tendsto (fun z ↦ (c : ℂ) + z * h z) (𝓝[≠] 0) (𝓝 ((c : ℂ) + 0 * h 0)) :=
-        (tendsto_const_nhds.add (continuousAt_id.mul
-          (hh.differentiableAt (ball_mem_nhds 0 one_pos)).continuousAt)).mono_left
-          nhdsWithin_le_nhds
-      rw [zero_mul, add_zero] at h1
-      refine h1.congr' ?_
-      filter_upwards [hpunct] with z hz
-      have hz0 : z ≠ 0 := hz.2
-      rw [hFh z hz]
-      field_simp
-    have hgF : Tendsto (fun z ↦ g z * F z) (𝓝[≠] 0) (𝓝 (-((R : ℂ) ^ 3) / (μ : ℂ))) := by
-      have h1 : Tendsto (fun z ↦ (-(1 - g z / (R : ℂ) ^ 3) ^ 2 * (R : ℂ) ^ 3 - g z * psi R 1) /
-          (μ : ℂ)) (𝓝[≠] 0) (𝓝 ((-(1 - 0 / (R : ℂ) ^ 3) ^ 2 * (R : ℂ) ^ 3 - 0 * psi R 1) /
-          (μ : ℂ))) :=
-        (((((hgt.div_const _).const_sub 1).pow 2).neg.mul_const _).sub
-          (hgt.mul_const _)).div_const _
-      simp only [zero_div, sub_zero, one_pow, neg_mul, one_mul, zero_mul] at h1
-      refine h1.congr' ?_
-      filter_upwards [hpunct] with z hz
-      rw [hprod z hz, neg_mul]
-    have hc0 : (c : ℂ) ≠ 0 := by exact_mod_cast hc.ne'
-    have h2 := hgF.div hzF hc0
-    rw [hcap, ← div_div]
-    refine tendsto_nhds_unique hslope (h2.congr' ?_)
-    filter_upwards [hpunct] with z hz
-    have hFz : F z ≠ 0 := fun h0 ↦ by
-      have h1 : F z ∈ Kᶜ := hFim ▸ mem_image_of_mem F hz
-      exact h1 (hK.subset (by simp [sixPoints, h0]))
-    rw [Pi.div_apply, mul_div_mul_right _ _ hFz]
+  · rw [hcap]
+    refine deriv_eq_of_mul_exterior hc hF hgd hg0 hgt hprod fun z hz h0 ↦ ?_
+    have h1 : F z ∈ Kᶜ := hFim ▸ mem_image_of_mem F hz
+    exact h1 (hK.subset (by simp [sixPoints, h0]))
 
 /-- A conformal map of the disc onto `D_{w₁,w₂,R}` which is a cube root of the map onto `Ω`. -/
 lemma exists_map_domainD {R : ℝ} (hR : 2 < R) {K : Set ℂ} {g : ℂ → ℂ}
@@ -736,16 +730,14 @@ lemma exists_map_domainD {R : ℝ} (hR : 2 < R) {K : Set ℂ} {g : ℂ → ℂ}
       f 0 = 0 ∧ deriv f 0 ^ 3 = deriv g 0 := by
   have hR0 : 0 < R := two_pos.trans hR
   obtain ⟨f, hf, hfi, hf0, hfg⟩ := exists_cube_root hg hinj hg0
-  have hcube : ∀ z ∈ ball (0 : ℂ) 1, z ^ 3 ∈ ball (0 : ℂ) 1 := fun z hz ↦ by
-    rw [mem_ball_zero_iff, norm_pow]
-    exact pow_lt_one₀ (norm_nonneg _) (mem_ball_zero_iff.1 hz) three_ne_zero
+  have hcube := mapsTo_pow_ball three_ne_zero
   have hmem : ∀ z : ℂ, z ∈ domainD R K ↔ z ^ 3 ∈ g '' ball 0 1 := fun z ↦ by
     rw [him]
     simp only [domainD, mem_ofPred_eq, norm_pow, pow_eq_zero_iff three_ne_zero,
       pow_lt_pow_iff_left₀ (norm_nonneg z) hR0.le three_ne_zero]
   refine ⟨f, hf, ⟨fun z hz ↦ ?_, hfi, fun z hz ↦ ?_⟩, hf0, ?_⟩
   · rw [hmem, hfg z hz]
-    exact mem_image_of_mem g (hcube z hz)
+    exact mem_image_of_mem g (hcube hz)
   · obtain ⟨ζ, hζ, hζz⟩ := (hmem z).1 hz
     obtain ⟨η, hη⟩ := IsAlgClosed.exists_pow_nat_eq ζ three_pos
     have hη1 : ‖η‖ < 1 := by
