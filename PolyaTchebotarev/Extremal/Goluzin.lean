@@ -15,13 +15,13 @@ The exterior map `F` of a continuum of least capacity that contains a finite set
 no interior points (Theorem 1.2 of J. Ortega-Cerdà and B. Pridhnani, *The Pólya–Tchebotaröv
 problem*; Goluzin's theorem).
 
-The proof has three steps. First, `∏ (F z - a) / (z F' z)²` is written as `P (F z) + R z`, with `R`
-holomorphic in the disc and `R 0 = 0`. Second, the variational identity
-`∮ ρ (F z) / (z² F' z) = 0` of the extremal continuum gives `R = 0`. Third, the same identity for the
-continuum with a small disc removed shows that there are no interior points: otherwise `P` would
-have infinitely many zeros. The function `z ^ (#E - 2) Q z` of the first step is written directly
-as `∏ (c + z (h z - a)) / (-c + z² h' z)²`, where `F z = c / z + h z`, so there is no removable
-singularity to treat.
+The proof has three steps. First, `∏ (F z - a) / (z F' z)²` is written as `P (F z) + R z`, with
+`R` holomorphic in the disc and `R 0 = 0`. Second, the variational identity
+`∮ ρ (F z) / (z² F' z) = 0` of the extremal continuum gives `R = 0`. Third, the same identity for
+the continuum with a small disc removed shows that there are no interior points: otherwise `P`
+would have infinitely many zeros. The function `z ^ (#E - 2) Q z` of the first step is written
+directly as `∏ (c + z (h z - a)) / (-c + z² h' z)²`, where `F z = c / z + h z`, so there is no
+removable singularity to treat.
 
 See `blueprint/M11_Goluzin.md`.
 -/
