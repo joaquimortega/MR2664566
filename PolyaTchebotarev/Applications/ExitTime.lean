@@ -18,9 +18,6 @@ See `blueprint/M25_ExitTime.md`.
 
 ## Implementation notes
 
-* In `IsPlanarBrownianMotion.lintegral_exitTime_iUnion` the frozen hypotheses `hcl` (compact
-  closures) and `hz` (`z ∈ D 0`) are not needed: only `D k ⊆ D (k + 1)` is used, and for `z`
-  outside the union both sides vanish. The linter reports them as unused.
 * The orthogonality of the powers of `Y = F⁻¹ (X)` is applied to the partial sums of the power
   series, followed by dominated convergence, instead of to the double series.
 -/
@@ -211,11 +208,8 @@ theorem IsPlanarBrownianMotion.exists_exitPoint {Ω : Type*} [MeasurableSpace Ω
 /-- The exit times of an increasing exhaustion. -/
 theorem IsPlanarBrownianMotion.lintegral_exitTime_iUnion {Ω : Type*} [MeasurableSpace Ω]
     {B : ℝ≥0 → Ω → ℂ} {P : Measure Ω} (hB : IsPlanarBrownianMotion B P) {D : ℕ → Set ℂ}
-    (hD : ∀ k, IsOpen (D k)) (hcl : ∀ k, IsCompact (closure (D k)))
-    (hmono : ∀ k, closure (D k) ⊆ D (k + 1)) {z : ℂ} (hz : z ∈ D 0) :
+    (hD : ∀ k, IsOpen (D k)) (hDm : Monotone D) (z : ℂ) :
     ∫⁻ ω, exitTime B z (⋃ k, D k) ω ∂P = ⨆ k, ∫⁻ ω, exitTime B z (D k) ω ∂P := by
-  have hDm : Monotone D :=
-    monotone_nat_of_le_succ fun k ↦ subset_closure.trans (hmono k)
   have hpath : ∀ᵐ ω ∂P, Monotone (fun k ↦ exitTime B z (D k) ω) ∧
       exitTime B z (⋃ k, D k) ω = ⨆ k, exitTime B z (D k) ω := by
     filter_upwards [hB.ae_continuous] with ω hω
