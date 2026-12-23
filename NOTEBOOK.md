@@ -11,9 +11,12 @@ Pages of the printed article (Contemp. Math. 505, 153–170).
 6. **Equation (4.1).** If infinity is not an end point of `Γ` some of the `b_j` are infinite, and there are fewer than `n-1` factors.
 7. **Section 4.1.** `z'(0)=f'(0)e^{iα}`, `z(1)=f(e^{iα})` should have `γ`. Three points give a tripod only if they are not collinear with an extremal segment.
 8. **Section 4.2.** `β_1^2` is twice in the list of unknowns; the second one is `β_2^2`. In the second configuration, in the equation of the point of the real axis, `(α_3+β_3^2)/2` should be `(α_3+β_2^1)/2`.
-9. **Section 5.** `Lemma 5.2` is an inequality for each conformal map, and is used in this form. `w_j≠0` is needed in Proposition 5.4. In 5.2, `w_2` is in `C_2∩C_3`; "`dist(z,T)≤1`" should be the distance to the slit, which begins at `2e^{iπ/3}`; "`|q|≥1-R`" should be "`≥R-1`". "less that" → "less than".
+9. **Section 5.** `w_j≠0` is needed in Proposition 5.4, and `R>2` is enough. "The unit disc of radius `R_D`" → "the disc of radius `R_D`"; "contains discs of radius less that `𝒰|f'(0)|`" → "discs of every radius less than".
+10. **Section 5.2.** `w_2` is in `C_2∩C_3` (printed `C_1∩C_2`). "`dist(z,T)≤1`" should be the distance to the slit, which begins at `2e^{iπ/3}`, and not to the half line; the few other points at distance `≤1` from the half line are in `D_{w_1}`. For the points with `y≤1` one needs `x≥1`; those with `x<1` are in the discs of radius one centred at `1` and `2e^{iπ/3}`.
+11. **Section 5.3.** "`|q|≥1-R`" should be "`|q|≥R-1`".
 
 ## Changes in the proofs
+* **The corrected paper** (`fixed/`) replaces the proof of Theorem 2.3 by a short one: the closed disc glued by `τ` is a compact simply connected Riemann surface (chart `(log(z/ζ))^{2/m}` at a vertex with `m` arcs), and the uniformization theorem gives the map. This theorem is not in the libraries, so the Lean proof is another one:
 * **Theorem 2.3** is proved by a linear problem in a Hilbert space instead of quasiconformal gluing (reasons: item 5; the measurable Riemann mapping theorem is not available). The theorem is proved in full.
 * **Theorems 1.1 and 1.2** are quoted in the paper from Laurentiev and Goluzin. They are proved here: Goluzin's variation with an explicit comparison of harmonic functions (M10), and extremality of weldings with a comparison of areas (M17).
 * **Uniqueness** in Theorem 2.3: a compact set of the plane with finite frontier is finite; no removability theorem is needed.
