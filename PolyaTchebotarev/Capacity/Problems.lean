@@ -19,9 +19,10 @@ See `blueprint/M09_Problems.md`.
 
 ## Implementation notes
 
-NOTEBOOK (p. 153, "an equivalent formulation of Problem 1"): the two problems are for different sets
-of points. Problem 2 for `E` is Problem 1 for `{0} ∪ E⁻¹` (`isExtremalMap_iff_aux`), so `n` points of
-Problem 2 give `n + 1` points of Problem 1, although the paper uses the same letters for both.
+NOTEBOOK (p. 153, "an equivalent formulation of Problem 1"): the two problems are for different
+sets of points. Problem 2 for `E` is Problem 1 for `{0} ∪ E⁻¹` (`isExtremalMap_iff_aux`), so `n`
+points of Problem 2 give `n + 1` points of Problem 1, although the paper uses the same letters for
+both.
 -/
 
 open Complex Metric Set Filter MeasureTheory
