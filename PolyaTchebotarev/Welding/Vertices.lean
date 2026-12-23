@@ -15,6 +15,15 @@ The solution of the linear problem extends continuously to the cut points: a len
 with the short images of the circular arcs centred at the cut points.
 
 See `blueprint/M04_Vertices.md`.
+
+## Implementation notes
+
+* The half rings `halfRing ζ r ρ` are parametrised by polar coordinates centred at `ζ`, with the
+  angle scaled by `arccos (r / 2)`; this gives their connectedness and describes the crosscuts.
+* The cut off weight of the length-area argument is supported in `1 / 2 < ‖z‖ < 1`.
+* The finiteness of the Dirichlet integral uses Parseval for polynomials and Fatou's lemma.
+* The function is first built on `gluedDomain P` (closed disc without the origin and the nodes)
+  and extended to the nodes with `extendFrom`.
 -/
 
 open Complex Metric Set Filter MeasureTheory
@@ -161,12 +170,12 @@ private lemma integral_norm_sq_sum_circle (b : ℕ → ℂ) (N : ℕ) (ρ : ℝ)
       = ∑ i ∈ Finset.range N, ‖b i‖ ^ 2 * |ρ| ^ (2 * i) := by
     rw [Finset.sum_subset (s₂ := Finset.range N)]
     · refine Finset.sum_congr rfl fun j hj ↦ ?_
-      rw [hcoeff, if_pos (Finset.mem_range.1 hj), norm_mul, norm_pow, Complex.norm_real,
+      rw [hcoeff, ite_eq_left (Finset.mem_range.1 hj), norm_mul, norm_pow, Complex.norm_real,
         Real.norm_eq_abs]
       ring
     · intro j hj
       rw [Polynomial.mem_support_iff, hcoeff] at hj
-      exact Finset.mem_range.2 (by_contra fun h ↦ hj (if_neg h))
+      exact Finset.mem_range.2 (by_contra fun h ↦ hj (ite_eq_right h))
     · intro j _ hj
       rw [Polynomial.notMem_support_iff.1 hj, norm_zero, zero_pow two_ne_zero]
   have hper : Function.Periodic (fun θ ↦ ‖q.eval (circleMap 0 1 θ)‖ ^ 2) (2 * π) := by
@@ -188,7 +197,7 @@ private lemma lintegral_sq_sum_disc (b : ℕ → ℂ) (N : ℕ) :
   set g : ℂ → ℝ≥0∞ := (ball (0 : ℂ) 1).indicator
     fun z ↦ ‖∑ i ∈ Finset.range N, b i * z ^ i‖ₑ ^ 2 with hg
   have hcont : Continuous fun z : ℂ ↦ ∑ i ∈ Finset.range N, b i * z ^ i := by fun_prop
-  have hgm : Measurable g := (hcont.enorm.measurable.pow_const 2).indicator measurableSet_ball
+  have hgm : Measurable g := (hcont.eNorm.measurable.pow_const 2).indicator measurableSet_ball
   rw [← lintegral_indicator measurableSet_ball, ← hg,
     ← TauCeti.lintegral_circleLIntegral_eq_lintegral hgm 0]
   set S : ℝ → ℝ := fun ρ ↦ ρ * (2 * π * ∑ i ∈ Finset.range N, ‖b i‖ ^ 2 * ρ ^ (2 * i)) with hS
@@ -264,7 +273,7 @@ private lemma lintegral_sq_deriv_ne_top {a : ℕ → ℂ} {B : ℝ} (hB : ∀ m,
       rw [hb, norm_mul, norm_mul, norm_pow, this, pow_one, mul_assoc, add_one_mul]
       gcongr
       exact hB _
-    exact ((ENNReal.continuous_pow 2).tendsto _).comp hs.hasSum.tendsto_sum_nat.enorm
+    exact ((ENNReal.continuous_pow 2).tendsto _).comp hs.hasSum.tendsto_sum_nat.eNorm
   have hbound : ∀ N, ∫⁻ z in ball (0 : ℂ) 1, ‖∑ i ∈ Finset.range N, b i * z ^ i‖ₑ ^ 2
       ≤ ENNReal.ofReal (π * ∑' m : ℕ, m * ‖a m‖ ^ 2) := by
     intro N
@@ -289,7 +298,7 @@ private lemma lintegral_sq_deriv_ne_top {a : ℕ → ℂ} {B : ℝ} (hB : ∀ m,
         setLIntegral_congr_fun measurableSet_ball fun z hz ↦ (hlim z hz).liminf_eq.symm
     _ ≤ liminf (fun N ↦ ∫⁻ z in ball (0 : ℂ) 1,
           ‖∑ i ∈ Finset.range N, b i * z ^ i‖ₑ ^ 2) atTop :=
-        lintegral_liminf_le fun N ↦ (Continuous.enorm (by fun_prop)).measurable.pow_const 2
+        lintegral_liminf_le fun N ↦ (Continuous.eNorm (by fun_prop)).measurable.pow_const 2
     _ ≤ ENNReal.ofReal (π * ∑' m : ℕ, m * ‖a m‖ ^ 2) :=
         liminf_le_of_frequently_le' (Frequently.of_forall hbound)
 
@@ -565,11 +574,11 @@ private lemma dist_le_crosscut {F F₀ : ℂ → ℂ} {ζ : ℂ} (hζ : ‖ζ‖
     rw [heq _ (hin s hs), heq _ (hin t ht), dist_comm, dist_eq_norm, ← h1]
     refine ENNReal.ofReal_le_iff_le_toReal hL |>.1 (le_trans ?_ hlen)
     rw [ofReal_norm, intervalIntegral.integral_of_le hst]
-    refine (enorm_integral_le_lintegral_enorm _).trans ?_
+    refine (eNorm_integral_le_lintegral_eNorm _).trans ?_
     have hn : ∀ u, ‖deriv F₀ (c u) * c' u‖ₑ
         = ENNReal.ofReal ρ * ‖deriv F₀ (circleMap ζ ρ u)‖ₑ := by
       intro u
-      rw [hc, enorm_mul, mul_comm]
+      rw [hc, eNorm_mul, mul_comm]
       congr 1
       rw [← ofReal_norm, hc', norm_mul, norm_I, mul_one, norm_circleMap_zero, abs_of_pos hρ0]
     simp_rw [hn]
@@ -623,7 +632,7 @@ private lemma exists_radius {ι : Type*} [Fintype ι] {ζ : ι → ℂ} (hζ : �
   set ann : Set ℂ := ball (0 : ℂ) 1 \ closedBall 0 (1 / 2) with hann
   have hannm : MeasurableSet ann := measurableSet_ball.diff measurableSet_closedBall
   set W : ℂ → ℝ≥0∞ := ann.indicator fun z ↦ ‖G z‖ₑ with hW
-  have hWm : Measurable W := hGm.enorm.indicator hannm
+  have hWm : Measurable W := hGm.eNorm.indicator hannm
   set g : ℂ → ℝ≥0∞ := (ball (0 : ℂ) ρ₀).indicator fun u ↦ ∑ j, W (ζ j + u) with hg
   have hgm : Measurable g := (Finset.measurable_fun_sum _ fun j _ ↦
     hWm.comp (measurable_const_add _)).indicator measurableSet_ball
@@ -639,7 +648,7 @@ private lemma exists_radius {ι : Type*} [Fintype ι] {ζ : ι → ℂ} (hζ : �
     set N : ℝ≥0∞ := (Fintype.card ι : ℝ≥0∞)
     have hle : ∀ u, g u ^ 2 ≤ N ^ 2 * ∑ j, W (ζ j + u) ^ 2 := by
       intro u
-      refine (pow_le_pow_left' (indicator_le_self _ _ u) 2).trans ?_
+      refine (pow_le_pow_left (indicator_le_self _ _ u) 2).trans ?_
       set M := Finset.univ.sup fun j ↦ W (ζ j + u) with hM
       have h1 : ∑ j, W (ζ j + u) ≤ N * M := by
         have := Finset.sum_le_card_nsmul Finset.univ (fun j ↦ W (ζ j + u)) M
@@ -652,7 +661,7 @@ private lemma exists_radius {ι : Type*} [Fintype ι] {ζ : ι → ℂ} (hζ : �
           fun j ↦ W (ζ j + u)
         rw [hM, hjM]
         exact Finset.single_le_sum (f := fun j ↦ W (ζ j + u) ^ 2) (fun _ _ ↦ zero_le) hj
-      refine (pow_le_pow_left' h1 2).trans ?_
+      refine (pow_le_pow_left h1 2).trans ?_
       rw [mul_pow]
       exact mul_le_mul_right h2 _
     refine ne_top_of_le_ne_top ?_ (lintegral_mono hle)
@@ -711,7 +720,7 @@ private lemma exists_radius {ι : Type*} [Fintype ι] {ζ : ι → ℂ} (hζ : �
         have := Real.cos_lt_cos_of_nonneg_of_le_pi (abs_nonneg (t - m)) hA hφ
         rwa [Real.cos_abs, hAdef, Real.cos_arccos (by linarith) (by linarith)] at this
       have h5 := normSq_one_sub_exp ρ (t - m)
-      rw [hann, h2]
+      rw [h2, hann]
       refine ⟨?_, ?_⟩
       · rw [mem_ball_zero_iff, norm_mul, hζ, one_mul,
           ← sq_lt_one_iff₀ (norm_nonneg _), h5]
@@ -729,9 +738,469 @@ private lemma exists_radius {ι : Type*} [Fintype ι] {ζ : ι → ℂ} (hζ : �
   rw [h3]
   refine lintegral_mono_set fun t ht ↦ ⟨by linarith [ht.1], by linarith [ht.2]⟩
 
+/-- A holomorphic function on the punctured disc with a simple pole at the origin is not constant
+near any point. -/
+private lemma not_eventually_const {h : ℂ → ℂ} (hh : DifferentiableOn ℂ h (ball 0 1)) {z₀ e : ℂ}
+    (hz₀ : z₀ ∈ ball (0 : ℂ) 1 \ {0}) : ¬ ∀ᶠ z in 𝓝 z₀, 1 / z + h z = e := by
+  intro hev
+  have han : AnalyticOnNhd ℂ (fun z ↦ 1 + z * (h z - e)) (ball (0 : ℂ) 1) :=
+    ((differentiableOn_const 1).add (differentiableOn_id.mul
+      (hh.sub (differentiableOn_const e)))).analyticOnNhd isOpen_ball
+  have hev' : (fun z ↦ 1 + z * (h z - e)) =ᶠ[𝓝 z₀] fun _ ↦ 0 := by
+    filter_upwards [hev, isOpen_compl_singleton.mem_nhds hz₀.2] with z hz hz0
+    have hz0' : z ≠ 0 := hz0
+    rw [← hz]
+    field_simp
+    ring
+  have h0 := han.eqOn_of_preconnected_of_eventuallyEq (analyticOnNhd_const (v := (0 : ℂ)))
+    (convex_ball _ _).isPreconnected hz₀.1 hev' (mem_ball_self one_pos)
+  simp at h0
+
+/-- The energy of `1 / z + h z` near the circle is finite when that of `h` is. -/
+private lemma lintegral_sq_deriv_annulus_ne_top {F₀ h : ℂ → ℂ} (hF₀h : F₀ = fun z ↦ 1 / z + h z)
+    (hhd : DifferentiableOn ℂ h (ball 0 1))
+    (hfin : ∫⁻ z in ball (0 : ℂ) 1, ‖deriv h z‖ₑ ^ 2 ≠ ∞) :
+    ∫⁻ z in ball (0 : ℂ) 1 \ closedBall 0 (1 / 2), ‖deriv F₀ z‖ₑ ^ 2 ≠ ∞ := by
+  set ann : Set ℂ := ball (0 : ℂ) 1 \ closedBall 0 (1 / 2)
+  have hannm : MeasurableSet ann := measurableSet_ball.diff measurableSet_closedBall
+  have hle : ∀ z ∈ ann, ‖deriv F₀ z‖ₑ ^ 2 ≤ 4 * (16 + ‖deriv h z‖ₑ ^ 2) := by
+    intro z hz
+    have hz2 : 1 / 2 < ‖z‖ := by simpa using hz.2
+    have hz0 : z ≠ 0 := norm_pos_iff.1 (by linarith)
+    have hd : deriv F₀ z = -(z ^ 2)⁻¹ + deriv h z := by
+      rw [hF₀h]
+      have h1 : HasDerivAt (fun y : ℂ ↦ 1 / y) (-(z ^ 2)⁻¹) z := by
+        simp only [one_div]
+        exact hasDerivAt_inv hz0
+      exact (h1.add (hhd.differentiableAt (isOpen_ball.mem_nhds hz.1)).hasDerivAt).deriv
+    have h4 : ‖-(z ^ 2)⁻¹‖ₑ ≤ 4 := by
+      rw [← ofReal_norm, ← ENNReal.ofReal_ofNat 4]
+      refine ENNReal.ofReal_le_ofReal ?_
+      rw [norm_neg, norm_inv, norm_pow, show (4 : ℝ) = ((1 / 2) ^ 2)⁻¹ by norm_num]
+      gcongr
+    have key : ∀ x y : ℝ≥0∞, (x + y) ^ 2 ≤ 4 * (x ^ 2 + y ^ 2) := by
+      intro x y
+      have h1 : x + y ≤ 2 * max x y := by
+        rw [two_mul]
+        exact add_le_add (le_max_left _ _) (le_max_right _ _)
+      refine (pow_le_pow_left h1 2).trans ?_
+      rw [mul_pow, show (2 : ℝ≥0∞) ^ 2 = 4 by norm_num]
+      refine mul_le_mul_right ?_ _
+      rcases max_cases x y with ⟨e, -⟩ | ⟨e, -⟩ <;> rw [e]
+      exacts [le_self_add, le_add_self]
+    rw [hd]
+    refine (pow_le_pow_left (eNorm_add_le _ _) 2).trans ((key _ _).trans ?_)
+    refine mul_le_mul_right (add_le_add ?_ le_rfl) _
+    exact (pow_le_pow_left h4 2).trans_eq (by norm_num)
+  refine ne_top_of_le_ne_top ?_ (setLIntegral_mono' hannm hle)
+  rw [lintegral_const_mul' _ _ (by norm_num), lintegral_add_left measurable_const,
+    setLIntegral_const]
+  refine ENNReal.mul_ne_top (by norm_num) (ENNReal.add_ne_top.2 ⟨?_, ?_⟩)
+  · exact ENNReal.mul_ne_top (by norm_num)
+      ((measure_mono sdiff_subset).trans_lt measure_ball_lt_top).ne
+  · refine ne_top_of_le_ne_top ?_ (lintegral_mono_set (sdiff_subset (t := closedBall 0 (1 / 2))))
+    exact hfin
+
+/-- The points of the circle in the crossing domain of an interval are in that interval. -/
+private lemma exists_cis_eq_of_mem {n : ℕ} (P : NestedPartition n) (k : Fin (2 * n)) {z : ℂ}
+    (hz : z ∈ crossingDomain (P.cut k.castSucc) (P.cut k.succ)) (hz1 : ‖z‖ = 1) :
+    ∃ θ ∈ P.arc k, z = cis θ := by
+  set θ := toIocMod Real.two_pi_pos (P.cut k.castSucc) z.arg with hθ
+  have hθmem := toIocMod_mem_Ioc Real.two_pi_pos (P.cut k.castSucc) z.arg
+  have hcis : cis θ = z := by
+    have h1 : cis θ = cis z.arg := by
+      rw [cis_eq_cis_iff]
+      refine ⟨-toIocDiv Real.two_pi_pos (P.cut k.castSucc) z.arg, ?_⟩
+      rw [hθ, ← self_sub_toIocDiv_zsmul, zsmul_eq_mul]
+      push_cast
+      ring
+    have h2 := norm_mul_exp_arg_mul_I z
+    rw [hz1, ofReal_one, one_mul] at h2
+    exact h1.trans h2
+  exact ⟨θ, ⟨hθmem.1, not_le.1 fun h' ↦ hz.2 θ ⟨h', hθmem.2⟩ hcis.symm⟩, hcis.symm⟩
+
+/-- A point of the closed disc which is not a node is in the open disc or in an arc. -/
+private lemma exists_mem_crossingDomain {n : ℕ} (P : NestedPartition n) {z : ℂ} (hz1 : ‖z‖ ≤ 1)
+    (hzn : ∀ j, z ≠ P.node j) :
+    ‖z‖ < 1 ∨ ∃ k : Fin (2 * n),
+      z ∈ crossingDomain (P.cut k.castSucc) (P.cut k.succ) ∧ ‖z‖ = 1 := by
+  refine hz1.lt_or_eq.imp_right fun h1 ↦ ?_
+  rcases P.exists_eq_node_or_mem_arc h1 with ⟨k, hk⟩ | ⟨k, θ, hθ, rfl⟩
+  · exact absurd hk (hzn k)
+  · exact ⟨k, cis_mem_crossingDomain hθ, h1⟩
+
+/-- The closed disc without the origin and the nodes of `P`. -/
+private def gluedDomain {n : ℕ} (P : NestedPartition n) : Set ℂ :=
+  {z | ‖z‖ ≤ 1 ∧ z ≠ 0 ∧ ∀ j, z ≠ P.node j}
+
+/-- The frontier of the image of the half rings centred at the nodes is covered by the images of
+their crosscuts: the open mapping theorem, in the disc and across the arcs. -/
+private lemma frontier_image_halfRing {n : ℕ} (P : NestedPartition n) {F₀ F₁ h : ℂ → ℂ}
+    {G : Fin (2 * n) → ℂ → ℂ} {s : Fin (2 * n) → ℝ}
+    (hs : ∀ k, s k = P.cut k.castSucc + P.cut (P.pair k).succ) (hF₀h : F₀ = fun z ↦ 1 / z + h z)
+    (hhd : DifferentiableOn ℂ h (ball 0 1))
+    (hGan : ∀ k, ∀ z ∈ crossingDomain (P.cut k.castSucc) (P.cut k.succ), AnalyticAt ℂ (G k) z)
+    (hGin : ∀ k, ∀ z ∈ ball (0 : ℂ) 1 \ {0}, G k z = F₀ z)
+    (hGout : ∀ k z, 1 < ‖z‖ → G k z = F₀ (cis (s k) / z))
+    (hF₁G : ∀ k, ∀ z ∈ crossingDomain (P.cut k.castSucc) (P.cut k.succ), ‖z‖ = 1 → F₁ z = G k z)
+    (hF₁in : ∀ z ∈ ball (0 : ℂ) 1, F₁ z = F₀ z) (hF₁c : ContinuousOn F₁ (gluedDomain P))
+    {ρ₀ : ℝ} (hsep : ∀ i j, i ≠ j → 2 * ρ₀ < ‖P.node i - P.node j‖)
+    (hringD : ∀ j, ∀ r ρ : ℝ, 0 < r → ρ < ρ₀ → halfRing (P.node j) r ρ ⊆ gluedDomain P)
+    {r ρ : ℝ} (hr : 0 < r) (hρ : ρ < ρ₀) :
+    frontier (⋃ j, F₁ '' halfRing (P.node j) r ρ) ⊆
+      ⋃ j : Fin (2 * n) ⊕ Fin (2 * n), j.elim (fun j ↦ F₁ '' halfRing (P.node j) ρ ρ)
+        (fun j ↦ F₁ '' halfRing (P.node j) r r) := by
+  have hopen : IsOpen (ball (0 : ℂ) 1 \ {0}) := isOpen_ball.sdiff isClosed_singleton
+  have hF₀an : AnalyticOnNhd ℂ F₀ (ball 0 1 \ {0}) := by
+    refine DifferentiableOn.analyticOnNhd ?_ hopen
+    rw [hF₀h]
+    have h0 : ∀ z ∈ ball (0 : ℂ) 1 \ {0}, z ≠ 0 := fun z hz ↦ hz.2
+    exact ((differentiableOn_const 1).div differentiableOn_id h0).add (hhd.mono sdiff_subset)
+  have hnode : ∀ j, ‖P.node j‖ = 1 := fun j ↦ norm_cis _
+  have hF₁Ω : ∀ k, ∀ z ∈ crossingDomain (P.cut k.castSucc) (P.cut k.succ), ‖z‖ ≤ 1 →
+      F₁ z = G k z := by
+    intro k z hz hz1
+    rcases hz1.lt_or_eq with h1 | h1
+    · have : z ∈ ball (0 : ℂ) 1 \ {0} := ⟨mem_ball_zero_iff.2 h1, hz.1⟩
+      rw [hF₁in z this.1, hGin k z this]
+    · exact hF₁G k z hz h1
+  intro x hx
+  set A := ⋃ j, F₁ '' halfRing (P.node j) r ρ
+  have hAc : IsCompact A := isCompact_iUnion fun j ↦
+    (isCompact_halfRing _ _ _).image_of_continuousOn (hF₁c.mono (hringD j r ρ hr hρ))
+  obtain ⟨j, z, hz, rfl⟩ : ∃ j, x ∈ F₁ '' halfRing (P.node j) r ρ :=
+    mem_iUnion.1 (hAc.isClosed.frontier_subset hx)
+  have hzD := hringD j r ρ hr hρ hz
+  obtain ⟨hz1, hz2, hz3⟩ := hz
+  rw [mem_iUnion]
+  rcases hz3.lt_or_eq with h3 | h3
+  swap
+  · exact ⟨Sum.inl j, z, ⟨hz1, h3.ge, h3.le⟩, rfl⟩
+  rcases hz2.lt_or_eq with h2 | h2
+  swap
+  · exact ⟨Sum.inr j, z, ⟨hz1, h2.le, h2.ge⟩, rfl⟩
+  refine absurd (mem_interior_iff_mem_nhds.2 ?_) hx.2
+  have hR : ∀ i, ∀ y : ℂ, ‖y‖ ≤ 1 → r < ‖y - P.node i‖ → ‖y - P.node i‖ < ρ → F₁ y ∈ A :=
+    fun i y h1 h2 h3 ↦ mem_iUnion.2 ⟨i, y, ⟨h1, h2.le, h3.le⟩, rfl⟩
+  have hdist : ∀ i, ∀ f : ℂ → ℂ, ContinuousAt f z → r < ‖f z - P.node i‖ →
+      ‖f z - P.node i‖ < ρ → ∀ᶠ y in 𝓝 z, r < ‖f y - P.node i‖ ∧ ‖f y - P.node i‖ < ρ := by
+    intro i f hf h1 h2
+    have hc : ContinuousAt (fun y ↦ ‖f y - P.node i‖) z := (hf.sub continuousAt_const).norm
+    exact (hc.eventually_const_lt h1).and (hc.eventually_lt_const h2)
+  rcases hz1.lt_or_eq with h1 | h1
+  · have hz' : z ∈ ball (0 : ℂ) 1 \ {0} := ⟨mem_ball_zero_iff.2 h1, hzD.2.1⟩
+    rw [hF₁in z hz'.1]
+    rcases (hF₀an z hz').eventually_constant_or_nhds_le_map_nhds with hc | hmap
+    · rw [hF₀h] at hc
+      exact absurd hc (not_eventually_const hhd hz')
+    refine hmap (mem_map.2 ?_)
+    filter_upwards [isOpen_ball.mem_nhds hz'.1, hdist j id continuousAt_id h2 h3] with y hy hy'
+    rw [mem_preimage, ← hF₁in y hy]
+    exact hR j y (mem_ball_zero_iff.1 hy).le hy'.1 hy'.2
+  · rcases exists_mem_crossingDomain P hzD.1 hzD.2.2 with h' | ⟨k, hk, -⟩
+    · exact absurd h1 h'.ne
+    rw [hF₁G k z hk h1]
+    rcases (hGan k z hk).eventually_constant_or_nhds_le_map_nhds with hc | hmap
+    · exfalso
+      -- `G k` would be constant on an open subset of the disc
+      have hrad : Tendsto (fun t : ℝ ↦ (t : ℂ) * z) (𝓝[<] 1) (𝓝 z) := by
+        have : Tendsto (fun t : ℝ ↦ (t : ℂ) * z) (𝓝 1) (𝓝 (((1 : ℝ) : ℂ) * z)) :=
+          (Complex.continuous_ofReal.tendsto 1).mul_const _
+        rw [ofReal_one, one_mul] at this
+        exact this.mono_left nhdsWithin_le_nhds
+      obtain ⟨t, ht, htc⟩ := (((show ∀ᶠ t : ℝ in 𝓝[<] 1, t ∈ Ioo (0 : ℝ) 1 from
+        Ioo_mem_nhdsLT one_pos)).and (hrad.eventually hc.eventually_nhds)).exists
+      have hmem : (t : ℂ) * z ∈ ball (0 : ℂ) 1 \ {0} := by
+        refine ⟨?_, mul_ne_zero (by exact_mod_cast ht.1.ne') hzD.2.1⟩
+        rw [mem_ball_zero_iff, norm_mul, h1, mul_one, Complex.norm_of_nonneg ht.1.le]
+        exact ht.2
+      refine not_eventually_const hhd hmem (e := G k z) ?_
+      filter_upwards [htc, hopen.mem_nhds hmem] with y hy hy'
+      rw [← hy, hGin k y hy', hF₀h]
+    refine hmap (mem_map.2 ?_)
+    obtain ⟨θ, hθ, hzθ⟩ := exists_cis_eq_of_mem P k hk h1
+    have hend := node_eq_endpoint P hsep (j := j) hθ (by rw [← hzθ]; exact h3.trans hρ)
+    obtain ⟨i, hi⟩ := exists_node_eq_div P hend
+    have hz0 : z ≠ 0 := hzD.2.1
+    have hinv : ‖cis (s k) / z - P.node i‖ = ‖z - P.node j‖ := by
+      have hn0 : P.node j ≠ 0 := cis_ne_zero _
+      rw [hi, ← hs, show cis (s k) / z - cis (s k) / P.node j
+        = cis (s k) * (P.node j - z) / (z * P.node j) by field_simp, norm_div, norm_mul,
+        norm_mul, norm_cis, hnode, h1, one_mul, mul_one, div_one, norm_sub_rev]
+    have hc : ContinuousAt (fun y ↦ cis (s k) / y) z :=
+      continuousAt_const.div continuousAt_id hz0
+    filter_upwards [(isOpen_crossingDomain _ _).mem_nhds hk, hdist j id continuousAt_id h2 h3,
+      hdist i _ hc (hinv ▸ h2) (hinv ▸ h3)] with y hy hy' hy''
+    rcases le_or_gt ‖y‖ 1 with hy1 | hy1
+    · rw [mem_preimage, ← hF₁Ω k y hy hy1]
+      exact hR j y hy1 hy'.1 hy'.2
+    · have hmem : cis (s k) / y ∈ ball (0 : ℂ) 1 \ {0} := by
+        refine ⟨?_, div_ne_zero (cis_ne_zero _) hy.1⟩
+        rw [mem_ball_zero_iff, norm_div, norm_cis, one_div]
+        exact inv_lt_one_of_one_lt₀ hy1
+      rw [mem_preimage, hGout k y hy1, ← hF₁in _ hmem.1]
+      exact hR i _ (mem_ball_zero_iff.1 hmem.1).le hy''.1 hy''.2
+
+/-- A node is in the closure of the punctured disc without the nodes. -/
+private lemma node_mem_closure {n : ℕ} (P : NestedPartition n) {ρ₀ : ℝ} (hρ₀ : 0 < ρ₀)
+    (hρ4 : ρ₀ < 1 / 4)
+    (hringD : ∀ j, ∀ r ρ : ℝ, 0 < r → ρ < ρ₀ → halfRing (P.node j) r ρ ⊆ gluedDomain P)
+    (j : Fin (2 * n)) : P.node j ∈ closure (gluedDomain P) := by
+  have hnode : ‖P.node j‖ = 1 := norm_cis _
+  rw [Metric.mem_closure_iff]
+  intro ε hε
+  set t := min (ε / 2) (ρ₀ / 2)
+  have ht0 : 0 < t := lt_min (half_pos hε) (half_pos hρ₀)
+  have htρ : t < ρ₀ := (min_le_right _ _).trans_lt (half_lt_self hρ₀)
+  have htn : ‖((1 - t : ℝ) : ℂ) * P.node j - P.node j‖ = t := by
+    rw [ofReal_sub, ofReal_one, sub_mul, one_mul, sub_sub_cancel_left, norm_neg, norm_mul,
+      hnode, mul_one, Complex.norm_of_nonneg ht0.le]
+  refine ⟨((1 - t : ℝ) : ℂ) * P.node j, hringD j t t ht0 htρ ⟨?_, htn.ge, htn.le⟩, ?_⟩
+  · have : t ≤ ρ₀ / 2 := min_le_right _ _
+    rw [norm_mul, hnode, mul_one, Complex.norm_of_nonneg (by linarith)]
+    linarith
+  · rw [dist_eq_norm, norm_sub_rev, htn]
+    exact (min_le_left _ _).trans_lt (half_lt_self hε)
+
+/-- The Cauchy property at a node: there are short crosscuts around it, and the projection lemma
+bounds the oscillation inside them. -/
+private lemma exists_tendsto_node {n : ℕ} (P : NestedPartition n) {F₁ : ℂ → ℂ}
+    {ℓ : Fin (2 * n) → ℝ → ℝ≥0∞} {ρ₀ : ℝ} (hρ4 : ρ₀ < 1 / 4)
+    (hF₁c : ContinuousOn F₁ (gluedDomain P))
+    (hringD : ∀ j, ∀ r ρ : ℝ, 0 < r → ρ < ρ₀ → halfRing (P.node j) r ρ ⊆ gluedDomain P)
+    (hradius : ∀ δ : ℝ≥0∞, δ ≠ 0 → ∀ R > (0 : ℝ),
+      ∃ ρ, 0 < ρ ∧ ρ < R ∧ ρ < ρ₀ ∧ ∑ j, ℓ j ρ < δ)
+    (hdiam : ∀ j ρ, 0 < ρ → ρ < ρ₀ → ℓ j ρ ≠ ∞ → ∀ x ∈ F₁ '' halfRing (P.node j) ρ ρ,
+      ∀ y ∈ F₁ '' halfRing (P.node j) ρ ρ, dist x y ≤ (ℓ j ρ).toReal)
+    (hfront : ∀ r ρ : ℝ, 0 < r → ρ < ρ₀ → frontier (⋃ j, F₁ '' halfRing (P.node j) r ρ) ⊆
+      ⋃ j : Fin (2 * n) ⊕ Fin (2 * n), j.elim (fun j ↦ F₁ '' halfRing (P.node j) ρ ρ)
+        (fun j ↦ F₁ '' halfRing (P.node j) r r))
+    (j : Fin (2 * n)) (hne : (𝓝[gluedDomain P] P.node j).NeBot) :
+    ∃ y, Tendsto F₁ (𝓝[gluedDomain P] P.node j) (𝓝 y) := by
+  have hnode : ∀ j, ‖P.node j‖ = 1 := fun j ↦ norm_cis _
+  refine CompleteSpace.complete (Metric.cauchy_iff.2 ⟨hne.map _, fun ε hε ↦ ?_⟩)
+  have hδ : ENNReal.ofReal (ε / 8) ≠ 0 := (ENNReal.ofReal_pos.2 (by positivity)).ne'
+  obtain ⟨ρ, hρ, -, hρρ, hρs⟩ := hradius _ hδ 1 one_pos
+  refine ⟨F₁ '' (gluedDomain P ∩ ball (P.node j) ρ), image_mem_map
+    (inter_mem_nhdsWithin (gluedDomain P) (ball_mem_nhds _ hρ)), ?_⟩
+  rintro _ ⟨z, ⟨hzD, hz⟩, rfl⟩ _ ⟨z', ⟨hzD', hz'⟩, rfl⟩
+  rw [mem_ball, dist_eq_norm] at hz hz'
+  have hpos : ∀ y ∈ gluedDomain P, 0 < ‖y - P.node j‖ := fun y hy ↦
+    norm_pos_iff.2 (sub_ne_zero.2 (hy.2.2 j))
+  obtain ⟨r, hr, hrR, -, hrs⟩ := hradius _ hδ (min (min ‖z - P.node j‖ ‖z' - P.node j‖) ρ)
+    (lt_min (lt_min (hpos z hzD) (hpos z' hzD')) hρ)
+  obtain ⟨hrz, hrρ⟩ := lt_min_iff.1 hrR
+  obtain ⟨hrz1, hrz2⟩ := lt_min_iff.1 hrz
+  set d : Fin (2 * n) ⊕ Fin (2 * n) → ℝ :=
+    Sum.elim (fun i ↦ (ℓ i ρ).toReal) (fun i ↦ (ℓ i r).toReal) with hd
+  have hfin : ∀ t, ∑ i, ℓ i t < ENNReal.ofReal (ε / 8) → ∀ i, ℓ i t ≠ ∞ := fun t ht i ↦
+    ne_top_of_lt ((Finset.single_le_sum (fun _ _ ↦ zero_le) (Finset.mem_univ i)).trans_lt ht)
+  have hsumd : ∀ t, ∑ i, ℓ i t < ENNReal.ofReal (ε / 8) → ∑ i, (ℓ i t).toReal < ε / 8 := by
+    intro t ht
+    rw [← ENNReal.toReal_sum fun i _ ↦ hfin t ht i]
+    exact (ENNReal.lt_ofReal_iff_toReal_lt (ne_top_of_lt ht)).1 ht
+  have hrρ0 : r < ρ₀ := hrρ.trans hρρ
+  have hC : IsPreconnected (F₁ '' halfRing (P.node j) r ρ) :=
+    (isPreconnected_halfRing (hnode j) hr (by linarith)).image _
+      (hF₁c.mono (hringD j r ρ hr hρρ))
+  have hAc : IsCompact (⋃ i, F₁ '' halfRing (P.node i) r ρ) := isCompact_iUnion fun i ↦
+    (isCompact_halfRing _ _ _).image_of_continuousOn (hF₁c.mono (hringD i r ρ hr hρρ))
+  have hbound := dist_le_of_frontier_subset hAc hC
+    (subset_iUnion (fun i ↦ F₁ '' halfRing (P.node i) r ρ) j) (d := d)
+    (S := fun i ↦ i.elim (fun i ↦ F₁ '' halfRing (P.node i) ρ ρ)
+      (fun i ↦ F₁ '' halfRing (P.node i) r r))
+    (fun i ↦ by cases i <;> exact ENNReal.toReal_nonneg)
+    (fun i ↦ by
+      rcases i with i | i
+      · exact hdiam i ρ hρ hρρ (hfin ρ hρs i)
+      · exact hdiam i r hr hrρ0 (hfin r hrs i))
+    (hfront r ρ hr hρρ) (x := F₁ z) (y := F₁ z')
+    ⟨z, ⟨hzD.1, hrz1.le, hz.le⟩, rfl⟩ ⟨z', ⟨hzD'.1, hrz2.le, hz'.le⟩, rfl⟩
+  refine hbound.trans_lt ?_
+  rw [Fintype.sum_sum_type]
+  simp only [hd, Sum.elim_inl, Sum.elim_inr]
+  linarith [hsumd ρ hρs, hsumd r hrs]
+
 /-- **Existence of the glued map.** -/
 theorem exists_isGluedMap {n : ℕ} (P : NestedPartition n) : ∃ F, IsGluedMap P F 1 := by
-  sorry
-
+  obtain ⟨w, a, hw, hsum, hglue⟩ := exists_boundary_function P
+  -- the coefficients are bounded
+  obtain ⟨B, hB⟩ : ∃ B, ∀ m, ‖a m‖ ≤ B := by
+    refine ⟨‖a 0‖ + √(∑' m : ℕ, m * ‖a m‖ ^ 2), fun m ↦ ?_⟩
+    rcases Nat.eq_zero_or_pos m with rfl | hm
+    · exact le_add_of_nonneg_right (Real.sqrt_nonneg _)
+    refine le_add_of_nonneg_of_le (norm_nonneg _) (Real.le_sqrt_of_sq_le ?_)
+    refine le_trans ?_ (hsum.le_tsum m fun _ _ ↦ by positivity)
+    exact le_mul_of_one_le_left (sq_nonneg _) (by exact_mod_cast hm)
+  obtain ⟨h, hh⟩ : ∃ h : ℂ → ℂ, h = fun y ↦ ∑' m, a m * y ^ m := ⟨_, rfl⟩
+  have hhd : DifferentiableOn ℂ h (ball 0 1) := fun z hz ↦ by
+    rw [hh]
+    exact (hasDerivAt_powerSeries hB
+      (mem_ball_zero_iff.1 hz)).differentiableAt.differentiableWithinAt
+  obtain ⟨F₀, hF₀⟩ : ∃ F₀ : ℂ → ℂ, F₀ = laurentMap 1 a := ⟨_, rfl⟩
+  have hF₀h : F₀ = fun z ↦ 1 / z + h z := by
+    rw [hF₀, hh]
+    rfl
+  have hF₀d : ∀ z ∈ ball (0 : ℂ) 1 \ {0}, DifferentiableAt ℂ F₀ z := by
+    intro z hz
+    rw [hF₀h]
+    exact ((differentiableAt_const 1).div differentiableAt_id (show z ≠ 0 from hz.2)).add
+      (hhd.differentiableAt (isOpen_ball.mem_nhds hz.1))
+  have hopen : IsOpen (ball (0 : ℂ) 1 \ {0}) := isOpen_ball.sdiff isClosed_singleton
+  have hF₀an : AnalyticOnNhd ℂ F₀ (ball 0 1 \ {0}) :=
+    DifferentiableOn.analyticOnNhd (fun z hz ↦ (hF₀d z hz).differentiableWithinAt) hopen
+  -- the continuations across the arcs
+  set s : Fin (2 * n) → ℝ := fun k ↦ P.cut k.castSucc + P.cut (P.pair k).succ
+  have hG : ∀ k, ∃ G : ℂ → ℂ,
+      DifferentiableOn ℂ G (crossingDomain (P.cut k.castSucc) (P.cut k.succ)) ∧
+      (∀ z ∈ ball (0 : ℂ) 1 \ {0}, G z = F₀ z) ∧
+      ∀ z, 1 < ‖z‖ → G z = F₀ (cis (s k) / z) := by
+    intro k
+    rw [hF₀]
+    exact exists_crossing hw (hglue k)
+  choose G hGd hGin hGout using hG
+  set Ω : Fin (2 * n) → Set ℂ := fun k ↦ crossingDomain (P.cut k.castSucc) (P.cut k.succ)
+  have hΩo : ∀ k, IsOpen (Ω k) := fun k ↦ isOpen_crossingDomain _ _
+  have hGan : ∀ k, ∀ z ∈ Ω k, AnalyticAt ℂ (G k) z := fun k z hz ↦
+    (hGd k).analyticAt ((hΩo k).mem_nhds hz)
+  have harcΩ : ∀ k, ∀ θ ∈ P.arc k, cis θ ∈ Ω k := fun k θ hθ ↦ cis_mem_crossingDomain hθ
+  have huniq : ∀ k k', ∀ z ∈ Ω k, z ∈ Ω k' → ‖z‖ = 1 → k = k' := by
+    intro k k' z hz hz' hz1
+    obtain ⟨θ, hθ, rfl⟩ := exists_cis_eq_of_mem P k hz hz1
+    obtain ⟨θ', hθ', he⟩ := exists_cis_eq_of_mem P k' hz' hz1
+    have hIco : Ioo (P.cut 0) (P.cut 0 + 2 * π) ⊆ Ico (P.cut 0) (P.cut 0 + 2 * π) :=
+      Ioo_subset_Ico_self
+    have := cis_injOn_Ico (P.cut 0) (hIco (P.arc_subset k hθ)) (hIco (P.arc_subset k' hθ')) he
+    by_contra hne
+    exact disjoint_left.1 (P.disjoint_arc hne) hθ (this ▸ hθ')
+  -- the function on the closed disc without the origin and the nodes
+  obtain ⟨D, hD⟩ : ∃ D, D = gluedDomain P := ⟨_, rfl⟩
+  have hDmem : ∀ z, z ∈ D ↔ ‖z‖ ≤ 1 ∧ z ≠ 0 ∧ ∀ j, z ≠ P.node j := fun z ↦ by
+    rw [hD]
+    rfl
+  obtain ⟨F₁, hF₁G, hF₁in⟩ : ∃ F₁ : ℂ → ℂ, (∀ k, ∀ z ∈ Ω k, ‖z‖ = 1 → F₁ z = G k z) ∧
+      ∀ z ∈ ball (0 : ℂ) 1, F₁ z = F₀ z := by
+    classical
+    refine ⟨fun z ↦ if h : ‖z‖ = 1 ∧ ∃ k, z ∈ Ω k then G h.2.choose z else F₀ z, ?_, ?_⟩
+    · intro k z hz hz1
+      have h : ‖z‖ = 1 ∧ ∃ k, z ∈ Ω k := ⟨hz1, k, hz⟩
+      simp only [dite_eq_left h]
+      rw [huniq _ _ z h.2.choose_spec hz hz1]
+    · intro z hz
+      have h : ¬ (‖z‖ = 1 ∧ ∃ k, z ∈ Ω k) := fun h ↦
+        (mem_ball_zero_iff.1 hz).ne h.1
+      simp only [dite_eq_right h]
+  have hF₁Ω : ∀ k, ∀ z ∈ Ω k, ‖z‖ ≤ 1 → F₁ z = G k z := by
+    intro k z hz hz1
+    rcases hz1.lt_or_eq with h1 | h1
+    · have : z ∈ ball (0 : ℂ) 1 \ {0} := ⟨mem_ball_zero_iff.2 h1, hz.1⟩
+      rw [hF₁in z this.1, hGin k z this]
+    · exact hF₁G k z hz h1
+  have hF₁c : ContinuousOn F₁ D := by
+    intro z hz
+    rcases exists_mem_crossingDomain P ((hDmem z).1 hz).1 ((hDmem z).1 hz).2.2 with
+      h1 | ⟨k, hk, -⟩
+    · have hz' : z ∈ ball (0 : ℂ) 1 \ {0} := ⟨mem_ball_zero_iff.2 h1, ((hDmem z).1 hz).2.1⟩
+      refine ((hF₀d z hz').continuousAt.congr ?_).continuousWithinAt
+      filter_upwards [isOpen_ball.mem_nhds hz'.1] with y hy using (hF₁in y hy).symm
+    · have hmem : ∀ y ∈ D, y ∈ Ω k → F₁ y = G k y := fun y hy hyk ↦ hF₁Ω k y hyk ((hDmem y).1 hy).1
+      refine (hGan k z hk).continuousAt.continuousWithinAt.congr_of_eventuallyEq ?_
+        (hmem z hz hk)
+      filter_upwards [self_mem_nhdsWithin, nhdsWithin_le_nhds ((hΩo k).mem_nhds hk)]
+        with y hy hyk using hmem y hy hyk
+  have henergy := lintegral_sq_deriv_annulus_ne_top hF₀h hhd
+    (by rw [hh]; exact lintegral_sq_deriv_ne_top hB hsum)
+  -- the crosscuts
+  obtain ⟨ρ₀, hρ₀, hρ4, hsep⟩ := exists_separation P
+  have hnode : ∀ j, ‖P.node j‖ = 1 := fun j ↦ norm_cis _
+  have hringD : ∀ j, ∀ r ρ : ℝ, 0 < r → ρ < ρ₀ → halfRing (P.node j) r ρ ⊆ D := by
+    intro j r ρ hr hρ z ⟨hz1, hz2, hz3⟩
+    refine (hDmem z).2 ⟨hz1, fun h0 ↦ ?_, fun i hi ↦ ?_⟩
+    · rw [h0, zero_sub, norm_neg, hnode] at hz3
+      linarith
+    · rcases eq_or_ne i j with rfl | hij
+      · rw [hi, sub_self, norm_zero] at hz2
+        linarith
+      · rw [hi] at hz3
+        linarith [hsep i j hij]
+  set ℓ : Fin (2 * n) → ℝ → ℝ≥0∞ := fun j ρ ↦ ENNReal.ofReal ρ *
+    ∫⁻ t in Ioo ((P.node j).arg + π - Real.arccos (ρ / 2))
+      ((P.node j).arg + π + Real.arccos (ρ / 2)), ‖deriv F₀ (circleMap (P.node j) ρ t)‖ₑ
+  have hradius : ∀ δ : ℝ≥0∞, δ ≠ 0 → ∀ R > (0 : ℝ),
+      ∃ ρ, 0 < ρ ∧ ρ < R ∧ ρ < ρ₀ ∧ ∑ j, ℓ j ρ < δ := fun δ hδ R hR ↦
+    exists_radius hnode henergy (measurable_deriv F₀) hρ₀ hρ4 hδ hR
+  have hdiam : ∀ j ρ, 0 < ρ → ρ < ρ₀ → ℓ j ρ ≠ ∞ → ∀ x ∈ F₁ '' halfRing (P.node j) ρ ρ,
+      ∀ y ∈ F₁ '' halfRing (P.node j) ρ ρ, dist x y ≤ (ℓ j ρ).toReal := by
+    rintro j ρ hρ hρρ hfin _ ⟨x, hx, rfl⟩ _ ⟨y, hy, rfl⟩
+    refine dist_le_crosscut (F := F₁) (F₀ := F₀) (hnode j) hρ (hρρ.trans hρ4)
+      (fun z hz ↦ hF₁in z hz.1) hF₀d ?_ (hF₁c.mono (hringD j ρ ρ hρ hρρ)) hfin le_rfl hx hy
+    exact hF₀an.deriv.continuousOn
+  have hfront := fun r ρ (hr : 0 < r) (hρ : ρ < ρ₀) ↦
+    frontier_image_halfRing P (s := s) (fun _ ↦ rfl) hF₀h hhd hGan hGin hGout hF₁G hF₁in
+      (hD ▸ hF₁c) hsep (hD ▸ hringD) hr hρ
+  -- the extension
+  have hex : ∀ z ∈ closedBall (0 : ℂ) 1 \ {0},
+      z ∈ closure D ∧ ∃ y, Tendsto F₁ (𝓝[D] z) (𝓝 y) := by
+    intro z hz
+    by_cases hzn : ∃ j, z = P.node j
+    · obtain ⟨j, rfl⟩ := hzn
+      have hcl : P.node j ∈ closure D := hD ▸ node_mem_closure P hρ₀ hρ4 (hD ▸ hringD) j
+      refine ⟨hcl, ?_⟩
+      subst hD
+      exact exists_tendsto_node P hρ4 hF₁c hringD hradius hdiam hfront j
+        (mem_closure_iff_nhdsWithin_neBot.1 hcl)
+    · have hzD : z ∈ D :=
+        (hDmem z).2 ⟨mem_closedBall_zero_iff.1 hz.1, hz.2, fun j h ↦ hzn ⟨j, h⟩⟩
+      exact ⟨subset_closure hzD, F₁ z, hF₁c z hzD⟩
+  have hFD : ∀ z ∈ D, extendFrom D F₁ z = F₁ z := fun z hz ↦
+    extendFrom_eq (subset_closure hz) (hF₁c z hz)
+  have hFin : ∀ z ∈ ball (0 : ℂ) 1 \ {0}, extendFrom D F₁ z = F₀ z := by
+    intro z hz
+    have hzD : z ∈ D := by
+      refine (hDmem z).2 ⟨(mem_ball_zero_iff.1 hz.1).le, hz.2, fun j h ↦ ?_⟩
+      have := mem_ball_zero_iff.1 hz.1
+      rw [h, hnode] at this
+      exact lt_irrefl _ this
+    rw [hFD z hzD, hF₁in z hz.1]
+  refine ⟨extendFrom D F₁, ⟨one_ne_zero, h, hhd, fun z hz ↦ ?_⟩,
+    continuousOn_extendFrom (fun z hz ↦ (hex z hz).1) fun z hz ↦ (hex z hz).2, fun k θ hθ ↦ ?_⟩
+  · rw [hFin z hz, hF₀h]
+  -- the glueing
+  have harcD : ∀ k, ∀ θ ∈ P.arc k, cis θ ∈ D := fun k θ hθ ↦ (hDmem _).2
+    ⟨(norm_cis θ).le, cis_ne_zero θ, fun j h ↦ P.node_ne_cis j hθ h.symm⟩
+  have hθ' := P.refl_mem_arc hθ
+  rw [hFD _ (harcD _ _ hθ'), hFD _ (harcD _ _ hθ),
+    hF₁G _ _ (harcΩ _ _ hθ') (norm_cis _), hF₁G _ _ (harcΩ _ _ hθ) (norm_cis _)]
+  have hrad : ∀ (z : ℂ) (l : Filter ℝ), l ≤ 𝓝 1 → Tendsto (fun t : ℝ ↦ (t : ℂ) * z) l (𝓝 z) := by
+    intro z l hl
+    have : Tendsto (fun t : ℝ ↦ (t : ℂ) * z) (𝓝 1) (𝓝 (((1 : ℝ) : ℂ) * z)) :=
+      (Complex.continuous_ofReal.tendsto 1).mul_const _
+    rw [ofReal_one, one_mul] at this
+    exact this.mono_left hl
+  set y := cis (P.refl k θ)
+  have hy' : y = cis (s k) / cis θ := P.cis_refl k θ
+  have h1 : Tendsto (fun t : ℝ ↦ G (P.pair k) (t * y)) (𝓝[<] 1) (𝓝 (G (P.pair k) y)) :=
+    (hGan _ _ (harcΩ _ _ hθ')).continuousAt.tendsto.comp (hrad _ _ nhdsWithin_le_nhds)
+  have h2 : Tendsto (fun t : ℝ ↦ G k (cis θ / t)) (𝓝[<] 1) (𝓝 (G k (cis θ))) := by
+    refine (hGan _ _ (harcΩ _ _ hθ)).continuousAt.tendsto.comp ?_
+    have : Tendsto (fun t : ℝ ↦ cis θ / (t : ℂ)) (𝓝 1) (𝓝 (cis θ / ((1 : ℝ) : ℂ))) :=
+      tendsto_const_nhds.div (Complex.continuous_ofReal.tendsto 1) (by simp)
+    rw [ofReal_one, div_one] at this
+    exact this.mono_left nhdsWithin_le_nhds
+  refine tendsto_nhds_unique h1 (h2.congr' ?_)
+  filter_upwards [show ∀ᶠ t : ℝ in 𝓝[<] 1, t ∈ Ioo (0 : ℝ) 1 from Ioo_mem_nhdsLT one_pos]
+    with t ht
+  have ht0 : (t : ℂ) ≠ 0 := by exact_mod_cast ht.1.ne'
+  have hmem : (t : ℂ) * y ∈ ball (0 : ℂ) 1 \ {0} := by
+    refine ⟨?_, mul_ne_zero ht0 (cis_ne_zero _)⟩
+    rw [mem_ball_zero_iff, norm_mul, norm_cis, mul_one, Complex.norm_of_nonneg ht.1.le]
+    exact ht.2
+  have hbig : 1 < ‖cis θ / (t : ℂ)‖ := by
+    rw [norm_div, norm_cis, Complex.norm_of_nonneg ht.1.le, one_lt_div ht.1]
+    exact ht.2
+  rw [hGin _ _ hmem, hGout k _ hbig]
+  congr 1
+  rw [hy']
+  field_simp [cis_ne_zero θ]
 
 end PolyaTchebotarev

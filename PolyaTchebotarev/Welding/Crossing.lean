@@ -14,6 +14,11 @@ If the boundary values of `F` satisfy `w (s - θ) = w θ` on an arc, then `F z` 
 `F (e^{is} / z)` outside are analytic continuations of each other across the arc.
 
 See `blueprint/M03_Crossing.md`.
+
+## Implementation notes
+
+* No relation between `α` and `β` is assumed: the density `w θ - w (s - θ)` vanishes on the arc, so
+  its Cauchy integral over one period is holomorphic in `crossingDomain α β` in every case.
 -/
 
 open Complex Metric Set Filter MeasureTheory
