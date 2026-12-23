@@ -25,10 +25,11 @@ See `blueprint/M10_Variation.md`.
 
 ## Implementation notes
 
-* The two harmonic functions are compared without the suprema `m₁`, `m₂` of the blueprint: the
+* SIMPLIFICATION: the two harmonic functions are compared without the suprema `m₁`, `m₂` of the blueprint: the
   maximum of the first one on the disc of radius `r₁` and that of the second one on the circle of
   radius `r₀` suffice.
 * The splitting of `Φ` is done with two Cauchy integrals on fixed circles.
+* `E.Finite` is not needed. For `E = ∅` the hypothesis `hmin` cannot hold (take a point).
 -/
 
 open Complex Metric Set Filter MeasureTheory
