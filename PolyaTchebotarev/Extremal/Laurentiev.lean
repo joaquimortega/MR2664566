@@ -37,6 +37,17 @@ open scoped Real Topology ENNReal NNReal Polynomial Pointwise
 
 namespace PolyaTchebotarev
 
+/-- The omitted set depends only on the values on the punctured disc. -/
+lemma omitted_congr {F G : ℂ → ℂ} (h : EqOn F G (ball 0 1 \ {0})) : omitted F = omitted G := by
+  unfold omitted
+  rw [h.image_eq]
+
+/-- The leaf points of a nested partition are on the unit circle. -/
+lemma mem_sphere_of_mem_leafPoints {n : ℕ} {P : NestedPartition n} {ζ : ℂ}
+    (h : ζ ∈ P.leafPoints) : ζ ∈ sphere (0 : ℂ) 1 := by
+  obtain ⟨k, h1, -⟩ := h
+  simp [h1, norm_cis]
+
 /-- The capacity of a nonempty set is at most `M ^ (1 / deg p)` if `p` is monic, not constant,
 and `‖p‖ ≤ M` on the set. -/
 lemma logCapacity_le_of_norm_eval_le {L : Set ℂ} (hL : L.Nonempty) {p : ℂ[X]} (hp : p.Monic)

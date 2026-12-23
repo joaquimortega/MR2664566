@@ -16,13 +16,13 @@ The identity `fb = fb ∘ τ` on the closed intervals, the symmetry of the bound
 fact that the point `1` is the only point of the circle sent to infinity when `1` is a leaf
 between the last interval and the first. See `blueprint/M28_Main.md`.
 
-## Implementation notes
+## The argument
 
 * That `1` is the only point of the circle sent to infinity is deduced from the exterior welding of
   `f - f 0` and Goluzin's equation; then `HasAnalyticArcs` is not needed for the finiteness of the
   values at the midpoints of the arcs.
-* NOTEBOOK: in the fourth equation of the second six point system the paper writes `β₃²` where it
-  should have `β₂¹`.
+* In the fourth equation of the second six point system the paper writes `β₃²` where it should
+  have `β₂¹`.
 -/
 
 open Complex Metric Set Filter MeasureTheory Polynomial
@@ -113,9 +113,7 @@ private lemma eq_one_of_apply_eq_zero {F : ℂ → ℂ} {c : ℂ} (hF : IsExteri
   have himg := hG.image_sphere
   have hleafsub : F '' P.leafPoints ⊆ omitted F := by
     rw [← himg]
-    refine image_mono fun z hz ↦ ?_
-    obtain ⟨⟨j, hj⟩, -⟩ := P.exists_of_mem_leafPoints hz
-    rw [mem_sphere_zero_iff_norm, hj, NestedPartition.node, norm_cis]
+    exact image_mono fun z hz ↦ mem_sphere_of_mem_leafPoints hz
   set E : Finset ℂ := (P.leafPoints_finite.image F).toFinset
   have hcoe : (E : Set ℂ) = F '' P.leafPoints :=
     (P.leafPoints_finite.image F).coe_toFinset

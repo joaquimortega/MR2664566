@@ -12,8 +12,16 @@ public import PolyaTchebotarev.Extremal.BoundaryExtension
 /-!
 # Assembly of the differential equations (4.1) and (4.3), and of the symmetry of extremal maps
 
-Helper lemmas for `PolyaTchebotarev.Main`. See `blueprint/M28_Main.md` and
-`blueprint/M20_Equation.md`.
+Three facts used for Section 4 of the paper of Ortega-Cerdà and Pridhnani:
+
+* `exists_differentialEquation`: the equation (4.1) `(z f' / f)² ∏ (f - b) = C ∏ (f - a)` for an
+  extremal map, with the number of points `b` given by the number of preimages of infinity. It is
+  Goluzin's equation for `1 / f`.
+* `radial_equation`: its form (4.3) along a radius, by the chain rule.
+* `IsAdmissibleMap.conj_conj`: the reflection of an admissible map for a symmetric set, used to
+  prove the symmetry of extremal maps.
+
+See `blueprint/M28_Main.md` and `blueprint/M20_Equation.md`.
 -/
 
 open Complex Metric Set Filter MeasureTheory Polynomial
@@ -83,9 +91,7 @@ lemma exists_differentialEquation {n : ℕ} {P : NestedPartition n} {E : Finset 
     rw [hE', Finset.card_insert_of_notMem h0img,
       Finset.card_image_of_injective _ inv_injective]
   have hE1 : 1 ≤ E.card := hne.card_pos
-  have homit : omitted F = omitted fun z ↦ (f z)⁻¹ := by
-    unfold omitted
-    rw [Set.image_congr fun z hz ↦ hFf z hz]
+  have homit : omitted F = omitted fun z ↦ (f z)⁻¹ := omitted_congr hFf
   rw [← homit, ← hcoe] at hK
   obtain ⟨Q, hQ, -⟩ := hK.exists_isGoluzinMap (by omega) hF.toIsExteriorMap
     hF.toIsExteriorMap.filledHull_omitted.symm
