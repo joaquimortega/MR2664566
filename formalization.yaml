@@ -18,10 +18,10 @@ project:
     Lemmas 5.2 and 5.3, inequalities (5.2)–(5.4), Proposition 5.4). The quoted theorems are proved too:
     there is no literature hypothesis.
 
-    Theorem 1.1 is proved in a corrected form: for collinear points the given points are not all end
-    points of arcs.
+    Theorem 1.1 is proved in a corrected form: for points on a line through the origin
+    the given points are not all end points of arcs.
 
-    Not formalized: the homeomorphism between planar trees and partitions, the quasiconformal Lemmas 3.1
+    Not formalized: the correspondence between planar trees and partitions, the quasiconformal Lemmas 3.1
     and 3.2 (not correct in the generality stated, and not needed), the numerical method and its results,
     the geometric construction of Section 5.2, and the numerical bounds quoted from the literature.
 
@@ -67,8 +67,8 @@ classification:
 
 status:
   scope: >-
-    Proved: the results listed in README.md, as corrected in NOTEBOOK.md. About 14700 lines in
-    PolyaTchebotarev/ (39 files); no sorry, axiom or native_decide; no linter warning with the Mathlib
+    Proved: the results listed in README.md, as corrected in NOTEBOOK.md. About 20300 lines in
+    PolyaTchebotarev/ (44 files); no sorry, axiom or native_decide; no linter warning with the Mathlib
     standard set; 30 main theorems checked by lake comparator.
   sorry_count: 0
   sorry_in_definitions: 0
@@ -263,7 +263,7 @@ automation:
       tool_setup: >-
         One coordinator session: design, definitions, statements, a proof document per module, merging,
         the corrected paper. Independent referee agents for the statements, the proof documents and the
-        corrected paper (reviews/rv1–rv5). Each agent worked in its own git worktree with a memory-capped
+        corrected paper (reviews/rv1–rv6). Each agent worked in its own git worktree with a memory-capped
         build wrapper; a script checked at every merge that no reviewed statement changed.
       cost:
         wall_time: "@WALL@"
@@ -294,10 +294,10 @@ fidelity:
 review:
   status: "agent-reviewed"
   reviewers:
-    - "Independent Claude Opus 5.6 referee agents (reviews/rv1–rv5)"
+    - "Independent Claude Opus 5.6 referee agents (reviews/rv1–rv6)"
   notes: >-
     The definitions, the statements and the proof documents were reviewed before implementation, and the
-    corrected paper after it. The main statements are checked by lake comparator against the self-contained
+    corrected paper and the final statements after it. The main statements are checked by lake comparator against the self-contained
     PolyaTchebotarevChallenge.lean.
 
 alignment:
