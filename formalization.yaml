@@ -67,8 +67,8 @@ classification:
 
 status:
   scope: >-
-    Proved: the results listed in README.md, as corrected in NOTEBOOK.md. About 20300 lines in
-    PolyaTchebotarev/ (44 files); no sorry, axiom or native_decide; no linter warning with the Mathlib
+    Proved: the results listed in README.md, as corrected in NOTEBOOK.md. About 20400 lines in
+    PolyaTchebotarev/ (45 files); no sorry, axiom or native_decide; no linter warning with the Mathlib
     standard set; 30 main theorems checked by lake comparator.
   sorry_count: 0
   sorry_in_definitions: 0
@@ -230,7 +230,7 @@ status:
       axioms: ["propext", "Classical.choice", "Quot.sound"]
       comparator_config: "comparator/config.json"
       literature_dependencies: []
-    - declaration: "PolyaTchebotarev.exists_lintegral_exitTime_le"
+    - declaration: "PolyaTchebotarev.lintegral_exitTime_le"
       file: "PolyaTchebotarev/Main.lean"
       sorry_count: 0
       axioms: ["propext", "Classical.choice", "Quot.sound"]
