@@ -11,8 +11,14 @@ public import PolyaTchebotarev.Welding.Univalence
 /-!
 # Lemmas for Theorem 2.3 and Remark 2.4
 
-Translation of a welding map, the welding maps of the two maps `z / (1 ∓ z)²` on the partition of
-the circle in two half circles, and the uniqueness of the involution.
+Statements about welding maps (`IsWelding`) used for Theorem 2.3 and Remark 2.4 of the paper:
+
+* a translate of a welding map is a welding map (`IsWelding.sub_const`);
+* two welding maps which send the same cut point to infinity differ by an affine map
+  (`IsWelding.exists_affine`), by the uniqueness of the glued map applied to `1 / (f - f 0)`;
+* for `s = ±1` the map `z / (1 - s z)²` welds the two half circles (`isWelding_halfPartition`),
+  which gives two welding maps of one partition that are not affine images of each other;
+* the involution of a welding map is determined by the map (`IsWelding.cis_refl_eq`).
 -/
 
 open Complex Metric Set Filter
@@ -44,7 +50,7 @@ theorem IsWelding.exists_affine {g : ℂ → ℂ} {gb : ℂ → OnePoint ℂ} (h
   obtain ⟨F, hF, hFf, hFb⟩ := (hf.sub_const (f 0)).exists_isExteriorWelding (sub_self _)
   obtain ⟨G, hG, hGg, hGb⟩ := (hg.sub_const (g 0)).exists_isExteriorWelding (sub_self _)
   obtain ⟨b, hb⟩ := IsGluedMap.unique hF.isGluedMap hG.isGluedMap
-  have hn : P.node k₀ ∈ sphere (0 : ℂ) 1 := by simp [NestedPartition.node, norm_cis]
+  have hn : P.node k₀ ∈ sphere (0 : ℂ) 1 := mem_sphere_zero_iff_norm.2 (P.norm_node k₀)
   have hF0 : F (P.node k₀) = 0 := (hFb _ hn).1.1 (by rw [hfk]; rfl)
   have hG0 : G (P.node k₀) = 0 := (hGb _ hn).1.1 (by rw [hgk]; rfl)
   have hb0 : b = 0 := by
@@ -87,6 +93,7 @@ def halfPartition : NestedPartition 1 where
     revert hjk hk
     fin_cases j <;> fin_cases k <;> decide
 
+/-- The involution of the two half circles is the complex conjugation `z ↦ z⁻¹`. -/
 lemma cis_halfPartition_refl (k : Fin (2 * 1)) (θ : ℝ) :
     cis (halfPartition.refl k θ) = (cis θ)⁻¹ := by
   have h : halfPartition.refl k θ = -θ + 2 * π := by
@@ -104,6 +111,8 @@ lemma cis_halfPartition_refl (k : Fin (2 * 1)) (θ : ℝ) :
 def koebeBoundary (s ζ : ℂ) : OnePoint ℂ :=
   if ζ = s then OnePoint.infty else ((ζ / (1 - s * ζ) ^ 2 : ℂ) : OnePoint ℂ)
 
+/-- The boundary values of `z / (1 - s z)²`, `s² = 1`, are continuous on the closed disc with values
+in the Riemann sphere. -/
 lemma continuous_koebeBoundary_on {s : ℂ} (hs : s * s = 1) :
     ContinuousOn (koebeBoundary s) (closedBall 0 1) := by
   have hs0 : s ≠ 0 := by rintro rfl; simp at hs
@@ -189,7 +198,7 @@ theorem IsWelding.cis_refl_eq {Q : NestedPartition m} {gb : ℂ → OnePoint ℂ
     EqOn.of_subset_closure (s := ball (0 : ℂ) 1)
       (fun z hz ↦ by rw [hP.eq_coe z hz, hQ.eq_coe z hz]) hP.continuousOn hQ.continuousOn
       ball_subset_closedBall (closure_ball (0 : ℂ) one_ne_zero).ge
-  have hs : ∀ t : ℝ, cis t ∈ sphere (0 : ℂ) 1 := fun t ↦ by simp [norm_cis]
+  have hs : ∀ t : ℝ, cis t ∈ sphere (0 : ℂ) 1 := fun t ↦ mem_sphere_zero_iff_norm.2 (norm_cis t)
   obtain ⟨F, hF, -, hFb⟩ := (hP.sub_const (f 0)).exists_isExteriorWelding (sub_self _)
   have hFeq : ∀ ζ ∈ sphere (0 : ℂ) 1, ∀ ξ ∈ sphere (0 : ℂ) 1, fb ζ = fb ξ → F ζ = F ξ := by
     intro ζ hζ ξ hξ heq

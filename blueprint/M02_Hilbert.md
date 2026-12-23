@@ -1,5 +1,5 @@
 # M02 The linear problem (`Welding/Hilbert.lean`; replaces Lemmas 3.1, 3.2 of the paper)
-Depends on M01. **Why the change.** The paper gets the boundary correspondence from the Beurling–Ahlfors extension and the measurable Riemann mapping theorem, which are not in the libraries, and its Lemma 3.1 is not correct as stated (NOTEBOOK). Here
+Depends on M01. **Why the change.** The paper gets the boundary correspondence from the Beurling–Ahlfors extension and the measurable Riemann mapping theorem, which are not in the libraries, and its Lemma 3.1 is not correct as stated. Here
 the boundary values of the exterior map are obtained directly, by an orthogonal projection.
 
 **Spaces.** `ℓ=ℓ²(ℤ,ℂ)` (`lp (fun _:ℤ ↦ ℂ) 2`), `L=L²(AddCircle (2π))` with the normalized Haar measure, `e_n=fourier n`, `fourierBasis`. `T:ℓ→L`, `Ta=∑_{n≠0}|n|^{-1/2}a_n e_n`, continuous (it is the diagonal contraction `a_n↦|n|^{-1/2}a_n`, `a_0↦0`, followed by the isometry of
@@ -19,3 +19,15 @@ So `w=Tx` is even, with coefficients `0` for `n≤-2`, `1` for `n=-1`, `0` for `
 
 **Translation to `HasBoundaryCoeff`**: `w:ℝ→ℂ` is the composition of a measurable representative with the quotient map (periodic); the coefficients are the integrals of `fourierCoeff` written on `[0,2π]` (`fourierCoeff_eq_intervalIntegral`). Do steps 1–5 on `AddCircle` or on `ℝ`, whichever is easier, but isolate the translation in private lemmas.
 The hypothesis "even a.e. in each arc" of the statement is on `ℝ`: `w (refl k θ)=w θ` for a.e. `θ∈I_k`.
+
+## Implementation notes
+
+* The involution is first defined on the line (`tauLine`), where it preserves Lebesgue measure, and
+  then transported to the circle `ℝ / 2πℤ`.
+* The relation `v̂_k = i k Φ̂_k` between a function and its primitive is proved by Fubini's theorem
+  (`integral_primitive_mul`): Mathlib's integration by parts needs a derivative off a countable
+  set, or, for absolutely continuous functions, real values.
+* The key lemma is in three parts: `exists_even_primitive`, `exists_mem_evenSpace` (the sequence of
+  the primitive is in `N`) and `inner_signOp_eq` (`⟨J b, a⟩ = i ⟨v, T a⟩`).
+* The quasiconformal weldings of the paper (Lemmas 3.1 and 3.2) are not used. Lemma 3.1 is not
+  correct as stated, and Lemma 3.2 asks for more normalizations than can be imposed together.

@@ -16,3 +16,12 @@ The series converge absolutely for `|z|<1` because `a` is bounded.
 
 **`exists_crossing_of_differentiableOn`.** `F(z)=H(z)+1/z+e^{-is}z`. It has a simple pole with residue `1`, and `z↦e^{is}/z` exchanges the two added terms, so `F` has the same symmetry on the arc. Take `G_F-1/z-e^{-is}z`.
 At `z=0` nothing is claimed, `0∉crossingDomain`.
+
+## Implementation notes
+
+* No relation between `α` and `β` is assumed: the density `w θ - w (s - θ)` vanishes on the arc, so
+  its Cauchy integral over one period is holomorphic in `crossingDomain α β` in every case.
+* The two expansions of the Cauchy integral are `cauchy_density_of_norm_lt` and
+  `cauchy_density_of_one_lt_norm`.
+* The module also contains `HasSimplePole.analyticAt`, `HasSimplePole.not_eventually_const` and
+  `tendsto_ofReal_mul`, used by the later modules.
