@@ -168,6 +168,36 @@ lemma dist_le_crosscut {F F₀ : ℂ → ℂ} {ζ : ℂ} (hζ : ‖ζ‖ = 1) {�
   obtain ⟨t, ht, rfl⟩ := hy
   exact hclos (s, t) ⟨hs, ht⟩
 
+/-- A finite sum of translates of a square integrable function is square integrable. -/
+private lemma lintegral_sq_sum_translate_ne_top {ι : Type*} [Fintype ι] (ζ : ι → ℂ)
+    {W : ℂ → ℝ≥0∞} (hWm : Measurable W) (hW2 : ∫⁻ z, W z ^ 2 ≠ ∞) :
+    ∫⁻ u, (∑ j, W (ζ j + u)) ^ 2 ≠ ∞ := by
+  set N : ℝ≥0∞ := (Fintype.card ι : ℝ≥0∞)
+  have hle : ∀ u, (∑ j, W (ζ j + u)) ^ 2 ≤ N ^ 2 * ∑ j, W (ζ j + u) ^ 2 := by
+    intro u
+    set M := Finset.univ.sup fun j ↦ W (ζ j + u) with hM
+    have h1 : ∑ j, W (ζ j + u) ≤ N * M := by
+      have := Finset.sum_le_card_nsmul Finset.univ (fun j ↦ W (ζ j + u)) M
+        fun j hj ↦ Finset.le_sup (f := fun j ↦ W (ζ j + u)) hj
+      rwa [Finset.card_univ, nsmul_eq_mul] at this
+    have h2 : M ^ 2 ≤ ∑ j, W (ζ j + u) ^ 2 := by
+      rcases isEmpty_or_nonempty ι with h | h
+      · simp [hM]
+      obtain ⟨j, hj, hjM⟩ := Finset.exists_mem_eq_sup Finset.univ Finset.univ_nonempty
+        fun j ↦ W (ζ j + u)
+      rw [hM, hjM]
+      exact Finset.single_le_sum (f := fun j ↦ W (ζ j + u) ^ 2) (fun _ _ ↦ zero_le) hj
+    refine (pow_le_pow_left h1 2).trans ?_
+    rw [mul_pow]
+    exact mul_le_mul_right h2 _
+  refine ne_top_of_le_ne_top ?_ (lintegral_mono hle)
+  rw [lintegral_const_mul' _ _ (ENNReal.pow_ne_top (ENNReal.natCast_ne_top _)),
+    lintegral_finsetSum]
+  · refine ENNReal.mul_ne_top (ENNReal.pow_ne_top (ENNReal.natCast_ne_top _))
+      (ENNReal.sum_ne_top.2 fun j _ ↦ ?_)
+    rwa [lintegral_add_left_eq_self (fun z ↦ W z ^ 2)]
+  · exact fun j _ ↦ (hWm.comp (measurable_const_add _)).pow_const 2
+
 /-- There are arbitrarily small radii at which the total length of the images of the crosscuts
 centred at finitely many points of the circle is small. -/
 lemma exists_radius {ι : Type*} [Fintype ι] {ζ : ι → ℂ} (hζ : ∀ j, ‖ζ j‖ = 1) {G : ℂ → ℂ}
@@ -191,33 +221,8 @@ lemma exists_radius {ι : Type*} [Fintype ι] {ζ : ι → ℂ} (hζ : ∀ j, �
       · simp only [hW, indicator_of_notMem hz, zero_pow two_ne_zero]
     rw [this, lintegral_indicator hannm]
     exact hG
-  have hfin : ∫⁻ z, g z ^ 2 ≠ ∞ := by
-    set N : ℝ≥0∞ := (Fintype.card ι : ℝ≥0∞)
-    have hle : ∀ u, g u ^ 2 ≤ N ^ 2 * ∑ j, W (ζ j + u) ^ 2 := by
-      intro u
-      refine (pow_le_pow_left (indicator_le_self _ _ u) 2).trans ?_
-      set M := Finset.univ.sup fun j ↦ W (ζ j + u) with hM
-      have h1 : ∑ j, W (ζ j + u) ≤ N * M := by
-        have := Finset.sum_le_card_nsmul Finset.univ (fun j ↦ W (ζ j + u)) M
-          fun j hj ↦ Finset.le_sup (f := fun j ↦ W (ζ j + u)) hj
-        rwa [Finset.card_univ, nsmul_eq_mul] at this
-      have h2 : M ^ 2 ≤ ∑ j, W (ζ j + u) ^ 2 := by
-        rcases isEmpty_or_nonempty ι with h | h
-        · simp [hM]
-        obtain ⟨j, hj, hjM⟩ := Finset.exists_mem_eq_sup Finset.univ Finset.univ_nonempty
-          fun j ↦ W (ζ j + u)
-        rw [hM, hjM]
-        exact Finset.single_le_sum (f := fun j ↦ W (ζ j + u) ^ 2) (fun _ _ ↦ zero_le) hj
-      refine (pow_le_pow_left h1 2).trans ?_
-      rw [mul_pow]
-      exact mul_le_mul_right h2 _
-    refine ne_top_of_le_ne_top ?_ (lintegral_mono hle)
-    rw [lintegral_const_mul' _ _ (ENNReal.pow_ne_top (ENNReal.natCast_ne_top _)),
-      lintegral_finsetSum]
-    · refine ENNReal.mul_ne_top (ENNReal.pow_ne_top (ENNReal.natCast_ne_top _))
-        (ENNReal.sum_ne_top.2 fun j _ ↦ ?_)
-      rwa [lintegral_add_left_eq_self (fun z ↦ W z ^ 2)]
-    · exact fun j _ ↦ (hWm.comp (measurable_const_add _)).pow_const 2
+  have hfin : ∫⁻ z, g z ^ 2 ≠ ∞ := ne_top_of_le_ne_top (lintegral_sq_sum_translate_ne_top ζ hWm hW2)
+    (lintegral_mono fun u ↦ pow_le_pow_left (indicator_le_self _ _ u) 2)
   obtain ⟨ρ, hρ, hlt⟩ := TauCeti.exists_circleLIntegral_lt_of_lintegral_sq_ne_top hgm hfin 0 hδ
     (lt_min hR hρ₀)
   have hρ0 : 0 < ρ := hρ.1
