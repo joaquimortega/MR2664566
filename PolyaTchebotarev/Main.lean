@@ -12,6 +12,7 @@ public import PolyaTchebotarev.Applications.TestFunction
 public import PolyaTchebotarev.Extremal.Continuity
 public import PolyaTchebotarev.Extremal.Equation
 public import PolyaTchebotarev.Extremal.Trajectories
+public import PolyaTchebotarev.Final.Applications
 public import PolyaTchebotarev.Final.Systems
 public import PolyaTchebotarev.Final.Equations
 public import PolyaTchebotarev.Final.Goluzin
@@ -453,7 +454,8 @@ theorem tendsto_isExtremalMap {m : ℕ} (hm : 0 < m) {a : Fin m → ℂ} {ak : �
     (hfk : ∀ k, IsExtremalMap (range (ak k)) (fk k)) (hpos : ∃ r : ℝ, 0 < r ∧ deriv f 0 = r)
     (hposk : ∀ k, ∃ r : ℝ, 0 < r ∧ deriv (fk k) 0 = r) :
     TendstoLocallyUniformlyOn fk f atTop (ball 0 1) := by
-  sorry
+  exact tendstoLocallyUniformlyOn_of_isExtremalMap hm hlim hf hfk hpos hposk fun g hg ↦
+    (isExtremalMap_unique (finite_range a) ⟨a ⟨0, hm⟩, mem_range_self _⟩ hf hg).1
 
 /-! ## Section 5: applications -/
 
@@ -461,11 +463,13 @@ theorem tendsto_isExtremalMap {m : ℕ} (hm : 0 < m) {a : Fin m → ℂ} {ak : �
 `λ_D ≥ a / R_D²` for every simply connected domain `D`. (The proof gives `a = 1/16`.) -/
 theorem makai : ∃ a : ℝ≥0, 0 < a ∧ ∀ D : Set ℂ, IsOpen D → IsSimplyConnected D →
     a / inradius D ^ 2 ≤ dirichletEigenvalue D := by
-  sorry
+  refine ⟨1 / 16, by norm_num, fun D hD hs ↦ ?_⟩
+  rw [ENNReal.coe_div (by norm_num), ENNReal.coe_one, ENNReal.coe_ofNat]
+  exact dirichletEigenvalue_ge hD hs
 
 /-- The function `J₀` has a positive zero, and `besselZero` is the smallest one. -/
 theorem isLeast_besselZero : IsLeast {x : ℝ | 0 < x ∧ besselJZero x = 0} besselZero := by
-  sorry
+  exact isLeast_besselZero_aux
 
 /-- **Lemma 5.2 (Bañuelos, Carroll).** If `F z = ∑ a_n z^n` maps the unit disc conformally onto `D`
 then `λ_D ∑ |a_n|² δ_n ≤ j₀²`. The paper takes the infimum of `j₀² / ∑ |a_n|² δ_n` over all these
@@ -475,7 +479,7 @@ theorem dirichletEigenvalue_mul_le {D : Set ℂ} {F : ℂ → ℂ} (hF : Differe
     dirichletEigenvalue D *
         ∑' n : ℕ, ENNReal.ofReal (‖iteratedDeriv n F 0 / n.factorial‖ ^ 2 * besselDelta n) ≤
       ENNReal.ofReal (besselZero ^ 2) := by
-  sorry
+  exact dirichletEigenvalue_mul_tsum_le hF hbij
 
 /-- **Lemma 5.2**, as in the paper, with the infimum over all the conformal maps onto `D`. -/
 theorem dirichletEigenvalue_le {D : Set ℂ} :
@@ -498,27 +502,27 @@ theorem lintegral_exitTime {Ω : Type*} [MeasurableSpace Ω] {B : ℝ≥0 → Ω
     (hF : DifferentiableOn ℂ F (ball 0 1)) (hbij : BijOn F (ball 0 1) D) :
     ∫⁻ ω, exitTime B (F 0) D ω ∂P =
       2⁻¹ * ∑' n : ℕ, ‖iteratedDeriv (n + 1) F 0 / (n + 1).factorial‖ₑ ^ 2 := by
-  sorry
+  exact lintegral_exitTime_eq_tsum hB hF hbij
 
 /-- The expected lifetime in a disc; the largest value is `R² / 2`, at the center. -/
 theorem lintegral_exitTime_ball_eq {Ω : Type*} [MeasurableSpace Ω] {B : ℝ≥0 → Ω → ℂ}
     {P : Measure Ω} (hB : IsPlanarBrownianMotion B P) {R : ℝ} {z : ℂ} (hz : z ∈ ball (0 : ℂ) R) :
     ∫⁻ ω, exitTime B z (ball 0 R) ω ∂P = ENNReal.ofReal ((R ^ 2 - ‖z‖ ^ 2) / 2) := by
-  sorry
+  exact lintegral_exitTime_ball_eq_aux hB hz
 
 /-- **Inequality (5.2).** There is a universal constant `b` such that the expected lifetime of the
 Brownian motion in a simply connected domain `D` is at most `b R_D²`. -/
 theorem exists_lintegral_exitTime_le : ∃ b : ℝ≥0, ∀ {Ω : Type*} [MeasurableSpace Ω]
     {B : ℝ≥0 → Ω → ℂ} {P : Measure Ω}, IsPlanarBrownianMotion B P → ∀ D : Set ℂ, IsOpen D →
     IsSimplyConnected D → ⨆ z ∈ D, ∫⁻ ω, exitTime B z D ω ∂P ≤ b * inradius D ^ 2 := by
-  sorry
+  exact ⟨32, fun hB _ hD hs ↦ iSup_lintegral_exitTime_le hB hD hs⟩
 
 /-- **Inequality (5.3)**, with the bound `𝒰 ≥ 1/4` that follows from Koebe's theorem: the image of
 the disc by a conformal map `f` has inradius at least `𝒰 |f' 0|`. -/
 theorem blochLandau_mul_le : 1 / 4 ≤ blochLandau ∧ blochLandau ≠ ⊤ ∧
     ∀ f : ℂ → ℂ, DifferentiableOn ℂ f (ball 0 1) → InjOn f (ball 0 1) →
       blochLandau * ‖deriv f 0‖ₑ ≤ inradius (f '' ball 0 1) := by
-  sorry
+  exact one_div_four_le_blochLandau_and_mul_le
 
 /-- **Inequality (5.4)**: the density of the hyperbolic metric is at least `𝒰 / R_D`. -/
 theorem blochLandau_div_inradius_le {D : Set ℂ} {f : ℂ → ℂ}
