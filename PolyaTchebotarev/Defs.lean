@@ -124,7 +124,8 @@ structure IsExteriorMap (F : ℂ → ℂ) (c : ℂ) : Prop where
   hasSimplePole : HasSimplePole F c
   injOn : InjOn F (ball 0 1 \ {0})
 
-/-- The complement of the image of an exterior map. -/
+/-- The complement of the image of the punctured disc by `F`. It is used for exterior maps, with a
+pole at `0`. -/
 def omitted (F : ℂ → ℂ) : Set ℂ := (F '' (ball 0 1 \ {0}))ᶜ
 
 /-- `F` is an exterior map, continuous up to the circle, and it takes the same value at two points
@@ -175,7 +176,7 @@ def besselJZero (x : ℝ) : ℝ := ∑' k : ℕ, (-1) ^ k / (k.factorial : ℝ) 
 /-- The smallest positive zero of `J₀`. -/
 def besselZero : ℝ := sInf {x | 0 < x ∧ besselJZero x = 0}
 
-/-- The coefficients `δ_n` of Lemma 5.2. -/
+/-- The coefficients `δ_n` of Lemma 5.2, for `n ≥ 1`; `δ_0 = 0`. -/
 def besselDelta (n : ℕ) : ℝ :=
   n ^ 2 * (∫ r in (0 : ℝ)..1, besselJZero (besselZero * r) ^ 2 * r ^ (2 * n - 1)) /
     ∫ r in (0 : ℝ)..1, besselJZero (besselZero * r) ^ 2 * r
