@@ -10,8 +10,14 @@ public import PolyaTchebotarev.Extremal.Goluzin
 /-!
 # Continuity up to the circle
 
-A solution of the differential equation of Goluzin is Lipschitz away from the zeros of `P`, so it
-extends continuously to the circle.
+A solution `F` of Goluzin's differential equation extends continuously to the punctured closed
+disc, and the circle is mapped onto the omitted set (used in Theorem 1.2 of J. Ortega-Cerdà and
+B. Pridhnani, *The Pólya–Tchebotaröv problem*).
+
+Away from the preimages of the zeros of `P` the derivative `F'` is bounded near the circle. A
+projection argument, applied to the real and imaginary parts of `F` on a segment `[z, z']`, gives
+`‖F z' - F z‖ ≤ 4 η #roots + 2 C ‖z' - z‖`. Hence `F` has a limit at each point of the circle (by
+the Cauchy criterion), and `extendFrom` gives the extension.
 
 See `blueprint/M12_BoundaryExtension.md`.
 -/
@@ -30,7 +36,6 @@ private lemma abs_sub_le_of_deriv_le_of_windows {u u' : ℝ → ℝ} {S : Set �
     (hS01 : S ⊆ Ioo 0 1) (hder : ∀ t ∈ S, HasDerivAt u (u' t) t) (hbound : ∀ t ∈ S, |u' t| ≤ L)
     (hout : ∀ t ∈ Ioo (0 : ℝ) 1, t ∉ S → ∃ s ∈ T, |u t - s| ≤ η) :
     |u 1 - u 0| ≤ 2 * η * Multiset.card T + L := by
-  classical
   have hcover : uIcc (u 0) (u 1) ⊆
       u '' S ∪ (⋃ s ∈ T.toFinset, Icc (s - η) (s + η)) ∪ {u 0, u 1} := by
     intro y hy
@@ -143,6 +148,7 @@ namespace IsGoluzinMap
 
 variable {E : Finset ℂ} {P : ℂ[X]} {F G : ℂ → ℂ} {c : ℂ}
 
+/-- Goluzin's differential equation only depends on the values of `F` on the punctured disc. -/
 theorem congr (h : IsGoluzinMap E P F c) (hG : EqOn G F (ball 0 1 \ {0})) :
     IsGoluzinMap E P G c := by
   have homit : omitted G = omitted F := by rw [omitted, omitted, hG.image_eq]
@@ -197,21 +203,12 @@ private lemma exists_norm_deriv_le (h : IsGoluzinMap E P F c) {η : ℝ} (hη : 
     norm_num at h1
   have hz : z ∈ ball (0 : ℂ) 1 \ {0} := ⟨mem_ball_zero_iff.2 h2, by simpa using hz0⟩
   have hP : η ^ l ≤ ‖P.eval (F z)‖ := by
-    have heq : P.eval (F z) = (P.roots.map fun b ↦ F z - b).prod := by
-      conv_lhs => rw [(IsAlgClosed.splits P).eq_prod_roots_of_monic h.monic]
-      rw [Polynomial.eval_multiset_prod, Multiset.map_map]
-      simp
-    have key : ∀ s : Multiset ℂ, (∀ b ∈ s, η < ‖F z - b‖) →
-        η ^ Multiset.card s ≤ ‖(s.map fun b ↦ F z - b).prod‖ := by
-      intro s
-      induction s using Multiset.induction with
-      | empty => simp
-      | cons a s ih =>
-        intro hs
-        rw [Multiset.map_cons, Multiset.prod_cons, Multiset.card_cons, pow_succ', norm_mul]
-        exact mul_le_mul (hs a (Multiset.mem_cons_self _ _)).le
-          (ih fun b hb ↦ hs b (Multiset.mem_cons_of_mem hb)) (by positivity) (norm_nonneg _)
-    exact heq ▸ key _ hb
+    rw [(IsAlgClosed.splits P).eval_eq_prod_roots_of_monic h.monic]
+    change _ ≤ normHom (P.roots.map fun b ↦ F z - b).prod
+    rw [map_multiset_prod, Multiset.map_map]
+    have := Multiset.prod_map_le_prod_map₀ (s := P.roots) (fun _ ↦ η) (fun b ↦ ‖F z - b‖)
+      (fun _ _ ↦ hη.le) fun b hb' ↦ (hb b hb').le
+    simpa using this
   have hAz : ‖∏ a ∈ E, (F z - a)‖ ≤ A := by
     rw [norm_prod]
     refine Finset.prod_le_prod₀ (fun a _ ↦ norm_nonneg _) fun a _ ↦ ?_
@@ -224,10 +221,67 @@ private lemma exists_norm_deriv_le (h : IsGoluzinMap E P F c) {η : ℝ} (hη : 
   rw [le_div_iff₀ (pow_pos hη l)]
   linarith
 
+/-- `F` has a limit at each point of the circle, from inside the punctured disc. -/
+private lemma exists_tendsto_of_norm_eq_one (h : IsGoluzinMap E P F c) {x : ℂ}
+    (hcl : x ∈ closure (ball (0 : ℂ) 1 \ {0})) (hx1 : ‖x‖ = 1) :
+    ∃ y, Tendsto F (𝓝[ball (0 : ℂ) 1 \ {0}] x) (𝓝 y) := by
+  set A := ball (0 : ℂ) 1 \ {0}
+  have hAopen : IsOpen A := isOpen_ball.sdiff isClosed_singleton
+  have : NeBot (𝓝[A] x) := mem_closure_iff_nhdsWithin_neBot.1 hcl
+  refine CompleteSpace.complete (Metric.cauchy_iff.2 ⟨map_neBot, fun ε hε ↦ ?_⟩)
+  set l := Multiset.card P.roots
+  set η := ε / (8 * (l + 1))
+  have hη : 0 < η := by positivity
+  obtain ⟨C, hC0, hC⟩ := h.exists_norm_deriv_le hη
+  set κ := min (1 / 16) (ε / (4 * (C + 1)))
+  have hκ : 0 < κ := lt_min (by norm_num) (by positivity)
+  refine ⟨F '' (A ∩ ball x (κ / 2)), image_mem_map (inter_mem self_mem_nhdsWithin
+    (mem_nhdsWithin_of_mem_nhds (ball_mem_nhds x (half_pos hκ)))), ?_⟩
+  rintro _ ⟨z, hz, rfl⟩ _ ⟨z', hz', rfl⟩
+  have hzz : ‖z' - z‖ < κ := by
+    rw [← dist_eq_norm]
+    have h1 := mem_ball.1 hz.2
+    have h2 := mem_ball.1 hz'.2
+    linarith [dist_triangle_right z' z x]
+  have hκ16 : κ ≤ 1 / 16 := min_le_left _ _
+  have hlow : ∀ w ∈ segment ℝ z z', 1 / 4 < ‖w‖ ∧ ‖w‖ < 1 := by
+    intro w hw
+    refine ⟨?_, mem_ball_zero_iff.1 ((convex_ball _ _).segment_subset hz.1.1 hz'.1.1 hw)⟩
+    have hwz : ‖w - z‖ ≤ κ := by
+      have := (convex_closedBall z ‖z' - z‖).segment_subset
+        (mem_closedBall_self (norm_nonneg _)) (by rw [mem_closedBall, dist_eq_norm]) hw
+      rw [mem_closedBall, dist_eq_norm] at this
+      exact this.trans hzz.le
+    have hzx : ‖x - z‖ ≤ κ / 2 := by
+      rw [← dist_eq_norm, dist_comm]
+      exact (mem_ball.1 hz.2).le
+    linarith [norm_sub_norm_le x z, norm_sub_norm_le z w, norm_sub_rev w z]
+  have hseg : segment ℝ z z' ⊆ A := by
+    intro w hw
+    refine ⟨mem_ball_zero_iff.2 (hlow w hw).2, fun h0 ↦ ?_⟩
+    rw [mem_singleton_iff] at h0
+    have := (hlow w hw).1
+    norm_num [h0] at this
+  have hest := norm_sub_le_of_deriv_le_of_discs hAopen h.toIsExteriorMap.differentiableOn
+    P.roots hη.le hC0 hseg fun w hw hb ↦ hC w (hlow w hw).1 (hlow w hw).2 hb
+  rw [dist_comm, dist_eq_norm]
+  have h1 : 4 * η * l ≤ ε / 2 := by
+    have h8 : η * (8 * (l + 1)) = ε := div_mul_cancel₀ _ (by positivity)
+    nlinarith
+  have h2 : 2 * (C * ‖z' - z‖) < ε / 2 := by
+    have h3 : ‖z' - z‖ * (4 * (C + 1)) < ε :=
+      (lt_div_iff₀ (by positivity)).1 (hzz.trans_le (min_le_right _ _))
+    rcases eq_or_lt_of_le (norm_nonneg (z' - z)) with h0 | h0
+    · rw [← h0]
+      linarith
+    · nlinarith
+  linarith
+
+/-- A solution of Goluzin's differential equation extends continuously to the punctured closed
+disc. -/
 theorem exists_continuousOn (h : IsGoluzinMap E P F c) :
     ∃ G, EqOn G F (ball 0 1 \ {0}) ∧ ContinuousOn G (closedBall 0 1 \ {0}) := by
   set A := ball (0 : ℂ) 1 \ {0}
-  have hAopen : IsOpen A := isOpen_ball.sdiff isClosed_singleton
   have hFc : ContinuousOn F A := h.toIsExteriorMap.differentiableOn.continuousOn
   have hsub : closedBall (0 : ℂ) 1 \ {0} ⊆ closure A := by
     intro x hx
@@ -241,70 +295,15 @@ theorem exists_continuousOn (h : IsGoluzinMap E P F c) :
     rcases eq_or_lt_of_le (mem_closedBall_zero_iff.1 hx.1) with hx1 | hx1
     swap
     · exact ⟨F x, hFc x ⟨mem_ball_zero_iff.2 hx1, hx.2⟩⟩
-    have : NeBot (𝓝[A] x) := mem_closure_iff_nhdsWithin_neBot.1 (hsub hx)
-    refine CompleteSpace.complete (Metric.cauchy_iff.2 ⟨map_neBot, fun ε hε ↦ ?_⟩)
-    set l := Multiset.card P.roots
-    set η := ε / (8 * (l + 1))
-    have hη : 0 < η := by positivity
-    obtain ⟨C, hC0, hC⟩ := h.exists_norm_deriv_le hη
-    set κ := min (1 / 16) (ε / (4 * (C + 1)))
-    have hκ : 0 < κ := lt_min (by norm_num) (by positivity)
-    refine ⟨F '' (A ∩ ball x (κ / 2)), image_mem_map (inter_mem self_mem_nhdsWithin
-      (mem_nhdsWithin_of_mem_nhds (ball_mem_nhds x (half_pos hκ)))), ?_⟩
-    rintro _ ⟨z, hz, rfl⟩ _ ⟨z', hz', rfl⟩
-    have hzz : ‖z' - z‖ < κ := by
-      rw [← dist_eq_norm]
-      have h1 := mem_ball.1 hz.2
-      have h2 := mem_ball.1 hz'.2
-      linarith [dist_triangle_right z' z x]
-    have hκ16 : κ ≤ 1 / 16 := min_le_left _ _
-    have hlow : ∀ w ∈ segment ℝ z z', 1 / 4 < ‖w‖ ∧ ‖w‖ < 1 := by
-      intro w hw
-      refine ⟨?_, mem_ball_zero_iff.1 ((convex_ball _ _).segment_subset hz.1.1 hz'.1.1 hw)⟩
-      have hwz : ‖w - z‖ ≤ κ := by
-        have := (convex_closedBall z ‖z' - z‖).segment_subset
-          (mem_closedBall_self (norm_nonneg _)) (by rw [mem_closedBall, dist_eq_norm]) hw
-        rw [mem_closedBall, dist_eq_norm] at this
-        exact this.trans hzz.le
-      have hzx : ‖x - z‖ ≤ κ / 2 := by
-        rw [← dist_eq_norm, dist_comm]
-        exact (mem_ball.1 hz.2).le
-      linarith [norm_sub_norm_le x z, norm_sub_norm_le z w, norm_sub_rev w z]
-    have hseg : segment ℝ z z' ⊆ A := by
-      intro w hw
-      refine ⟨mem_ball_zero_iff.2 (hlow w hw).2, fun h0 ↦ ?_⟩
-      rw [mem_singleton_iff] at h0
-      have := (hlow w hw).1
-      norm_num [h0] at this
-    have hest := norm_sub_le_of_deriv_le_of_discs hAopen h.toIsExteriorMap.differentiableOn
-      P.roots hη.le hC0 hseg fun w hw hb ↦ hC w (hlow w hw).1 (hlow w hw).2 hb
-    rw [dist_comm, dist_eq_norm]
-    have h1 : 4 * η * l ≤ ε / 2 := by
-      have h8 : η * (8 * (l + 1)) = ε := div_mul_cancel₀ _ (by positivity)
-      nlinarith
-    have h2 : 2 * (C * ‖z' - z‖) < ε / 2 := by
-      have h3 : ‖z' - z‖ * (4 * (C + 1)) < ε :=
-        (lt_div_iff₀ (by positivity)).1 (hzz.trans_le (min_le_right _ _))
-      rcases eq_or_lt_of_le (norm_nonneg (z' - z)) with h0 | h0
-      · rw [← h0]
-        linarith
-      · nlinarith
-    linarith
+    exact h.exists_tendsto_of_norm_eq_one (hsub hx) hx1
   exact ⟨extendFrom A F, extendFrom_extends hFc, continuousOn_extendFrom hsub hlim⟩
 
+/-- A solution of Goluzin's differential equation which is continuous up to the circle maps the
+circle onto the omitted set. -/
 theorem image_sphere (h : IsGoluzinMap E P F c)
     (hcont : ContinuousOn F (closedBall 0 1 \ {0})) : F '' sphere 0 1 = omitted F :=
   h.toIsExteriorMap.image_sphere hcont h.interior_eq
 
 end IsGoluzinMap
 
-
 end PolyaTchebotarev
-
-/-!
-## Implementation notes
-
-The proof follows `blueprint/M12_BoundaryExtension.md`. The projection argument is applied to the
-two real coordinates of `F` on the segment `[z, z']`; only the limit of `F` at each point of the
-circle is proved (by the Cauchy criterion), and `extendFrom` gives the extension.
--/
