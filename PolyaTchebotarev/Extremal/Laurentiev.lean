@@ -12,11 +12,18 @@ public import PolyaTchebotarev.Extremal.LengthArea
 # Laurentiev's theorem
 
 The extremal continua are exactly the omitted sets of the exterior weldings whose leaves are sent to
-the given points, and they are unique.
+the given points (`IsExtremalContinuum.exists_isExteriorWelding`,
+`IsExteriorWelding.isExtremalContinuum`), and they are unique (`IsExtremalContinuum.unique`).
+The existence of the welding uses the extraction of a partition from the exterior map of an extremal
+continuum; extremality and uniqueness use the comparison of areas. This is Laurentiev's theorem as
+used in the paper of Ortega-Cerdà and Pridhnani.
+
+The file also passes between the welding maps of the disc and the exterior weldings, and shows that
+the image of the circle by a welding map is its boundary and is made of analytic arcs.
 
 See `blueprint/M18_Laurentiev.md`.
 
-## Implementation notes
+## Conventions of the proofs
 
 * In `IsWelding.exists_isExteriorWelding` the exterior welding is `z ↦ (fb z)⁻¹` on the whole
   closed disc, with `∞⁻¹ = 0`.
@@ -24,13 +31,29 @@ See `blueprint/M18_Laurentiev.md`.
 -/
 
 open Complex Metric Set Filter MeasureTheory
-open scoped Real Topology ENNReal NNReal Polynomial
+open scoped Real Topology ENNReal NNReal Polynomial Pointwise
 
 @[expose] public noncomputable section
 
 namespace PolyaTchebotarev
 
-/-- The structure of an extremal continuum. -/
+/-- The capacity of a nonempty set is at most `M ^ (1 / deg p)` if `p` is monic, not constant,
+and `‖p‖ ≤ M` on the set. -/
+lemma logCapacity_le_of_norm_eval_le {L : Set ℂ} (hL : L.Nonempty) {p : ℂ[X]} (hp : p.Monic)
+    (hdeg : 0 < p.natDegree) {M : ℝ} (hM : ∀ z ∈ L, ‖p.eval z‖ ≤ M) :
+    logCapacity L ≤ M ^ (1 / (p.natDegree : ℝ)) := by
+  have hpos : ∀ q : ℂ[X], 0 ≤ sSup ((fun z ↦ ‖q.eval z‖) '' L) := fun q ↦
+    Real.sSup_nonneg (by rintro _ ⟨z, -, rfl⟩; exact norm_nonneg _)
+  have hbdd : BddBelow (range fun q : {p : ℂ[X] // p.Monic ∧ 0 < p.natDegree} ↦
+      (sSup ((fun z ↦ ‖q.val.eval z‖) '' L)) ^ (1 / (q.val.natDegree : ℝ))) :=
+    ⟨0, by
+      rintro _ ⟨q, rfl⟩
+      exact Real.rpow_nonneg (hpos _) _⟩
+  refine (ciInf_le hbdd ⟨p, hp, hdeg⟩).trans (Real.rpow_le_rpow (hpos p) ?_ (by positivity))
+  exact csSup_le (hL.image _) (by rintro _ ⟨z, hz, rfl⟩; exact hM z hz)
+
+/-- **The structure of an extremal continuum.** It is the omitted set of its exterior map, which is
+an exterior welding with the points of `E` at nodes and all leaves sent to `E`. -/
 theorem IsExtremalContinuum.exists_isExteriorWelding {E K : Set ℂ} (hE : E.Finite)
     (hn : E.Nontrivial) (hK : IsExtremalContinuum E K) {F : ℂ → ℂ} {c : ℂ} (hF : IsExteriorMap F c)
     (hFK : omitted F = TauCeti.filledHull K) :
@@ -104,23 +127,11 @@ theorem IsExteriorWelding.isExtremalContinuum {n : ℕ} {P : NestedPartition n} 
     have hFL : F '' P.leafPoints ⊆ L := fun w hw ↦
       hsing (hleafK hw) ha ▸ left_mem_segment _ _ _
     refine (key L hLc hLn hFL).trans ?_
-    have hdeg : (Polynomial.X - Polynomial.C a).natDegree = 1 := Polynomial.natDegree_X_sub_C a
-    have hbdd : BddBelow (range fun p : {p : ℂ[X] // p.Monic ∧ 0 < p.natDegree} ↦
-        (sSup ((fun z ↦ ‖p.val.eval z‖) '' L)) ^ (1 / (p.val.natDegree : ℝ))) := by
-      refine ⟨0, ?_⟩
-      rintro _ ⟨p, rfl⟩
-      refine Real.rpow_nonneg (Real.sSup_nonneg ?_) _
-      rintro _ ⟨z, -, rfl⟩
-      exact norm_nonneg _
-    refine (ciInf_le hbdd ⟨_, Polynomial.monic_X_sub_C a, by rw [hdeg]; exact one_pos⟩).trans ?_
-    simp only [hdeg, Nat.cast_one, div_one, Real.rpow_one, Polynomial.eval_sub,
-      Polynomial.eval_X, Polynomial.eval_C]
-    refine csSup_le (hLn.nonempty.image _) ?_
-    rintro _ ⟨z, hz, rfl⟩
-    rw [hL] at hz
-    have := (convex_closedBall a ε).segment_subset (mem_closedBall_self hε.le)
-      (show a + (ε : ℂ) ∈ closedBall a ε by simp [abs_of_pos hε]) hz
-    rwa [mem_closedBall, dist_eq_norm] at this
+    have hsub : L ⊆ closedBall a ε := (convex_closedBall a ε).segment_subset
+      (mem_closedBall_self hε.le) (show a + (ε : ℂ) ∈ closedBall a ε by simp [abs_of_pos hε])
+    have := logCapacity_le_of_norm_eval_le hLn.nonempty (Polynomial.monic_X_sub_C a)
+      (by simp) (M := ε) fun z hz ↦ by simpa [dist_eq_norm] using mem_closedBall.1 (hsub hz)
+    simpa using this
   have h0 : ‖c‖ ≤ 0 := le_of_forall_gt_imp_ge_of_dense hle
   exact absurd (norm_le_zero_iff.1 h0) h.hasSimplePole.1
 
@@ -153,25 +164,27 @@ theorem IsExtremalContinuum.unique {E K L : Set ℂ} (hE : E.Finite) (hne : E.No
     rintro _ ⟨ζ, hζ, rfl⟩
     exact hLO ▸ hL.subset (hleaf ζ hζ)
   obtain ⟨u, hu, hGF⟩ := hF'.exists_rotation_of_norm_eq hG hsub heq
-  have hu0 : u ≠ 0 := by
-    rintro rfl
-    simp at hu
-  have hmap : ∀ v : ℂ, ‖v‖ = 1 → ∀ z ∈ ball (0 : ℂ) 1 \ {0}, v * z ∈ ball (0 : ℂ) 1 \ {0} := by
-    intro v hv z hz
-    have hv0 : v ≠ 0 := by
-      rintro rfl
-      simp at hv
-    refine ⟨?_, mul_ne_zero hv0 hz.2⟩
-    rw [mem_ball_zero_iff, norm_mul, hv, one_mul]
-    exact mem_ball_zero_iff.1 hz.1
+  have hu0 : u ≠ 0 := norm_ne_zero_iff.1 (hu.symm ▸ one_ne_zero)
+  have hrot : (u * ·) '' (ball (0 : ℂ) 1 \ {0}) = ball 0 1 \ {0} := by
+    change u • (ball (0 : ℂ) 1 \ {0}) = _
+    rw [smul_set_sdiff₀ hu0, _root_.smul_ball hu0, smul_set_singleton]
+    simp [hu]
   have himg : G '' (ball 0 1 \ {0}) = F '' (ball 0 1 \ {0}) := by
-    refine Subset.antisymm ?_ ?_
-    · rintro _ ⟨z, hz, rfl⟩
-      exact ⟨u * z, hmap u hu z hz, by rw [hGF z hz, hF'F (hmap u hu z hz)]⟩
-    · rintro _ ⟨z, hz, rfl⟩
-      have h1 := hmap u⁻¹ (by rw [norm_inv, hu, inv_one]) z hz
-      exact ⟨u⁻¹ * z, h1, by rw [hGF _ h1, mul_inv_cancel_left₀ hu0, hF'F hz]⟩
+    conv_rhs => rw [← hrot, image_image]
+    exact image_congr fun z hz ↦ (hGF z hz).trans (hF'F (hrot ▸ mem_image_of_mem _ hz))
   rw [hKO, hLO, omitted, omitted, himg]
+
+/-- A univalent function on the unit disc maps open subsets of the disc to open sets. -/
+private lemma isOpen_image_of_injOn_ball {f : ℂ → ℂ} (hf : DifferentiableOn ℂ f (ball 0 1))
+    (hinj : InjOn f (ball 0 1)) {s : Set ℂ} (hs : IsOpen s) (hsub : s ⊆ ball 0 1) :
+    IsOpen (f '' s) := by
+  rcases (hf.analyticOnNhd isOpen_ball).is_constant_or_isOpen (convex_ball _ _).isPreconnected
+    with ⟨w, hw⟩ | h1
+  · have h2 : (1 / 2 : ℂ) ∈ ball (0 : ℂ) 1 := mem_ball_zero_iff.2 (by norm_num)
+    have h00 : (0 : ℂ) ∈ ball (0 : ℂ) 1 := mem_ball_self one_pos
+    have h3 := hinj h2 h00 ((hw _ h2).trans (hw 0 h00).symm)
+    norm_num at h3
+  · exact h1 _ hsub hs
 
 /-- A welding map with `f 0 = 0` has no zero on the closed disc without the origin. -/
 private lemma IsWelding.fb_ne_zero {n : ℕ} {P : NestedPartition n} {f : ℂ → ℂ}
@@ -186,13 +199,8 @@ private lemma IsWelding.fb_ne_zero {n : ℕ} {P : NestedPartition n} {f : ℂ �
   set r := (1 / 2 : ℝ) with hr
   have hsub : ball (0 : ℂ) r ⊆ ball 0 1 := ball_subset_ball (by norm_num [hr])
   -- the image of a small disc is a neighbourhood of `0`
-  have hopen : IsOpen (f '' ball 0 r) := by
-    rcases (h.differentiableOn.analyticOnNhd isOpen_ball).is_constant_or_isOpen
-      (convex_ball _ _).isPreconnected with ⟨w, hw⟩ | h1
-    · have h2 : (1 / 2 : ℂ) ∈ ball (0 : ℂ) 1 := mem_ball_zero_iff.2 (by norm_num)
-      have h3 := h.injOn h2 h00 ((hw _ h2).trans (hw 0 h00).symm)
-      norm_num at h3
-    · exact h1 _ hsub isOpen_ball
+  have hopen : IsOpen (f '' ball 0 r) :=
+    isOpen_image_of_injOn_ball h.differentiableOn h.injOn isOpen_ball hsub
   have hW : ((↑) : ℂ → OnePoint ℂ) '' (f '' ball 0 r) ∈ 𝓝 (fb ζ) := by
     rw [he]
     exact (OnePoint.isOpen_image_coe.2 hopen).mem_nhds
@@ -272,6 +280,25 @@ theorem IsWelding.exists_isExteriorWelding {n : ℕ} {P : NestedPartition n} {f 
         inv_inj, true_and]
       exact fun w ↦ ⟨fun hw ↦ ⟨hw ▸ hv, hw⟩, fun hw ↦ hw.2⟩
 
+/-- The inversion, as a map from the plane to the Riemann sphere, is continuous. -/
+private lemma continuous_inv_onePoint : Continuous fun w : ℂ ↦
+    if w = 0 then OnePoint.infty else ((w⁻¹ : ℂ) : OnePoint ℂ) := by
+  refine continuous_iff_continuousAt.2 fun w ↦ ?_
+  rcases eq_or_ne w 0 with rfl | hw
+  · rw [← continuousWithinAt_compl_self, ContinuousWithinAt, ite_eq_left rfl]
+    have h1 : Tendsto (fun w : ℂ ↦ (w : OnePoint ℂ)) (Bornology.cobounded ℂ)
+        (𝓝 OnePoint.infty) := by
+      rw [Metric.cobounded_eq_cocompact, ← coclosedCompact_eq_cocompact]
+      exact OnePoint.tendsto_coe_infty
+    refine (h1.comp tendsto_inv₀_nhdsNE_zero).congr' ?_
+    filter_upwards [self_mem_nhdsWithin] with w hw
+    exact (ite_eq_right hw).symm
+  · have h1 : ContinuousAt (fun w : ℂ ↦ ((w⁻¹ : ℂ) : OnePoint ℂ)) w :=
+      OnePoint.continuous_coe.continuousAt.comp (continuousAt_inv₀ hw)
+    refine h1.congr ?_
+    filter_upwards [isOpen_compl_singleton.mem_nhds hw] with y hy
+    exact (ite_eq_right hy).symm
+
 /-- From an exterior welding `F` to the welding map `1 / (F - b)`, `b` in the omitted set. -/
 theorem IsExteriorWelding.exists_isWelding {n : ℕ} {P : NestedPartition n} {F : ℂ → ℂ} {c : ℂ}
     (h : IsExteriorWelding P F c) {b : ℂ} (hb : b ∈ omitted F) :
@@ -292,26 +319,7 @@ theorem IsExteriorWelding.exists_isWelding {n : ℕ} {P : NestedPartition n} {F 
   set g : ℂ → OnePoint ℂ := fun w ↦ if w = 0 then OnePoint.infty else ((w⁻¹ : ℂ) : OnePoint ℂ)
     with hg
   set fb : ℂ → OnePoint ℂ := fun z ↦ if z = 0 then ((0 : ℂ) : OnePoint ℂ) else g (F z - b) with hfb
-  have hgc : Continuous g := by
-    refine continuous_iff_continuousAt.2 fun w ↦ ?_
-    rcases eq_or_ne w 0 with rfl | hw
-    · rw [← continuousWithinAt_compl_self, ContinuousWithinAt]
-      have h1 : Tendsto (fun w : ℂ ↦ ((w⁻¹ : ℂ) : OnePoint ℂ)) (𝓝[≠] 0) (𝓝 OnePoint.infty) := by
-        have h2 : Tendsto (fun w : ℂ ↦ (w : OnePoint ℂ)) (Bornology.cobounded ℂ)
-            (𝓝 OnePoint.infty) := by
-          rw [Metric.cobounded_eq_cocompact, ← coclosedCompact_eq_cocompact]
-          exact OnePoint.tendsto_coe_infty
-        exact h2.comp tendsto_inv₀_nhdsNE_zero
-      have h3 : g 0 = OnePoint.infty := ite_eq_left rfl
-      rw [h3]
-      refine h1.congr' ?_
-      filter_upwards [self_mem_nhdsWithin] with w hw
-      exact (ite_eq_right hw).symm
-    · have h1 : ContinuousAt (fun w : ℂ ↦ ((w⁻¹ : ℂ) : OnePoint ℂ)) w :=
-        OnePoint.continuous_coe.continuousAt.comp (continuousAt_inv₀ hw)
-      refine h1.congr ?_
-      filter_upwards [isOpen_compl_singleton.mem_nhds hw] with y hy
-      exact (ite_eq_right hy).symm
+  have hgc : Continuous g := continuous_inv_onePoint
   have heq : ∀ z ∈ ball (0 : ℂ) 1, fb z = (f z : OnePoint ℂ) := by
     intro z hz
     by_cases hz0 : z = 0
@@ -436,14 +444,8 @@ theorem IsWelding.compl_image {n : ℕ} {P : NestedPartition n} {f : ℂ → ℂ
         rw [← hg.image_sphere]
         exact mem_image_of_mem F hζ
       exact h3 ⟨z, ⟨hz, hz0⟩, by rw [h2, hFf z ⟨hz, hz0⟩]⟩
-  have hopen : IsOpen (f '' ball 0 1) := by
-    rcases (h.differentiableOn.analyticOnNhd isOpen_ball).is_constant_or_isOpen
-      (convex_ball _ _).isPreconnected with ⟨w, hw⟩ | h1
-    · have h2 : (1 / 2 : ℂ) ∈ ball (0 : ℂ) 1 := mem_ball_zero_iff.2 (by norm_num)
-      have h3 := h.injOn h2 (mem_ball_self one_pos) ((hw _ h2).trans (hw 0
-        (mem_ball_self one_pos)).symm)
-      norm_num at h3
-    · exact h1 _ subset_rfl isOpen_ball
+  have hopen : IsOpen (f '' ball 0 1) :=
+    isOpen_image_of_injOn_ball h.differentiableOn h.injOn isOpen_ball subset_rfl
   have hint : interior (f '' ball 0 1)ᶜ = ∅ := by
     rw [eq_empty_iff_forall_notMem]
     intro w hw
