@@ -10,20 +10,19 @@ public import PolyaTchebotarev.Welding.Partition
 /-!
 # The linear problem of the welding
 
-The boundary values `w` of the exterior map: a function on the circle with Fourier series `e^{-iθ} +
-∑_{m ≥ 0} a_m e^{imθ}`, `∑ m |a_m|² < ∞`, which is even with respect to `τ`. It is found with the
-orthogonal projection in a Hilbert space. This replaces the quasiconformal maps of the paper.
+For every nested partition `P` there is a function `w` on the circle with Fourier series
+`e^{-iθ} + ∑_{m ≥ 0} a_m e^{imθ}`, `∑ m |a_m|² < ∞`, which is even with respect to the involution
+`τ` of `P` (`exists_boundary_function`). These are the boundary values of the exterior map of
+Theorem 2.3 of the paper. The paper obtains them from quasiconformal weldings (Lemmas 3.1 and 3.2);
+here they come from an orthogonal projection in `ℓ²(ℤ)`.
+
+The involution is first defined on the line, as `tauLine`, where it preserves Lebesgue measure, and
+then transported to the circle `ℝ / 2πℤ`. With `T a = ∑_{k ≠ 0} |k|^{-1/2} a_k e_k` and `J` the
+multiplication by the sign of `k`, the space `N` consists of the `a` with `a_0 = 0` such that `T a`
+is even, and the key lemma states that a sequence with `a_0 = 0` orthogonal to `J N` belongs to `N`.
+The relation `v̂_k = i k Φ̂_k` between a function and its primitive is obtained by Fubini's theorem.
 
 See `blueprint/M02_Hilbert.md`.
-
-## Implementation notes
-
-The blueprint is followed. The involution `τ` is first defined on the line, as `tauLine`, where it
-preserves Lebesgue measure, and then transported to the circle `ℝ / 2πℤ`. The relation
-`v̂_k = i k Φ̂_k` between a function and its primitive is obtained by Fubini's theorem.
-
-NOTEBOOK: Lemmas 3.1 and 3.2 of the paper (quasiconformal welding) are not used; Lemma 3.1 is not
-correct as stated, and Lemma 3.2 asks for more normalizations than can be imposed together.
 -/
 
 open Complex Metric Set Filter MeasureTheory
@@ -296,6 +295,10 @@ private lemma norm_sign_le (k : ℤ) : ‖(k.sign : ℂ)‖ ≤ 1 := by
   · simp [h]
   · simp [Int.sign_eq_one_of_pos h]
 
+private lemma weight_mul_sqrt {k : ℤ} (hk : k ≠ 0) : weight k * (√|(k : ℝ)| : ℝ) = 1 := by
+  rw [weight, ← ofReal_mul, inv_mul_cancel₀, ofReal_one]
+  exact (Real.sqrt_pos.2 (abs_pos.2 (Int.cast_ne_zero.2 hk))).ne'
+
 /-- The operator `T` of the blueprint: `a ↦ ∑_{k ≠ 0} |k|^{-1/2} a_k e_k`. -/
 private def synth : Seq →L[ℂ] Circ :=
   (AddCircle.fourierBasis (T := 2 * π)).repr.symm.toContinuousLinearEquiv.toContinuousLinearMap.comp
@@ -369,56 +372,28 @@ private lemma isClosed_signSpace {n : ℕ} (P : NestedPartition n) :
 
 /-! ### The key lemma -/
 
-/-- The primitive of a function which is odd with respect to `τ` is an even continuous function
-`Φ` on the circle, and `v̂_k = i k Φ̂_k`. -/
-private lemma exists_even_primitive {n : ℕ} (P : NestedPartition n) {V : AddCircle (2 * π) → ℂ}
-    (hV : MemLp V 2 AddCircle.haarAddCircle) (hodd : ∀ x, V (P.tau x) = -V x) :
-    ∃ Φ : C(AddCircle (2 * π), ℂ), (∀ x, Φ (P.tau x) = Φ x) ∧
-      ∀ k : ℤ, AddCircle.fourierCoeff V k = I * k * AddCircle.fourierCoeff Φ k := by
-  set α := P.cut 0
-  have hπ := Real.two_pi_pos
-  have hle : α ≤ α + 2 * π := by linarith
+/-- A function of `L²` of the circle is integrable along every turn. -/
+private lemma integrableOn_coe_turn {V : AddCircle (2 * π) → ℂ}
+    (hV : MemLp V 2 AddCircle.haarAddCircle) (α : ℝ) :
+    IntegrableOn (fun θ : ℝ ↦ V θ) (Ioc α (α + 2 * π)) := by
+  have h1 : Integrable V volume := by
+    rw [AddCircle.volume_eq_smul_haarAddCircle]
+    exact (hV.integrable one_le_two).smul_measure ENNReal.ofReal_ne_top
+  exact (AddCircle.measurePreserving_mk (2 * π) α).integrable_comp_of_integrable h1
+
+/-- If `Φ` is a primitive on the circle of a function `V` with mean zero, then
+`V̂_k = i k Φ̂_k`. -/
+private lemma fourierCoeff_eq_of_primitive {V : AddCircle (2 * π) → ℂ} {α : ℝ}
+    (hψ : IntegrableOn (fun θ : ℝ ↦ V θ) (Ioc α (α + 2 * π)))
+    (hzero : ∫ θ in α..α + 2 * π, V θ = 0) (Φ : C(AddCircle (2 * π), ℂ))
+    (hΦ' : ∀ θ ∈ Icc α (α + 2 * π), Φ θ = ∫ t in α..θ, V t) (k : ℤ) :
+    AddCircle.fourierCoeff V k = I * k * AddCircle.fourierCoeff Φ k := by
+  have hle : α ≤ α + 2 * π := by linarith [Real.two_pi_pos]
   set ψ : ℝ → ℂ := fun θ ↦ V θ
-  have hψ : IntegrableOn ψ (Ioc α (α + 2 * π)) := by
-    have h1 : Integrable V volume := by
-      rw [AddCircle.volume_eq_smul_haarAddCircle]
-      exact (hV.integrable one_le_two).smul_measure ENNReal.ofReal_ne_top
-    exact (AddCircle.measurePreserving_mk (2 * π) α).integrable_comp_of_integrable h1
+  set φ : ℝ → ℂ := fun x ↦ ∫ t in α..x, ψ t
   have hψ' : IntervalIntegrable ψ volume α (α + 2 * π) :=
     (intervalIntegrable_iff_integrableOn_Ioc_of_le hle).2 hψ
-  have hPodd : P.IsOdd ψ := by
-    intro k θ hθ
-    have hθ' : θ ∈ Ico α (α + 2 * π) := Ioo_subset_Ico_self (P.arc_subset k hθ)
-    change V (P.refl k θ : AddCircle (2 * π)) = -V θ
-    rw [← P.tauLine_of_mem hθ, ← P.tau_coe hθ', hodd]
-  have hzero : ∫ θ in α..α + 2 * π, ψ θ = 0 := P.integral_eq_zero hψ' hPodd
-  set φ : ℝ → ℂ := fun x ↦ ∫ t in α..x, ψ t
-  have hφα : φ α = 0 := intervalIntegral.integral_same
-  have hφcont : ContinuousOn φ (Icc α (α + 2 * π)) := by
-    have := intervalIntegral.continuousOn_primitive_interval' hψ' left_mem_uIcc
-    rwa [uIcc_of_le hle] at this
-  have hΦc : Continuous (AddCircle.liftIco (2 * π) α φ) :=
-    AddCircle.liftIco_continuous (by rw [hφα]; exact hzero.symm) hφcont
-  set Φ : C(AddCircle (2 * π), ℂ) := ⟨_, hΦc⟩
-  have hΦ : ∀ θ ∈ Ico α (α + 2 * π), Φ θ = φ θ := fun θ hθ ↦ by
-    change AddCircle.liftIco (2 * π) α φ θ = φ θ
-    exact AddCircle.liftIco_coe_apply hθ
-  have hΦ' : ∀ θ ∈ Icc α (α + 2 * π), Φ θ = φ θ := by
-    intro θ hθ
-    rcases hθ.2.eq_or_lt with h | h
-    · rw [h, AddCircle.coe_add_period, hΦ α (left_mem_Ico.2 (by linarith)), hφα]
-      exact hzero.symm
-    · exact hΦ θ ⟨hθ.1, h⟩
-  refine ⟨Φ, fun x ↦ ?_, fun k ↦ ?_⟩
-  · have hθ := (AddCircle.equivIco (2 * π) α x).property
-    set θ : ℝ := (AddCircle.equivIco (2 * π) α x : ℝ)
-    have hx : (θ : AddCircle (2 * π)) = x := P.coe_equivIco x
-    rw [← hx, P.tau_coe hθ, hΦ _ (P.tauLine_mem_turn hθ), hΦ _ hθ]
-    by_cases h : θ ∈ ⋃ j, P.arc j
-    · obtain ⟨j, hj⟩ := mem_iUnion.1 h
-      rw [P.tauLine_of_mem hj]
-      exact P.integral_refl hψ' hPodd j hj
-    · rw [P.tauLine_of_notMem h]
+  replace hzero : ∫ θ in α..α + 2 * π, ψ θ = 0 := hzero
   have hV0 : ∀ m : ℤ, AddCircle.fourierCoeff V m =
       (1 / (2 * π)) •
         ∫ θ in α..α + 2 * π, ψ θ * AddCircle.fourier (-m) (θ : AddCircle (2 * π)) := by
@@ -472,41 +447,69 @@ private lemma exists_even_primitive {n : ℕ} (P : NestedPartition n) {V : AddCi
   rw [I_sq]
   ring
 
-/-- **The key lemma**: a sequence with `a_0 = 0` which is orthogonal to `J N` is in `N`. -/
-private lemma mem_evenSpace_of_mem_orthogonal {n : ℕ} (P : NestedPartition n) {a : Seq}
-    (ha0 : a 0 = 0) (ha : a ∈ (signSpace P)ᗮ) : a ∈ evenSpace P := by
-  set w : Circ := synth a with hw
-  set v : Circ := w - compTau P w with hv
-  set V : AddCircle (2 * π) → ℂ := fun x ↦ w x - w (P.tau x) with hVdef
-  have hVv : V =ᵐ[AddCircle.haarAddCircle] v := by
-    filter_upwards [Lp.coeFn_sub w (compTau P w), coeFn_compTau P w] with x h1 h2
-    rw [hv, h1, Pi.sub_apply, h2]
-    rfl
-  have hV : MemLp V 2 AddCircle.haarAddCircle := (Lp.memLp v).ae_eq hVv.symm
-  have hodd : ∀ x, V (P.tau x) = -V x := fun x ↦ by
-    simp only [hVdef, P.tau_tau, neg_sub]
-  obtain ⟨Φ, hΦeven, hΦ⟩ := exists_even_primitive P hV hodd
-  have hvk : ∀ k, AddCircle.fourierCoeff v k = I * k * AddCircle.fourierCoeff Φ k := fun k ↦ by
-    rw [← AddCircle.fourierCoeff_congr_ae hVv, hΦ]
-  -- the sequence of `Φ`
-  have hsqrt : ∀ k : ℤ, ((√|(k : ℝ)| : ℝ) : ℂ) * (√|(k : ℝ)| : ℝ) = |(k : ℝ)| := fun k ↦ by
-    rw [← ofReal_mul, Real.mul_self_sqrt (abs_nonneg _)]
-  have hweight : ∀ k : ℤ, k ≠ 0 → weight k * (√|(k : ℝ)| : ℝ) = 1 := by
-    intro k hk
-    rw [weight, ← ofReal_mul, inv_mul_cancel₀, ofReal_one]
-    exact (Real.sqrt_pos.2 (abs_pos.2 (Int.cast_ne_zero.2 hk))).ne'
+/-- The primitive of a function which is odd with respect to `τ` is an even continuous function
+`Φ` on the circle, and `v̂_k = i k Φ̂_k`. -/
+private lemma exists_even_primitive {n : ℕ} (P : NestedPartition n) {V : AddCircle (2 * π) → ℂ}
+    (hV : MemLp V 2 AddCircle.haarAddCircle) (hodd : ∀ x, V (P.tau x) = -V x) :
+    ∃ Φ : C(AddCircle (2 * π), ℂ), (∀ x, Φ (P.tau x) = Φ x) ∧
+      ∀ k : ℤ, AddCircle.fourierCoeff V k = I * k * AddCircle.fourierCoeff Φ k := by
+  set α := P.cut 0
+  have hπ := Real.two_pi_pos
+  have hle : α ≤ α + 2 * π := by linarith
+  set ψ : ℝ → ℂ := fun θ ↦ V θ
+  have hψ : IntegrableOn ψ (Ioc α (α + 2 * π)) := integrableOn_coe_turn hV α
+  have hψ' : IntervalIntegrable ψ volume α (α + 2 * π) :=
+    (intervalIntegrable_iff_integrableOn_Ioc_of_le hle).2 hψ
+  have hPodd : P.IsOdd ψ := by
+    intro k θ hθ
+    have hθ' : θ ∈ Ico α (α + 2 * π) := Ioo_subset_Ico_self (P.arc_subset k hθ)
+    change V (P.refl k θ : AddCircle (2 * π)) = -V θ
+    rw [← P.tauLine_of_mem hθ, ← P.tau_coe hθ', hodd]
+  have hzero : ∫ θ in α..α + 2 * π, ψ θ = 0 := P.integral_eq_zero hψ' hPodd
+  set φ : ℝ → ℂ := fun x ↦ ∫ t in α..x, ψ t
+  have hφα : φ α = 0 := intervalIntegral.integral_same
+  have hφcont : ContinuousOn φ (Icc α (α + 2 * π)) := by
+    have := intervalIntegral.continuousOn_primitive_interval' hψ' left_mem_uIcc
+    rwa [uIcc_of_le hle] at this
+  have hΦc : Continuous (AddCircle.liftIco (2 * π) α φ) :=
+    AddCircle.liftIco_continuous (by rw [hφα]; exact hzero.symm) hφcont
+  set Φ : C(AddCircle (2 * π), ℂ) := ⟨_, hΦc⟩
+  have hΦ : ∀ θ ∈ Ico α (α + 2 * π), Φ θ = φ θ := fun θ hθ ↦ by
+    change AddCircle.liftIco (2 * π) α φ θ = φ θ
+    exact AddCircle.liftIco_coe_apply hθ
+  have hΦ' : ∀ θ ∈ Icc α (α + 2 * π), Φ θ = φ θ := by
+    intro θ hθ
+    rcases hθ.2.eq_or_lt with h | h
+    · rw [h, AddCircle.coe_add_period, hΦ α (left_mem_Ico.2 (by linarith)), hφα]
+      exact hzero.symm
+    · exact hΦ θ ⟨hθ.1, h⟩
+  refine ⟨Φ, fun x ↦ ?_, fourierCoeff_eq_of_primitive hψ hzero Φ hΦ'⟩
+  have hθ := (AddCircle.equivIco (2 * π) α x).property
+  set θ : ℝ := (AddCircle.equivIco (2 * π) α x : ℝ)
+  have hx : (θ : AddCircle (2 * π)) = x := P.coe_equivIco x
+  rw [← hx, P.tau_coe hθ, hΦ _ (P.tauLine_mem_turn hθ), hΦ _ hθ]
+  by_cases h : θ ∈ ⋃ j, P.arc j
+  · obtain ⟨j, hj⟩ := mem_iUnion.1 h
+    rw [P.tauLine_of_mem hj]
+    exact P.integral_refl hψ' hPodd j hj
+  · rw [P.tauLine_of_notMem h]
+
+/-- The sequence `b_k = |k|^{1/2} Φ̂_k` of an even continuous function `Φ` belongs to `N`, when
+`(k Φ̂_k)` is square summable. -/
+private lemma exists_mem_evenSpace {n : ℕ} (P : NestedPartition n) (Φ : C(AddCircle (2 * π), ℂ))
+    (hΦeven : ∀ x, Φ (P.tau x) = Φ x)
+    (hmem : Memℓp (fun k : ℤ ↦ I * k * AddCircle.fourierCoeff Φ k) 2) :
+    ∃ b ∈ evenSpace P, b 0 = 0 ∧
+      ∀ k : ℤ, b k = (√|(k : ℝ)| : ℝ) * AddCircle.fourierCoeff Φ k := by
   set bf : ℤ → ℂ := fun k ↦ (√|(k : ℝ)| : ℝ) * AddCircle.fourierCoeff Φ k with hbf
   have hb : Memℓp bf 2 := by
-    have hvmem : Memℓp (fun k ↦ AddCircle.fourierCoeff v k) 2 := by
-      have := lp.memℓp ((AddCircle.fourierBasis (T := 2 * π)).repr v)
-      simpa only [funext (AddCircle.fourierBasis_repr v)] using this
-    refine hvmem.mono' fun k ↦ ?_
+    refine hmem.mono' fun k ↦ ?_
     rcases eq_or_ne k 0 with hk | hk
     · simp [hbf, hk]
     have h1 : (1 : ℝ) ≤ |(k : ℝ)| := by exact_mod_cast Int.one_le_abs hk
     have h2 : √|(k : ℝ)| ≤ |(k : ℝ)| :=
       (Real.sqrt_le_left (abs_nonneg _)).2 (le_self_pow₀ h1 two_ne_zero)
-    simp only [hbf, hvk, norm_mul, norm_I, one_mul, Complex.norm_real, Complex.norm_intCast,
+    simp only [hbf, norm_mul, norm_I, one_mul, Complex.norm_real, Complex.norm_intCast,
       Real.norm_of_nonneg (Real.sqrt_nonneg _)]
     exact mul_le_mul_of_nonneg_right h2 (norm_nonneg _)
   set b : Seq := ⟨bf, hb⟩
@@ -524,7 +527,7 @@ private lemma mem_evenSpace_of_mem_orthogonal {n : ℕ} (P : NestedPartition n) 
     change weight k * bf k = _
     rcases eq_or_ne k 0 with hk | hk
     · simp [hbf, hk]
-    rw [lp.single_apply_ne _ _ _ hk, smul_zero, sub_zero, hbf, ← mul_assoc, hweight k hk,
+    rw [lp.single_apply_ne _ _ _ hk, smul_zero, sub_zero, hbf, ← mul_assoc, weight_mul_sqrt hk,
       one_mul]
   have hΦτ : compTau P ΦL = ΦL := by
     refine Lp.ext ?_
@@ -547,33 +550,62 @@ private lemma mem_evenSpace_of_mem_orthogonal {n : ℕ} (P : NestedPartition n) 
     rw [mem_evenSpace]
     refine ⟨hb0, ?_⟩
     rw [hsynth, map_sub, map_smul, hΦτ, honeτ]
+  exact ⟨b, hbN, hb0, fun _ ↦ rfl⟩
+
+/-- The identity `⟨J b, a⟩ = i ⟨v, T a⟩`, where `v̂_k = i k Φ̂_k` and `b_k = |k|^{1/2} Φ̂_k`. -/
+private lemma inner_signOp_eq {a b : Seq} (ha0 : a 0 = 0) {v w : Circ} (hw : w = synth a)
+    {c : ℤ → ℂ} (hv : ∀ k, AddCircle.fourierCoeff v k = I * k * c k)
+    (hb : ∀ k : ℤ, b k = (√|(k : ℝ)| : ℝ) * c k) :
+    inner ℂ (signOp b) a = I * inner ℂ v w := by
+  have hsqrt : ∀ k : ℤ, ((√|(k : ℝ)| : ℝ) : ℂ) * (√|(k : ℝ)| : ℝ) = |(k : ℝ)| := fun k ↦ by
+    rw [← ofReal_mul, Real.mul_self_sqrt (abs_nonneg _)]
+  have hterm : ∀ k, inner ℂ (signOp b k) (a k) =
+      I * inner ℂ ((AddCircle.fourierBasis (T := 2 * π)).repr v k)
+        ((AddCircle.fourierBasis (T := 2 * π)).repr w k) := by
+    intro k
+    rw [AddCircle.fourierBasis_repr, AddCircle.fourierBasis_repr, hw, fourierCoeff_synth, hv,
+      signOp_apply, hb]
+    rcases eq_or_ne k 0 with hk | hk
+    · simp [hk, ha0]
+    have hak : a k = (√|(k : ℝ)| : ℝ) * (weight k * a k) := by
+      rw [← mul_assoc, mul_comm _ (weight k), weight_mul_sqrt hk, one_mul]
+    have hsign : (k.sign : ℂ) * |(k : ℝ)| = k := by
+      rw [← Int.cast_abs, ofReal_intCast, ← Int.cast_mul, Int.sign_mul_abs]
+    simp only [RCLike.inner_apply, map_mul, conj_I, conj_ofReal, map_intCast]
+    conv_lhs => rw [hak]
+    linear_combination (weight k * a k * (starRingEnd ℂ) (c k)) *
+      ((k.sign : ℂ) * hsqrt k + hsign) +
+      (k : ℂ) * (weight k * a k * (starRingEnd ℂ) (c k)) * I_sq
+  rw [lp.inner_eq_tsum]
+  simp_rw [hterm]
+  rw [tsum_mul_left, ← lp.inner_eq_tsum, LinearIsometryEquiv.inner_map_map]
+
+/-- **The key lemma**: a sequence with `a_0 = 0` which is orthogonal to `J N` is in `N`. -/
+private lemma mem_evenSpace_of_mem_orthogonal {n : ℕ} (P : NestedPartition n) {a : Seq}
+    (ha0 : a 0 = 0) (ha : a ∈ (signSpace P)ᗮ) : a ∈ evenSpace P := by
+  set w : Circ := synth a with hw
+  set v : Circ := w - compTau P w with hv
+  set V : AddCircle (2 * π) → ℂ := fun x ↦ w x - w (P.tau x) with hVdef
+  have hVv : V =ᵐ[AddCircle.haarAddCircle] v := by
+    filter_upwards [Lp.coeFn_sub w (compTau P w), coeFn_compTau P w] with x h1 h2
+    rw [hv, h1, Pi.sub_apply, h2]
+    rfl
+  have hV : MemLp V 2 AddCircle.haarAddCircle := (Lp.memLp v).ae_eq hVv.symm
+  have hodd : ∀ x, V (P.tau x) = -V x := fun x ↦ by
+    simp only [hVdef, P.tau_tau, neg_sub]
+  obtain ⟨Φ, hΦeven, hΦ⟩ := exists_even_primitive P hV hodd
+  have hvk : ∀ k, AddCircle.fourierCoeff v k = I * k * AddCircle.fourierCoeff Φ k := fun k ↦ by
+    rw [← AddCircle.fourierCoeff_congr_ae hVv, hΦ]
+  have hmem : Memℓp (fun k : ℤ ↦ I * k * AddCircle.fourierCoeff Φ k) 2 := by
+    have := lp.memℓp ((AddCircle.fourierBasis (T := 2 * π)).repr v)
+    simpa only [funext (AddCircle.fourierBasis_repr v), funext hvk] using this
+  obtain ⟨b, hbN, hb0, hb⟩ := exists_mem_evenSpace P Φ hΦeven hmem
   have horth : inner ℂ (signOp b) a = (0 : ℂ) := by
     refine Submodule.inner_right_of_mem_orthogonal ((mem_signSpace P _).2 ⟨?_, ?_⟩) ha
     · rw [signOp_apply, hb0, mul_zero]
     · rwa [signOp_signOp hb0]
-  -- `⟨J b, a⟩ = i ⟨v, w⟩`
   have hvw : inner ℂ v w = (0 : ℂ) := by
-    have hterm : ∀ k, inner ℂ (signOp b k) (a k) =
-        I * inner ℂ ((AddCircle.fourierBasis (T := 2 * π)).repr v k)
-          ((AddCircle.fourierBasis (T := 2 * π)).repr w k) := by
-      intro k
-      rw [AddCircle.fourierBasis_repr, AddCircle.fourierBasis_repr, hw, fourierCoeff_synth, hvk,
-        signOp_apply]
-      change inner ℂ ((k.sign : ℂ) * bf k) (a k) = _
-      rcases eq_or_ne k 0 with hk | hk
-      · simp [hk, ha0]
-      have hak : a k = (√|(k : ℝ)| : ℝ) * (weight k * a k) := by
-        rw [← mul_assoc, mul_comm _ (weight k), hweight k hk, one_mul]
-      have hsign : (k.sign : ℂ) * |(k : ℝ)| = k := by
-        rw [← Int.cast_abs, ofReal_intCast, ← Int.cast_mul, Int.sign_mul_abs]
-      simp only [RCLike.inner_apply, hbf, map_mul, conj_I, conj_ofReal, map_intCast]
-      conv_lhs => rw [hak]
-      linear_combination (weight k * a k * (starRingEnd ℂ) (AddCircle.fourierCoeff Φ k)) *
-        ((k.sign : ℂ) * hsqrt k + hsign) +
-        (k : ℂ) * (weight k * a k * (starRingEnd ℂ) (AddCircle.fourierCoeff Φ k)) * I_sq
-    rw [lp.inner_eq_tsum] at horth
-    simp_rw [hterm] at horth
-    rw [tsum_mul_left, ← lp.inner_eq_tsum, LinearIsometryEquiv.inner_map_map] at horth
+    rw [inner_signOp_eq ha0 hw hvk hb] at horth
     exact (mul_eq_zero.1 horth).resolve_left I_ne_zero
   have hvw' : inner ℂ v (compTau P w) = (0 : ℂ) := by
     have h1 : compTau P v = -v := by
@@ -662,6 +694,5 @@ theorem exists_boundary_function {n : ℕ} (P : NestedPartition n) :
     have hθ' : θ ∈ Ico (P.cut 0) (P.cut 0 + 2 * π) := Ioo_subset_Ico_self (P.arc_subset k hk)
     have := hθ hθ'
     rwa [P.tau_coe hθ', P.tauLine_of_mem hk] at this
-
 
 end PolyaTchebotarev
