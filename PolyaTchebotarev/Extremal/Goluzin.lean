@@ -37,11 +37,17 @@ namespace PolyaTchebotarev
 and the polynomial `P = ∏ (X - b)`; the omitted set contains `E` and has no interior points. -/
 structure IsGoluzinMap (E : Finset ℂ) (P : ℂ[X]) (F : ℂ → ℂ) (c : ℂ) : Prop extends
     IsExteriorMap F c where
+  /-- There are at least two points. -/
   two_le : 2 ≤ E.card
+  /-- The polynomial is monic. -/
   monic : P.Monic
+  /-- The degree of the polynomial is `#E - 2`. -/
   natDegree : P.natDegree = E.card - 2
+  /-- The points of `E` are omitted by `F`. -/
   subset : ↑E ⊆ omitted F
+  /-- Goluzin's differential equation. -/
   ode : ∀ z ∈ ball (0 : ℂ) 1 \ {0}, ∏ a ∈ E, (F z - a) = P.eval (F z) * (z * deriv F z) ^ 2
+  /-- The omitted set has no interior points. -/
   interior_eq : interior (omitted F) = ∅
 
 /-- Removing from a connected set a small open disc whose closure lies in the set leaves a
