@@ -12,6 +12,7 @@ public import PolyaTchebotarev.Applications.TestFunction
 public import PolyaTchebotarev.Extremal.Continuity
 public import PolyaTchebotarev.Extremal.Equation
 public import PolyaTchebotarev.Extremal.Trajectories
+public import PolyaTchebotarev.Final.Equations
 
 /-!
 # The Pólya–Tchebotaröv problem: main theorems
@@ -186,7 +187,11 @@ theorem IsExtremalMap.differentialEquation (E : Finset ℂ) (hne : E.Nonempty) {
       ∃ fb : ℂ → OnePoint ℂ, ContinuousOn fb (closedBall 0 1) ∧
         (∀ z ∈ ball (0 : ℂ) 1, fb z = (f z : OnePoint ℂ)) ∧
         B.card + {ζ ∈ sphere (0 : ℂ) 1 | fb ζ = OnePoint.infty}.ncard = E.card := by
-  sorry
+  obtain ⟨n, P, fb, hw, -⟩ := hf.structure E.finite_toSet hne
+  obtain ⟨B, hB0, heq, hcount⟩ := exists_differentialEquation hne hf.toIsAdmissibleMap hw
+    ((isExtremalMap_iff_isExtremalContinuum hne hf.toIsAdmissibleMap).1.1 hf)
+  exact ⟨B, hB0, heq, fun γ t ht ↦ radial_equation hf.differentiableOn hf.injOn hf.map_zero heq γ ht,
+    fb, hw.continuousOn, hw.eq_coe, hcount⟩
 
 /-- **Section 4.1.** Once the derivative at the origin is fixed, the differential equation (4.1) has
 only one analytic solution. -/
@@ -198,7 +203,7 @@ theorem eqOn_of_differentialEquation {A B : Multiset ℂ} (hA : (0 : ℂ) ∉ A)
     (hge : ∀ z ∈ ball (0 : ℂ) 1, (z * deriv g z) ^ 2 * (B.map fun b ↦ g z - b).prod *
       (A.map fun a ↦ -a).prod = (B.map fun b ↦ -b).prod * g z ^ 2 * (A.map fun a ↦ g z - a).prod) :
     EqOn f g (ball 0 1) := by
-  sorry
+  exact eqOn_of_differentialEquation_aux hA hB hf hg hf0 hg0 hd hd0 hfe hge
 
 /-- **The system of Section 4.1** (three points). For the partition of Figure 4, with cut points
 `0 < β₁ < α₁ < β₂ < α₂ < β₃ < 2π`. -/
@@ -218,7 +223,25 @@ theorem IsExtremalMap.symmetric {E : Set ℂ} (hE : E.Finite) (hne : E.Nonempty)
     (hsymm : ∀ a ∈ E, starRingEnd ℂ a ∈ E) {f : ℂ → ℂ} (hf : IsExtremalMap E f)
     (hpos : ∃ r : ℝ, 0 < r ∧ deriv f 0 = r) :
     ∀ z ∈ ball (0 : ℂ) 1, f (starRingEnd ℂ z) = starRingEnd ℂ (f z) := by
-  sorry
+  obtain ⟨r, -, hd⟩ := hpos
+  obtain ⟨hg, hgd⟩ := hf.toIsAdmissibleMap.conj_conj hsymm
+  rw [hd, Complex.conj_ofReal] at hgd
+  have hext : IsExtremalMap E (starRingEnd ℂ ∘ f ∘ starRingEnd ℂ) :=
+    ⟨hg, fun k hk ↦ by rw [hgd, ← hd]; exact hf.norm_deriv_le k hk⟩
+  obtain ⟨⟨u, -, hu⟩, -⟩ := isExtremalMap_unique hE hne hf hext
+  have hu1 : u = 1 := by
+    have h1 : (starRingEnd ℂ ∘ f ∘ starRingEnd ℂ) =ᶠ[𝓝 0] fun z ↦ f (u * z) :=
+      eventually_of_mem (ball_mem_nhds 0 one_pos) hu
+    have h2 := h1.deriv_eq
+    rw [hgd, deriv_comp_mul_left, mul_zero, hd, smul_eq_mul] at h2
+    have hr0 : (r : ℂ) ≠ 0 := by
+      rw [← hd]
+      exact hf.toIsAdmissibleMap.isExteriorMap_inv.1.hasSimplePole.1 ∘ by simp +contextual
+    exact mul_right_cancel₀ hr0 (by rw [← h2, one_mul])
+  intro z hz
+  have h := congrArg (starRingEnd ℂ) (hu z hz)
+  rw [hu1, one_mul] at h
+  simpa using h
 
 /-- **The system of Section 4.2, first configuration** (six points with symmetry). The cut points
 are `0, β₁¹, α₁, β₂¹, β₁², α₂, β₂², α₃, β₃², α₄, β₄², β₃¹, α₅, β₄¹, 2π`. -/
