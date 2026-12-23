@@ -12,6 +12,7 @@ public import PolyaTchebotarev.Applications.TestFunction
 public import PolyaTchebotarev.Extremal.Continuity
 public import PolyaTchebotarev.Extremal.Equation
 public import PolyaTchebotarev.Extremal.Trajectories
+public import PolyaTchebotarev.Final.Welding
 
 /-!
 # The Pólya–Tchebotaröv problem: main theorems
@@ -37,7 +38,15 @@ theorem exists_welding (P : NestedPartition n) (k₀ : Fin (2 * n)) :
     ∃ f fb, IsWelding P f fb ∧ f 0 = 0 ∧ fb (P.node k₀) = OnePoint.infty ∧
       (f '' ball 0 1)ᶜ = {w : ℂ | ∃ ζ ∈ sphere (0 : ℂ) 1, fb ζ = (w : OnePoint ℂ)} ∧
       HasAnalyticArcs P fb := by
-  sorry
+  obtain ⟨F, hF⟩ := exists_isGluedMap P
+  have hFw := IsGluedMap.isExteriorWelding hF
+  have hn : P.node k₀ ∈ sphere (0 : ℂ) 1 := by simp [NestedPartition.node, norm_cis]
+  have hb : F (P.node k₀) ∈ omitted F := by
+    rw [← IsGluedMap.image_sphere hF]; exact ⟨_, hn, rfl⟩
+  obtain ⟨f, fb, hw, hf0, -, -, hfb⟩ := hFw.exists_isWelding hb
+  have hinf : fb (P.node k₀) = OnePoint.infty := (hfb _ hn).1 rfl
+  exact ⟨f, fb, hw, hf0, hinf, hw.compl_image.1.trans hw.compl_image.2,
+    hw.hasAnalyticArcs ⟨k₀, hinf⟩⟩
 
 /-- **Theorem 2.3, uniqueness.** Two such maps that send the same cut point to infinity differ by an
 automorphism `w ↦ a w + b` of the plane. -/
@@ -45,7 +54,7 @@ theorem welding_unique (P : NestedPartition n) (k₀ : Fin (2 * n)) {f g : ℂ �
     {fb gb : ℂ → OnePoint ℂ} (hf : IsWelding P f fb) (hg : IsWelding P g gb)
     (hfk : fb (P.node k₀) = OnePoint.infty) (hgk : gb (P.node k₀) = OnePoint.infty) :
     ∃ a b : ℂ, a ≠ 0 ∧ ∀ z ∈ ball (0 : ℂ) 1, g z = a * f z + b := by
-  sorry
+  exact hf.exists_affine hg hfk hgk
 
 /-- The normalization at infinity is necessary in Theorem 2.3: for the partition of the circle in
 two half circles there are two maps that are not related by an automorphism of the plane. -/
@@ -53,7 +62,17 @@ theorem exists_welding_not_affine :
     ∃ (P : NestedPartition 1) (f g : ℂ → ℂ) (fb gb : ℂ → OnePoint ℂ),
       IsWelding P f fb ∧ IsWelding P g gb ∧
       ¬ ∃ a b : ℂ, ∀ z ∈ ball (0 : ℂ) 1, g z = a * f z + b := by
-  sorry
+  refine ⟨halfPartition, _, _, _, _, isWelding_halfPartition (s := 1) (one_mul 1),
+    isWelding_halfPartition (s := -1) (by ring), ?_⟩
+  rintro ⟨a, b, h⟩
+  have h0 := h 0 (mem_ball_self one_pos)
+  have h1 := h (1 / 2) (by rw [mem_ball_zero_iff]; norm_num)
+  have h2 := h (-1 / 2) (by rw [mem_ball_zero_iff]; norm_num)
+  have hb : b = 0 := by simpa using h0.symm
+  rw [hb] at h1 h2
+  norm_num at h1 h2
+  have : (9 : ℂ) = 1 / 9 := by linear_combination (9 / 2 : ℂ) * h2 - (1 / 2 : ℂ) * h1
+  norm_num at this
 
 /-! ## Section 1: the two problems and the theorems of Laurentiev and Goluzin -/
 
@@ -143,7 +162,7 @@ theorem IsWelding.refl_unique {m : ℕ} {P : NestedPartition n} {Q : NestedParti
     {fb gb : ℂ → OnePoint ℂ} (hP : IsWelding P f fb) (hQ : IsWelding Q f gb) (j : Fin (2 * n))
     (k : Fin (2 * m)) {θ φ : ℝ} (hθ : θ ∈ P.arc j) (hφ : φ ∈ Q.arc k) (h : cis θ = cis φ) :
     cis (P.refl j θ) = cis (Q.refl k φ) := by
-  sorry
+  exact hP.cis_refl_eq hQ hθ hφ h
 
 /-- **Theorem 1.2 (Goluzin).** Let `K` be the extremal continuum of Problem 1 for the `m ≥ 2` points
 of `E`. There are `m - 2` numbers `b` such that:
