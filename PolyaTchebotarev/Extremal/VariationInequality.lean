@@ -5,7 +5,6 @@ Authors: Joaquim Ortega-Cerdà
 -/
 module
 
-public import PolyaTchebotarev.Capacity.Problems
 public import PolyaTchebotarev.Extremal.VariationComparison
 public import PolyaTchebotarev.Extremal.VariationEstimate
 

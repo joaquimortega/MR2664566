@@ -5,7 +5,6 @@ Authors: Joaquim Ortega-Cerdà
 -/
 module
 
-public import PolyaTchebotarev.Capacity.Problems
 public import PolyaTchebotarev.Extremal.VariationInequality
 public import PolyaTchebotarev.Extremal.VariationSplitting
 

@@ -7,11 +7,9 @@ module
 
 public import PolyaTchebotarev.Capacity.Koebe
 public import TauCeti.Analysis.Complex.Conformal.SimplyConnected
-public import TauCeti.Topology.FilledHull
 import TauCeti.Analysis.Complex.Annulus.Basic
 import TauCeti.Analysis.Complex.Conformal.ImageSimplyConnected
 import TauCeti.Analysis.Complex.Conformal.Inverse.Function
-import TauCeti.Analysis.Complex.Conformal.LocalDegree
 import TauCeti.Analysis.Complex.Conformal.RiemannMapping.Normalization
 import TauCeti.Analysis.Convex.SimplyConnected
 import TauCeti.Analysis.Normed.Module.FilledHull
