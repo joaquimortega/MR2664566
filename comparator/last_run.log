@@ -1,0 +1,41 @@
+Resolving dependencies
+Building PolyaTchebotarevChallenge
+⚠ [18399/18401] Replayed PolyaTchebotarevChallenge
+warning: PolyaTchebotarevChallenge.lean:218:8: declaration uses `sorry`
+warning: PolyaTchebotarevChallenge.lean:226:8: declaration uses `sorry`
+warning: PolyaTchebotarevChallenge.lean:234:8: declaration uses `sorry`
+warning: PolyaTchebotarevChallenge.lean:243:8: declaration uses `sorry`
+warning: PolyaTchebotarevChallenge.lean:256:8: declaration uses `sorry`
+warning: PolyaTchebotarevChallenge.lean:264:8: declaration uses `sorry`
+warning: PolyaTchebotarevChallenge.lean:269:8: declaration uses `sorry`
+warning: PolyaTchebotarevChallenge.lean:275:8: declaration uses `sorry`
+warning: PolyaTchebotarevChallenge.lean:288:8: declaration uses `sorry`
+warning: PolyaTchebotarevChallenge.lean:304:8: declaration uses `sorry`
+warning: PolyaTchebotarevChallenge.lean:314:8: declaration uses `sorry`
+warning: PolyaTchebotarevChallenge.lean:322:8: declaration uses `sorry`
+warning: PolyaTchebotarevChallenge.lean:335:8: declaration uses `sorry`
+warning: PolyaTchebotarevChallenge.lean:353:8: declaration uses `sorry`
+warning: PolyaTchebotarevChallenge.lean:371:8: declaration uses `sorry`
+warning: PolyaTchebotarevChallenge.lean:383:8: declaration uses `sorry`
+warning: PolyaTchebotarevChallenge.lean:395:8: declaration uses `sorry`
+warning: PolyaTchebotarevChallenge.lean:403:8: declaration uses `sorry`
+warning: PolyaTchebotarevChallenge.lean:421:8: declaration uses `sorry`
+warning: PolyaTchebotarevChallenge.lean:441:8: declaration uses `sorry`
+warning: PolyaTchebotarevChallenge.lean:451:8: declaration uses `sorry`
+warning: PolyaTchebotarevChallenge.lean:456:8: declaration uses `sorry`
+warning: PolyaTchebotarevChallenge.lean:462:8: declaration uses `sorry`
+warning: PolyaTchebotarevChallenge.lean:470:8: declaration uses `sorry`
+warning: PolyaTchebotarevChallenge.lean:479:8: declaration uses `sorry`
+warning: PolyaTchebotarevChallenge.lean:487:8: declaration uses `sorry`
+warning: PolyaTchebotarevChallenge.lean:494:8: declaration uses `sorry`
+warning: PolyaTchebotarevChallenge.lean:501:8: declaration uses `sorry`
+warning: PolyaTchebotarevChallenge.lean:507:8: declaration uses `sorry`
+warning: PolyaTchebotarevChallenge.lean:516:8: declaration uses `sorry`
+Build completed successfully (18401 jobs).
+Exporting #[Quot, Quot.mk, Quot.lift, Quot.ind, PolyaTchebotarev.exists_welding, PolyaTchebotarev.welding_unique, PolyaTchebotarev.exists_welding_not_affine, PolyaTchebotarev.logCapacity_eq_conformalRadius, PolyaTchebotarev.isExtremalMap_iff_isExtremalContinuum, PolyaTchebotarev.existsUnique_isExtremalContinuum, PolyaTchebotarev.exists_isExtremalMap, PolyaTchebotarev.isExtremalMap_unique, PolyaTchebotarev.IsExtremalMap.structure, PolyaTchebotarev.isExtremalMap_iff_isWelding, PolyaTchebotarev.IsWelding.isExtremalMap, PolyaTchebotarev.IsWelding.refl_unique, PolyaTchebotarev.goluzin, PolyaTchebotarev.IsExtremalMap.differentialEquation, PolyaTchebotarev.eqOn_of_differentialEquation, PolyaTchebotarev.threePoint_system, PolyaTchebotarev.IsExtremalMap.symmetric, PolyaTchebotarev.sixPoint_system_one, PolyaTchebotarev.sixPoint_system_two, PolyaTchebotarev.tendsto_isExtremalMap, PolyaTchebotarev.makai, PolyaTchebotarev.isLeast_besselZero, PolyaTchebotarev.dirichletEigenvalue_mul_le, PolyaTchebotarev.dirichletEigenvalue_le, PolyaTchebotarev.lintegral_exitTime, PolyaTchebotarev.lintegral_exitTime_ball_eq, PolyaTchebotarev.exists_lintegral_exitTime_le, PolyaTchebotarev.blochLandau_mul_le, PolyaTchebotarev.blochLandau_div_inradius_le, PolyaTchebotarev.proposition_5_4, propext, Quot.sound, Classical.choice, Nat.add, Nat.sub, Nat.mul, Nat.pow, Nat.gcd, Nat.div, Nat.mod, Nat.beq, Nat.ble, Nat.land, Nat.lor, Nat.xor, Nat.shiftLeft, Nat.shiftRight, String.ofList, Char.ofNat, List, eagerReduce, Nat, String, String.mk, Char, optParam, autoParam, semiOutParam, outParam] from PolyaTchebotarevChallenge
+Building PolyaTchebotarevSolution
+Build completed successfully (20332 jobs).
+Exporting #[Quot, Quot.mk, Quot.lift, Quot.ind, PolyaTchebotarev.exists_welding, PolyaTchebotarev.welding_unique, PolyaTchebotarev.exists_welding_not_affine, PolyaTchebotarev.logCapacity_eq_conformalRadius, PolyaTchebotarev.isExtremalMap_iff_isExtremalContinuum, PolyaTchebotarev.existsUnique_isExtremalContinuum, PolyaTchebotarev.exists_isExtremalMap, PolyaTchebotarev.isExtremalMap_unique, PolyaTchebotarev.IsExtremalMap.structure, PolyaTchebotarev.isExtremalMap_iff_isWelding, PolyaTchebotarev.IsWelding.isExtremalMap, PolyaTchebotarev.IsWelding.refl_unique, PolyaTchebotarev.goluzin, PolyaTchebotarev.IsExtremalMap.differentialEquation, PolyaTchebotarev.eqOn_of_differentialEquation, PolyaTchebotarev.threePoint_system, PolyaTchebotarev.IsExtremalMap.symmetric, PolyaTchebotarev.sixPoint_system_one, PolyaTchebotarev.sixPoint_system_two, PolyaTchebotarev.tendsto_isExtremalMap, PolyaTchebotarev.makai, PolyaTchebotarev.isLeast_besselZero, PolyaTchebotarev.dirichletEigenvalue_mul_le, PolyaTchebotarev.dirichletEigenvalue_le, PolyaTchebotarev.lintegral_exitTime, PolyaTchebotarev.lintegral_exitTime_ball_eq, PolyaTchebotarev.exists_lintegral_exitTime_le, PolyaTchebotarev.blochLandau_mul_le, PolyaTchebotarev.blochLandau_div_inradius_le, PolyaTchebotarev.proposition_5_4, propext, Quot.sound, Classical.choice, Nat.add, Nat.sub, Nat.mul, Nat.pow, Nat.gcd, Nat.div, Nat.mod, Nat.beq, Nat.ble, Nat.land, Nat.lor, Nat.xor, Nat.shiftLeft, Nat.shiftRight, String.ofList, Char.ofNat, List, eagerReduce, Nat, String, String.mk, Char, optParam, autoParam, semiOutParam, outParam] from PolyaTchebotarevSolution
+Running Lean default kernel on solution
+Lean default kernel accepts the solution
+Your solution is okay!

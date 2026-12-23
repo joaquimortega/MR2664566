@@ -12,6 +12,7 @@ public import PolyaTchebotarev.Applications.TestFunction
 public import PolyaTchebotarev.Extremal.Continuity
 public import PolyaTchebotarev.Extremal.Equation
 public import PolyaTchebotarev.Extremal.Trajectories
+public import PolyaTchebotarev.Final.Capacity
 public import PolyaTchebotarev.Final.Applications
 public import PolyaTchebotarev.Final.Systems
 public import PolyaTchebotarev.Final.Equations
@@ -81,23 +82,22 @@ theorem exists_welding_not_affine :
 
 /-! ## Section 1: the two problems and the theorems of Laurentiev and Goluzin -/
 
-/-- The logarithmic capacity of a continuum with more than one point and connected complement is its
-conformal radius: there is a unique conformal map `f` of the complement onto `{|w| > R}`, for a
-unique `R > 0`, with `f z = z + c₀ + o(1)` at infinity, and `R = cap K`. -/
+/-- The logarithmic capacity of a continuum with more than one point is its conformal radius: let
+`Ω` be the unbounded component of the complement; there is a unique conformal map `f` of `Ω` onto
+`{|w| > R}`, for a unique `R > 0`, with `f z = z + c₀ + o(1)` at infinity, and `R = cap K`. -/
 theorem logCapacity_eq_conformalRadius {K : Set ℂ} (hK : IsContinuum K) (hn : K.Nontrivial)
-    (hc : IsConnected Kᶜ) :
-    (∃ f : ℂ → ℂ, DifferentiableOn ℂ f Kᶜ ∧ BijOn f Kᶜ {w | logCapacity K < ‖w‖} ∧
+    {Ω : Set ℂ} (hΩ : Ω = {z | ¬ Bornology.IsBounded (connectedComponentIn Kᶜ z)}) :
+    (∃ f : ℂ → ℂ, DifferentiableOn ℂ f Ω ∧ BijOn f Ω {w | logCapacity K < ‖w‖} ∧
       ∃ c₀, Tendsto (fun z ↦ f z - z) (Bornology.cobounded ℂ) (𝓝 c₀)) ∧ 0 < logCapacity K ∧
-    ∀ (f g : ℂ → ℂ) (R S : ℝ) (c₀ c₁ : ℂ), DifferentiableOn ℂ f Kᶜ → BijOn f Kᶜ {w | R < ‖w‖} →
-      DifferentiableOn ℂ g Kᶜ → BijOn g Kᶜ {w | S < ‖w‖} → 0 < R → 0 < S →
+    ∀ (f g : ℂ → ℂ) (R S : ℝ) (c₀ c₁ : ℂ), DifferentiableOn ℂ f Ω → BijOn f Ω {w | R < ‖w‖} →
+      DifferentiableOn ℂ g Ω → BijOn g Ω {w | S < ‖w‖} → 0 < R → 0 < S →
       Tendsto (fun z ↦ f z - z) (Bornology.cobounded ℂ) (𝓝 c₀) →
-      Tendsto (fun z ↦ g z - z) (Bornology.cobounded ℂ) (𝓝 c₁) → R = S ∧ EqOn f g Kᶜ := by
-  obtain ⟨h1, h2⟩ := logCapacity_eq_conformalRadius_aux hK hn hc
-  exact ⟨h1, logCapacity_pos hK hn, h2⟩
+      Tendsto (fun z ↦ g z - z) (Bornology.cobounded ℂ) (𝓝 c₁) → R = S ∧ EqOn f g Ω := by
+  exact logCapacity_eq_conformalRadius_component hK hn hΩ
 
-/-- **Equivalence of Problems 1 and 2.** `f` is a solution of Problem 2 for `a₁, …, a_m` if and only
-if the complement of the image of `1 / f` is a solution of Problem 1 for `0, 1/a₁, …, 1/a_m`; and
-the capacity of this complement is `1 / |f' 0|`. -/
+/-- **Equivalence of Problems 1 and 2.** `f` is a solution of Problem 2 for a nonempty set `E` if
+and only if the complement of the image of `1 / f` is a solution of Problem 1 for
+`{0} ∪ {1/a : a ∈ E}`; and the capacity of this complement is `1 / |f' 0|`. -/
 theorem isExtremalMap_iff_isExtremalContinuum {E : Set ℂ} (hne : E.Nonempty)
     {f : ℂ → ℂ} (hf : IsAdmissibleMap E f) :
     (IsExtremalMap E f ↔
@@ -169,7 +169,7 @@ theorem IsWelding.isExtremalMap {P : NestedPartition n} {f : ℂ → ℂ} {fb : 
 
 /-- **Remark 2.4, uniqueness of the partition.** The involution of the circle is determined by the
 map: two partitions with the same welding map have the same involution, at the points that are not
-cut points of any of them. -/
+cut points of either of them. -/
 theorem IsWelding.refl_unique {m : ℕ} {P : NestedPartition n} {Q : NestedPartition m} {f : ℂ → ℂ}
     {fb gb : ℂ → OnePoint ℂ} (hP : IsWelding P f fb) (hQ : IsWelding Q f gb) (j : Fin (2 * n))
     (k : Fin (2 * m)) {θ φ : ℝ} (hθ : θ ∈ P.arc j) (hφ : φ ∈ Q.arc k) (h : cis θ = cis φ) :
@@ -181,8 +181,9 @@ of `E`. There are `m - 2` numbers `b` such that:
 * every conformal map `g` of the exterior of the unit disc onto the complement of `K`, with `g ∞ =
   ∞`, satisfies the differential equation `(z g')² ∏ (g - b) = ∏ (g - a)`;
 * `K` is the union of the closures of the critical trajectories of `-∏ (z - b) / ∏ (z - a) dz²`;
-* if a point `b` which is not in `E` is repeated `k` times, exactly `k + 2` arcs of `K` end at `b`:
-  this is the number of points of the circle that `g` sends to `b` (Remark 1.3). -/
+* one of these maps `g` extends continuously to the closed exterior, with `g (circle) = K`; and if a
+  point `b` which is not in `E` is repeated `k` times, then `b ∈ K` and `g` sends exactly `k + 2`
+  points of the circle to `b`: this is the number of arcs of `K` that end at `b` (Remark 1.3). -/
 theorem goluzin (E : Finset ℂ) (hE : 2 ≤ E.card) {K : Set ℂ} (hK : IsExtremalContinuum E K) :
     ∃ B : Multiset ℂ, B.card = E.card - 2 ∧
       (∃ g : ℂ → ℂ, DifferentiableOn ℂ g {z | 1 < ‖z‖} ∧ BijOn g {z | 1 < ‖z‖} Kᶜ ∧
@@ -202,11 +203,11 @@ theorem goluzin (E : Finset ℂ) (hE : 2 ≤ E.card) {K : Set ℂ} (hK : IsExtre
 
 /-! ## Section 4: the differential equation and the systems of equations -/
 
-/-- **Equations (4.1) and (4.3).** The extremal map of Problem 2 for `n ≥ 1` points satisfies `(z f'
-/ f)² ∏ (f - b) = C ∏ (f - a)`, with `C = ∏ (-b) / ∏ (-a)`, and along a radius, for `z t = f (t
-e^{iγ})`, `z'² t² ∏ (z - b) = C z² ∏ (z - a)`. The number of the parameters `b` is `n` minus the
-number of points of the circle that are sent to infinity: it is `n - 1`, as in the paper, if
-infinity is a free end of the boundary. -/
+/-- **Equations (4.1) and (4.3).** The extremal map of Problem 2 for `n ≥ 1` points satisfies
+`(z f' / f)² ∏ (f - b) = C ∏ (f - a)`, with `C = ∏ (-b) / ∏ (-a)`, and along a radius, for
+`z t = f (t e^{iγ})`, `z'² t² ∏ (z - b) = C z² ∏ (z - a)`. The number of the parameters `b` is `n`
+minus the number of points of the circle that are sent to infinity (at least one, and finitely
+many): it is `n - 1`, as in the paper, if infinity is a free end of the boundary. -/
 theorem IsExtremalMap.differentialEquation (E : Finset ℂ) (hne : E.Nonempty) {f : ℂ → ℂ}
     (hf : IsExtremalMap E f) :
     ∃ B : Multiset ℂ, (0 : ℂ) ∉ B ∧
@@ -220,7 +221,8 @@ theorem IsExtremalMap.differentialEquation (E : Finset ℂ) (hne : E.Nonempty) {
             ∏ a ∈ E, (f (t * cis γ) - a)) ∧
       ∃ fb : ℂ → OnePoint ℂ, ContinuousOn fb (closedBall 0 1) ∧
         (∀ z ∈ ball (0 : ℂ) 1, fb z = (f z : OnePoint ℂ)) ∧
-        B.card + {ζ ∈ sphere (0 : ℂ) 1 | fb ζ = OnePoint.infty}.ncard = E.card := by
+        B.card < E.card ∧
+          B.card + {ζ ∈ sphere (0 : ℂ) 1 | fb ζ = OnePoint.infty}.ncard = E.card := by
   obtain ⟨n, P, fb, hw, -⟩ := hf.structure E.finite_toSet hne
   obtain ⟨B, hB0, heq, hcount⟩ := exists_differentialEquation hne hf.toIsAdmissibleMap hw
     ((isExtremalMap_iff_isExtremalContinuum hne hf.toIsAdmissibleMap).1.1 hf)
@@ -229,7 +231,7 @@ theorem IsExtremalMap.differentialEquation (E : Finset ℂ) (hne : E.Nonempty) {
     fb, hw.continuousOn, hw.eq_coe, hcount⟩
 
 /-- **Section 4.1.** Once the derivative at the origin is fixed, the differential equation (4.1) has
-only one analytic solution. -/
+only one analytic solution with `f 0 = 0` (the equation is written without denominators). -/
 theorem eqOn_of_differentialEquation {A B : Multiset ℂ} (hA : (0 : ℂ) ∉ A) (hB : (0 : ℂ) ∉ B)
     {f g : ℂ → ℂ} (hf : DifferentiableOn ℂ f (ball 0 1)) (hg : DifferentiableOn ℂ g (ball 0 1))
     (hf0 : f 0 = 0) (hg0 : g 0 = 0) (hd : deriv f 0 = deriv g 0) (hd0 : deriv f 0 ≠ 0)
@@ -299,7 +301,8 @@ theorem IsExtremalMap.symmetric {E : Set ℂ} (hE : E.Finite) (hne : E.Nonempty)
   simpa using h
 
 /-- **The system of Section 4.2, first configuration** (six points with symmetry). The cut points
-are `0, β₁¹, α₁, β₂¹, β₁², α₂, β₂², α₃, β₃², α₄, β₄², β₃¹, α₅, β₄¹, 2π`. -/
+are `0, β₁¹, α₁, β₂¹, β₁², α₂, β₂², α₃, β₃², α₄, β₄², β₃¹, α₅, β₄¹, 2π`. Hypotheses: `f(1) = ∞`, and
+the partition and the map are symmetric with respect to the real axis. -/
 theorem sixPoint_system_one {P : NestedPartition 7} {f : ℂ → ℂ} {fb : ℂ → OnePoint ℂ}
     (h : IsWelding P f fb)
     (hpair : P.pair = ![13, 2, 1, 10, 5, 4, 7, 6, 9, 8, 3, 12, 11, 0])
@@ -370,7 +373,8 @@ theorem sixPoint_system_one {P : NestedPartition 7} {f : ℂ → ℂ} {fb : ℂ 
 
 /-- **The system of Section 4.2, second configuration.** The cut points are `0, β₁¹, β₁², α₁, β₂²,
 α₂, β₃², β₂¹, α₃, β₃¹, β₁³, α₄, β₂³, α₅, β₃³, β₄¹, 2π`. In the fourth equation the paper has `β₃²`
-where it should have `β₂¹`. -/
+where it should have `β₂¹`. Hypotheses: `f(1) = ∞`, and the partition and the map are symmetric
+with respect to the real axis. -/
 theorem sixPoint_system_two {P : NestedPartition 8} {f : ℂ → ℂ} {fb : ℂ → OnePoint ℂ}
     (h : IsWelding P f fb)
     (hpair : P.pair = ![15, 6, 3, 2, 5, 4, 1, 8, 7, 14, 11, 10, 13, 12, 9, 0])
@@ -459,12 +463,10 @@ theorem tendsto_isExtremalMap {m : ℕ} (hm : 0 < m) {a : Fin m → ℂ} {ak : �
 
 /-! ## Section 5: applications -/
 
-/-- **Theorem 5.1 (Makai, Hayman).** There is a universal constant `a > 0` such that
-`λ_D ≥ a / R_D²` for every simply connected domain `D`. (The proof gives `a = 1/16`.) -/
-theorem makai : ∃ a : ℝ≥0, 0 < a ∧ ∀ D : Set ℂ, IsOpen D → IsSimplyConnected D →
-    a / inradius D ^ 2 ≤ dirichletEigenvalue D := by
-  refine ⟨1 / 16, by norm_num, fun D hD hs ↦ ?_⟩
-  rw [ENNReal.coe_div (by norm_num), ENNReal.coe_one, ENNReal.coe_ofNat]
+/-- **Theorem 5.1 (Makai, Hayman)**, with the constant `a = 1/16`: `λ_D ≥ 1 / (16 R_D²)` for every
+simply connected domain `D`. -/
+theorem makai {D : Set ℂ} (hD : IsOpen D) (hs : IsSimplyConnected D) :
+    1 / 16 / inradius D ^ 2 ≤ dirichletEigenvalue D := by
   exact dirichletEigenvalue_ge hD hs
 
 /-- The function `J₀` has a positive zero, and `besselZero` is the smallest one. -/
@@ -510,12 +512,12 @@ theorem lintegral_exitTime_ball_eq {Ω : Type*} [MeasurableSpace Ω] {B : ℝ≥
     ∫⁻ ω, exitTime B z (ball 0 R) ω ∂P = ENNReal.ofReal ((R ^ 2 - ‖z‖ ^ 2) / 2) := by
   exact lintegral_exitTime_ball_eq_aux hB hz
 
-/-- **Inequality (5.2).** There is a universal constant `b` such that the expected lifetime of the
-Brownian motion in a simply connected domain `D` is at most `b R_D²`. -/
-theorem exists_lintegral_exitTime_le : ∃ b : ℝ≥0, ∀ {Ω : Type*} [MeasurableSpace Ω]
-    {B : ℝ≥0 → Ω → ℂ} {P : Measure Ω}, IsPlanarBrownianMotion B P → ∀ D : Set ℂ, IsOpen D →
-    IsSimplyConnected D → ⨆ z ∈ D, ∫⁻ ω, exitTime B z D ω ∂P ≤ b * inradius D ^ 2 := by
-  exact ⟨32, fun hB _ hD hs ↦ iSup_lintegral_exitTime_le hB hD hs⟩
+/-- **Inequality (5.2)**, with the constant `b = 32`: the expected lifetime of the Brownian motion
+in a simply connected domain `D` is at most `32 R_D²`, for every starting point in `D`. -/
+theorem lintegral_exitTime_le {Ω : Type*} [MeasurableSpace Ω] {B : ℝ≥0 → Ω → ℂ} {P : Measure Ω}
+    (hB : IsPlanarBrownianMotion B P) {D : Set ℂ} (hD : IsOpen D) (hs : IsSimplyConnected D) :
+    ⨆ z ∈ D, ∫⁻ ω, exitTime B z D ω ∂P ≤ 32 * inradius D ^ 2 := by
+  exact iSup_lintegral_exitTime_le hB hD hs
 
 /-- **Inequality (5.3)**, with the bound `𝒰 ≥ 1/4` that follows from Koebe's theorem: the image of
 the disc by a conformal map `f` has inradius at least `𝒰 |f' 0|`. -/
@@ -546,7 +548,8 @@ theorem blochLandau_div_inradius_le {D : Set ℂ} {f : ℂ → ℂ}
 /-- **Proposition 5.4.** Let `K` be the extremal continuum for the six points `0, 1, φ(z₁), φ(z̄₁),
 φ(z₂), φ(z̄₂)`, where `z_j = w_j³`. There is a conformal map `f` of the unit disc onto `D_{w₁,w₂,R}`
 with `f 0 = 0`, and every such map satisfies `1 / |f' 0| = R⁻¹ (|ψ(-8) - ψ(1)| cap K)^{1/3}`. In the
-paper `0 < |w_j| < R`; the formulas make sense, and the result is true, for all `w₁, w₂`. -/
+paper `0 < |w_j| < R`; the statement does not need it (for `w_j = 0` Lean gives a finite value to
+`φ 0`, which is infinity in the paper, so this case has no meaning in the paper). -/
 theorem proposition_5_4 {R : ℝ} (hR : 2 < R) {w₁ w₂ : ℂ} {K : Set ℂ}
     (hK : IsExtremalContinuum (sixPoints R (w₁ ^ 3) (w₂ ^ 3)) K) :
     (∃ f : ℂ → ℂ, DifferentiableOn ℂ f (ball 0 1) ∧ BijOn f (ball 0 1) (domainD R K) ∧

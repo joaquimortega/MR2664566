@@ -77,7 +77,8 @@ lemma exists_differentialEquation {n : ℕ} {P : NestedPartition n} {E : Finset 
       (∀ z ∈ ball (0 : ℂ) 1, z ≠ 0 →
         (z * deriv f z / f z) ^ 2 * (B.map fun b ↦ f z - b).prod =
           (B.map fun b ↦ -b).prod / (∏ a ∈ E, -a) * ∏ a ∈ E, (f z - a)) ∧
-      B.card + {ζ ∈ sphere (0 : ℂ) 1 | fb ζ = OnePoint.infty}.ncard = E.card := by
+      B.card < E.card ∧
+        B.card + {ζ ∈ sphere (0 : ℂ) 1 | fb ζ = OnePoint.infty}.ncard = E.card := by
   obtain ⟨F, hF, hFf, hFb⟩ := hw.exists_isExteriorWelding hf.map_zero
   have h0E : (0 : ℂ) ∉ E := hf.zero_notMem
   set E' : Finset ℂ := insert 0 (E.image Inv.inv) with hE'
