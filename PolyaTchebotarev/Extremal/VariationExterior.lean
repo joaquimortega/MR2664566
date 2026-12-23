@@ -70,52 +70,6 @@ theorem differentiableOn_extInv (h : IsExteriorMap F c) :
     DifferentiableOn ℂ (extInv F) (omitted F)ᶜ :=
   fun _ hw ↦ (hasDerivAt_extInv h hw).differentiableAt.differentiableWithinAt
 
-/-- Large values of an exterior map are only taken near the origin. -/
-theorem exists_forall_norm_lt (h : IsExteriorMap F c) {δ : ℝ} (hδ : 0 < δ) :
-    ∃ R : ℝ, ∀ u ∈ ball (0 : ℂ) 1 \ {0}, R < ‖F u‖ → ‖u‖ < δ := by
-  obtain ⟨hc, k, hk, hFk⟩ := h.hasSimplePole
-  have hk0 : AnalyticAt ℂ k 0 := hk.analyticAt (isOpen_ball.mem_nhds (mem_ball_self one_pos))
-  set g : ℂ → ℂ := fun u ↦ u / (c + u * k u) with hg
-  have hden : c + 0 * k 0 ≠ 0 := by simpa using hc
-  have hks : HasStrictDerivAt k (deriv k 0) 0 := hk0.hasStrictDerivAt
-  have hgs : HasStrictDerivAt g c⁻¹ 0 := by
-    have := (hasStrictDerivAt_id (0 : ℂ)).div
-      (((hasStrictDerivAt_id (0 : ℂ)).mul hks).const_add c) hden
-    refine this.congr_deriv ?_
-    simp
-    field_simp
-  have hmap := hgs.map_nhds_eq (inv_ne_zero hc)
-  have hV : {u : ℂ | ‖u‖ < δ ∧ ‖u‖ < 1 ∧ c + u * k u ≠ 0} ∈ 𝓝 (0 : ℂ) := by
-    have h1 : ∀ᶠ u in 𝓝 (0 : ℂ), ‖u‖ < min δ 1 := by
-      filter_upwards [ball_mem_nhds (0 : ℂ) (lt_min hδ one_pos)] with u hu
-      exact mem_ball_zero_iff.1 hu
-    have h2 : ∀ᶠ u in 𝓝 (0 : ℂ), c + u * k u ≠ 0 :=
-      (continuousAt_const.add (continuousAt_id.mul hk0.continuousAt)).eventually_ne hden
-    filter_upwards [h1, h2] with u hu1 hu2
-    exact ⟨hu1.trans_le (min_le_left _ _), hu1.trans_le (min_le_right _ _), hu2⟩
-  have himg := image_mem_map (m := g) hV
-  rw [hmap] at himg
-  have hg0 : g 0 = 0 := by simp [hg]
-  rw [hg0, Metric.mem_nhds_iff] at himg
-  obtain ⟨η, hη, hsub⟩ := himg
-  refine ⟨η⁻¹, fun u hu hlarge ↦ ?_⟩
-  have hw0 : F u ≠ 0 := norm_pos_iff.1 ((inv_pos.2 hη).trans hlarge)
-  have hwη : (F u)⁻¹ ∈ ball (0 : ℂ) η := by
-    rw [mem_ball_zero_iff, norm_inv]
-    exact inv_lt_of_inv_lt₀ hη hlarge
-  obtain ⟨v, ⟨hvδ, hv1, -⟩, hgv⟩ := hsub hwη
-  have hv0 : v ≠ 0 := by
-    rintro rfl
-    rw [hg0] at hgv
-    exact inv_ne_zero hw0 hgv.symm
-  have hvD : v ∈ ball (0 : ℂ) 1 \ {0} := ⟨mem_ball_zero_iff.2 hv1, hv0⟩
-  have hFv : F v = F u := by
-    have hgv' : (g v)⁻¹ = F u := by rw [hgv, inv_inv]
-    rw [hFk v hvD, ← hgv']
-    simp only [hg, inv_div]
-    field_simp
-  rwa [← h.injOn hvD hu hFv]
-
 /-- For an exterior map, `z * F z` tends to the residue. -/
 theorem tendsto_mul_self (h : IsExteriorMap F c) :
     Tendsto (fun z ↦ z * F z) (𝓝[≠] 0) (𝓝 c) := by
@@ -151,7 +105,7 @@ theorem exists_quotient (hF : IsExteriorMap F c) (hG : IsExteriorMap G d) {R : �
   have hψ0 : Tendsto ψ (𝓝[≠] 0) (𝓝 0) := by
     rw [Metric.tendsto_nhds]
     intro δ hδ
-    obtain ⟨M, hM⟩ := exists_forall_norm_lt hG hδ
+    obtain ⟨M, hM⟩ := hG.exists_forall_norm_lt hδ
     have h1 : ∀ᶠ z in 𝓝[≠] (0 : ℂ), M < ‖F z‖ :=
       (tendsto_norm_cobounded_atTop.comp hF.tendsto_zero).eventually_gt_atTop M
     filter_upwards [h1, hmemev] with z hz hzm

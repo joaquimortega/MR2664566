@@ -189,6 +189,15 @@ lemma exists_forall_mem_image (h : IsExteriorMap F c) {r : ℝ} (hr : 0 < r) :
     field_simp
   rw [e, hgz, inv_inv]
 
+/-- Large values of an exterior map are only taken near the origin. -/
+theorem exists_forall_norm_lt (h : IsExteriorMap F c) {δ : ℝ} (hδ : 0 < δ) :
+    ∃ R : ℝ, ∀ u ∈ ball (0 : ℂ) 1 \ {0}, R < ‖F u‖ → ‖u‖ < δ := by
+  obtain ⟨R, hR⟩ := h.exists_forall_mem_image (lt_min hδ one_pos)
+  refine ⟨R, fun u hu hlarge ↦ ?_⟩
+  obtain ⟨v, hv, hvu⟩ := hR _ hlarge
+  have := h.injOn ⟨ball_subset_ball (min_le_right _ _) hv.1, hv.2⟩ hu hvu
+  exact this ▸ (mem_ball_zero_iff.1 hv.1).trans_le (min_le_left _ _)
+
 private lemma isClosed_omitted (h : IsExteriorMap F c) : IsClosed (omitted F) :=
   (h.isOpen_image_punctured_ball le_rfl).isClosed_compl
 
