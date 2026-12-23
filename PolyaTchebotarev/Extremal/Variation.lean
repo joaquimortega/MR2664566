@@ -5,7 +5,6 @@ Authors: Joaquim Ortega-Cerdà
 -/
 module
 
-public import PolyaTchebotarev.Capacity.Problems
 public import PolyaTchebotarev.Extremal.VariationInequality
 public import PolyaTchebotarev.Extremal.VariationSplitting
 
@@ -13,8 +12,9 @@ public import PolyaTchebotarev.Extremal.VariationSplitting
 # The variation of the capacity
 
 The first variation of the capacity of a continuum `K` when it is moved by the maps `w ↦ w + ε
-ρ(w)`, `ρ` holomorphic in a neighbourhood of `K` and zero at the given points. This is the method of
-inner variations of Goluzin.
+ρ(w)`, `ρ` holomorphic in a neighbourhood of `K` and zero at the given points. If `K` has minimal
+capacity, the first variation vanishes (`circleIntegral_eq_zero_of_extremal`). This is the method
+of inner variations of Goluzin, on which the paper relies.
 
 The proof is divided in `VariationSplitting` (Laurent splitting), `VariationExterior` (the inverse
 of an exterior map), `VariationMoved` (the moved continuum `K_ε`), `VariationEstimate` (the
@@ -25,11 +25,10 @@ See `blueprint/M10_Variation.md`.
 
 ## Implementation notes
 
-* SIMPLIFICATION: the two harmonic functions are compared without the suprema `m₁`, `m₂` of the
-  blueprint: the maximum of the first one on the disc of radius `r₁` and that of the second one on
-  the circle of radius `r₀` suffice.
+* The two harmonic functions are compared without suprema: the maximum of the first one on the
+  disc of radius `r₁` and that of the second one on the circle of radius `r₀` suffice.
 * The splitting of `Φ` is done with two Cauchy integrals on fixed circles.
-* `E.Finite` is not needed. For `E = ∅` the hypothesis `hmin` cannot hold (take a point).
+* The set `E` need not be finite. For `E = ∅` the hypothesis `hmin` cannot hold (take a point).
 -/
 
 open Complex Metric Set Filter MeasureTheory
@@ -137,12 +136,8 @@ theorem circleIntegral_eq_zero_of_extremal {E K N : Set ℂ} (hK : IsContinuum K
         rw [mem_closedBall_zero_iff] at hw1
         rw [mem_ball_zero_iff, not_lt] at hw2
         exact ⟨ha.trans_le hw2, hw1.trans_lt hb⟩
-      have hd' : DifferentiableOn ℂ (fun z ↦ Φ z / z) A :=
-        hΦ.div differentiableOn_id fun z hz ↦ (hAD hz).2
-      refine Complex.circleIntegral_eq_of_differentiable_on_annulus_off_countable
-        (ht₀0.trans ha) hab countable_empty (hd'.continuousOn.mono hsub) fun w hw ↦ ?_
-      exact hd'.differentiableAt (hAo.mem_nhds (hsub ⟨ball_subset_closedBall hw.1.1,
-        fun h ↦ hw.1.2 (ball_subset_closedBall h)⟩))
+      exact circleIntegral_eq_of_differentiableOn_annulus hAo
+        (hΦ.div differentiableOn_id fun z hz ↦ (hAD hz).2) (ht₀0.trans ha) hab hsub
     have h0 : (∮ z in C(0, t₀ + 7 * d), Φ z / z) = 0 := by
       rw [hB] at hP0
       have h2pi : (2 * π * I : ℂ) ≠ 0 := by simp [Real.pi_ne_zero, I_ne_zero]

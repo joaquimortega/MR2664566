@@ -10,8 +10,9 @@ public import PolyaTchebotarev.Capacity.Chebyshev
 /-!
 # The inverse of an exterior map
 
-The inverse `Ψ` of an exterior map on its image, and the function `ψ z / z`, `ψ = Ψ_G ∘ F`, for
-two exterior maps `F`, `G`. Used in `blueprint/M10_Variation.md`.
+The inverse `Ψ` of an exterior map on its image (`extInv`), and the function `ψ z / z`,
+`ψ = Ψ_G ∘ F`, for two exterior maps `F`, `G` (`exists_quotient`). Used in
+`blueprint/M10_Variation.md`.
 -/
 
 open Complex Metric Set Filter MeasureTheory
@@ -26,95 +27,43 @@ def extInv (F : ℂ → ℂ) : ℂ → ℂ := Function.invFunOn F (ball 0 1 \ {0
 
 variable {F G : ℂ → ℂ} {c d : ℂ}
 
+/-- The complement of the omitted set of an exterior map is open. -/
 theorem isOpen_compl_omitted (h : IsExteriorMap F c) : IsOpen (omitted F)ᶜ :=
   h.isContinuum_omitted.isCompact.isClosed.isOpen_compl
 
+/-- `extInv F w` is a point of the punctured disc where `F` takes the value `w`. -/
 theorem extInv_spec {w : ℂ} (hw : w ∈ (omitted F)ᶜ) :
     extInv F w ∈ ball (0 : ℂ) 1 \ {0} ∧ F (extInv F w) = w := by
   rw [omitted, compl_compl] at hw
   exact ⟨Function.invFunOn_mem hw, Function.invFunOn_eq hw⟩
 
+/-- The values of `F` in the punctured disc are not omitted. -/
 theorem apply_mem_compl_omitted {z : ℂ} (hz : z ∈ ball (0 : ℂ) 1 \ {0}) :
     F z ∈ (omitted F)ᶜ := by
   rw [omitted, compl_compl]
   exact mem_image_of_mem F hz
 
+/-- `extInv F` is a left inverse of the exterior map `F`. -/
 theorem extInv_apply (h : IsExteriorMap F c) {z : ℂ} (hz : z ∈ ball (0 : ℂ) 1 \ {0}) :
     extInv F (F z) = z :=
   h.injOn.leftInvOn_invFunOn hz
 
-/-- The inverse of an exterior map is holomorphic, with the expected derivative. -/
+/-- The inverse of an exterior map is holomorphic on the complement of the omitted set. -/
+theorem differentiableOn_extInv (h : IsExteriorMap F c) :
+    DifferentiableOn ℂ (extInv F) (omitted F)ᶜ := by
+  rw [omitted, compl_compl]
+  exact h.differentiableOn.invFunOn (isOpen_ball.sdiff isClosed_singleton) h.injOn
+
+/-- The derivative of the inverse of an exterior map. -/
 theorem hasDerivAt_extInv (h : IsExteriorMap F c) {w : ℂ} (hw : w ∈ (omitted F)ᶜ) :
     HasDerivAt (extInv F) (deriv F (extInv F w))⁻¹ w := by
-  obtain ⟨hz, hFz⟩ := extInv_spec hw
-  set z := extInv F w
-  have hDo : IsOpen (ball (0 : ℂ) 1 \ {0}) := isOpen_ball.sdiff isClosed_singleton
-  have hs : HasStrictDerivAt F (deriv F z) z :=
-    (h.differentiableOn.analyticAt (hDo.mem_nhds hz)).hasStrictDerivAt
-  have hne := h.deriv_ne_zero hz
-  have hinv := hs.to_localInverse hne
-  rw [hFz] at hinv
-  have hleft : hs.localInverse F (deriv F z) z hne w = z := by
-    rw [← hFz]
-    exact HasStrictFDerivAt.localInverse_apply_image _
-  have hright : ∀ᶠ y in 𝓝 w, F (hs.localInverse F (deriv F z) z hne y) = y := by
-    have := HasStrictFDerivAt.eventually_right_inverse (hs.hasStrictFDerivAt_equiv hne)
-    rwa [hFz] at this
-  have hmem : ∀ᶠ y in 𝓝 w, hs.localInverse F (deriv F z) z hne y ∈ ball (0 : ℂ) 1 \ {0} :=
-    hinv.hasDerivAt.continuousAt.eventually_mem (by rw [hleft]; exact hDo.mem_nhds hz)
-  refine hinv.hasDerivAt.congr_of_eventuallyEq ?_
-  filter_upwards [hright, hmem] with y hy1 hy2
-  rw [← extInv_apply h hy2, hy1]
-
-theorem differentiableOn_extInv (h : IsExteriorMap F c) :
-    DifferentiableOn ℂ (extInv F) (omitted F)ᶜ :=
-  fun _ hw ↦ (hasDerivAt_extInv h hw).differentiableAt.differentiableWithinAt
-
-/-- Large values of an exterior map are only taken near the origin. -/
-theorem exists_forall_norm_lt (h : IsExteriorMap F c) {δ : ℝ} (hδ : 0 < δ) :
-    ∃ R : ℝ, ∀ u ∈ ball (0 : ℂ) 1 \ {0}, R < ‖F u‖ → ‖u‖ < δ := by
-  obtain ⟨hc, k, hk, hFk⟩ := h.hasSimplePole
-  have hk0 : AnalyticAt ℂ k 0 := hk.analyticAt (isOpen_ball.mem_nhds (mem_ball_self one_pos))
-  set g : ℂ → ℂ := fun u ↦ u / (c + u * k u) with hg
-  have hden : c + 0 * k 0 ≠ 0 := by simpa using hc
-  have hks : HasStrictDerivAt k (deriv k 0) 0 := hk0.hasStrictDerivAt
-  have hgs : HasStrictDerivAt g c⁻¹ 0 := by
-    have := (hasStrictDerivAt_id (0 : ℂ)).div
-      (((hasStrictDerivAt_id (0 : ℂ)).mul hks).const_add c) hden
-    refine this.congr_deriv ?_
-    simp
-    field_simp
-  have hmap := hgs.map_nhds_eq (inv_ne_zero hc)
-  have hV : {u : ℂ | ‖u‖ < δ ∧ ‖u‖ < 1 ∧ c + u * k u ≠ 0} ∈ 𝓝 (0 : ℂ) := by
-    have h1 : ∀ᶠ u in 𝓝 (0 : ℂ), ‖u‖ < min δ 1 := by
-      filter_upwards [ball_mem_nhds (0 : ℂ) (lt_min hδ one_pos)] with u hu
-      exact mem_ball_zero_iff.1 hu
-    have h2 : ∀ᶠ u in 𝓝 (0 : ℂ), c + u * k u ≠ 0 :=
-      (continuousAt_const.add (continuousAt_id.mul hk0.continuousAt)).eventually_ne hden
-    filter_upwards [h1, h2] with u hu1 hu2
-    exact ⟨hu1.trans_le (min_le_left _ _), hu1.trans_le (min_le_right _ _), hu2⟩
-  have himg := image_mem_map (m := g) hV
-  rw [hmap] at himg
-  have hg0 : g 0 = 0 := by simp [hg]
-  rw [hg0, Metric.mem_nhds_iff] at himg
-  obtain ⟨η, hη, hsub⟩ := himg
-  refine ⟨η⁻¹, fun u hu hlarge ↦ ?_⟩
-  have hw0 : F u ≠ 0 := norm_pos_iff.1 ((inv_pos.2 hη).trans hlarge)
-  have hwη : (F u)⁻¹ ∈ ball (0 : ℂ) η := by
-    rw [mem_ball_zero_iff, norm_inv]
-    exact inv_lt_of_inv_lt₀ hη hlarge
-  obtain ⟨v, ⟨hvδ, hv1, -⟩, hgv⟩ := hsub hwη
-  have hv0 : v ≠ 0 := by
-    rintro rfl
-    rw [hg0] at hgv
-    exact inv_ne_zero hw0 hgv.symm
-  have hvD : v ∈ ball (0 : ℂ) 1 \ {0} := ⟨mem_ball_zero_iff.2 hv1, hv0⟩
-  have hFv : F v = F u := by
-    have hgv' : (g v)⁻¹ = F u := by rw [hgv, inv_inv]
-    rw [hFk v hvD, ← hgv']
-    simp only [hg, inv_div]
-    field_simp
-  rwa [← h.injOn hvD hu hFv]
+  have hnhds := (isOpen_compl_omitted h).mem_nhds hw
+  have hz := (extInv_spec hw).1
+  refine HasDerivAt.of_local_left_inverse
+    ((differentiableOn_extInv h).differentiableAt hnhds).continuousAt
+    (h.differentiableOn.differentiableAt
+      ((isOpen_ball.sdiff isClosed_singleton).mem_nhds hz)).hasDerivAt (h.deriv_ne_zero hz) ?_
+  filter_upwards [hnhds] with y hy using (extInv_spec hy).2
 
 /-- For an exterior map, `z * F z` tends to the residue. -/
 theorem tendsto_mul_self (h : IsExteriorMap F c) :
@@ -151,7 +100,7 @@ theorem exists_quotient (hF : IsExteriorMap F c) (hG : IsExteriorMap G d) {R : �
   have hψ0 : Tendsto ψ (𝓝[≠] 0) (𝓝 0) := by
     rw [Metric.tendsto_nhds]
     intro δ hδ
-    obtain ⟨M, hM⟩ := exists_forall_norm_lt hG hδ
+    obtain ⟨M, hM⟩ := hG.exists_forall_norm_lt hδ
     have h1 : ∀ᶠ z in 𝓝[≠] (0 : ℂ), M < ‖F z‖ :=
       (tendsto_norm_cobounded_atTop.comp hF.tendsto_zero).eventually_gt_atTop M
     filter_upwards [h1, hmemev] with z hz hzm

@@ -21,3 +21,8 @@ let `w` be a limit of points of `Y`. Then `w≠a` because `V` is bounded; `1/(w-
 The Riemann map `f` of the disc onto `D'`, `f(0)=0`, rotated so that `f'(0)>0`, gives `F=1/f+a`, `c=1/f'(0)`.
 **`IsAdmissibleMap.isExteriorMap_inv`, `IsExteriorMap.isAdmissibleMap_inv`**: `f=f'(0)z(1+…)`, zero only at `0`; `1/f=c/z+holomorphic`. For the converse `0∈omitted F`, so `F≠0`; removable singularity at `0`. `1/a∈omitted F` ⇔ `a∉f(D)`, for `a≠0`.
 **`IsExteriorMap.image_sphere`.** `O=omitted F`. `F(ζ)`, `|ζ|=1`, is not in `F(D*)`: if `F(ζ)=F(z_0)`, the values of `F` near `ζ` are taken also near `z_0`, contradiction with injectivity. Conversely let `w∈O`. As `int O=∅`, `w=lim F(z_i)`, `z_i∈D*`; a subsequence converges to `z`, `z≠0`; `F(z)=w`, so `|z|=1`.
+
+## Implementation notes
+* `exists_forall_mem`: no sequences. The compact set of the values outside `U` in a large disc is covered by the open sets `F({0<‖z‖<r})`.
+* `exists_forall_lt_norm`, `image_sphere`: both use `isClosed_image_sdiff_zero` of M06.
+* Names: `IsExteriorMap.exists_forall_mem_image` (punctured neighbourhoods of `0` are mapped onto neighbourhoods of `∞`) and `IsExteriorMap.exists_forall_norm_lt` (large values are only taken near `0`; used in M08 and M10) are public.

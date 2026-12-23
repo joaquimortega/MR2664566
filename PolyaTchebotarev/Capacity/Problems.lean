@@ -12,17 +12,18 @@ public import TauCeti.Analysis.Complex.HolomorphicFunctions.Montel.Basic
 /-!
 # The two problems
 
-Existence of the extremal map of Problem 2 by normal families, equivalence of the two problems, and
-existence of the extremal continuum of Problem 1.
+Existence of the extremal map of Problem 2 by normal families (`exists_isExtremalMap_aux`),
+equivalence of the two problems (`isExtremalMap_iff_aux`), existence of the extremal continuum of
+Problem 1 (`exists_isExtremalContinuum`), and the description of extremal continua by exterior
+maps of minimal residue.
 
 See `blueprint/M09_Problems.md`.
 
 ## Implementation notes
 
-NOTEBOOK (p. 153, "an equivalent formulation of Problem 1"): the two problems are for different
-sets of points. Problem 2 for `E` is Problem 1 for `{0} ∪ E⁻¹` (`isExtremalMap_iff_aux`), so `n`
-points of Problem 2 give `n + 1` points of Problem 1, although the paper uses the same letters for
-both.
+The paper (p. 153) calls Problem 2 an equivalent formulation of Problem 1 with the same letters for
+the points of both. The two problems are for different sets of points: Problem 2 for `E` is
+Problem 1 for `{0} ∪ E⁻¹`, so `n` points of Problem 2 give `n + 1` points of Problem 1.
 -/
 
 open Complex Metric Set Filter MeasureTheory
@@ -109,6 +110,8 @@ theorem isAdmissibleMap_of_tendsto {f : ℕ → ℂ → ℂ} {g : ℂ → ℂ} {
     simp only [(hf _).map_zero] at h1
     exact tendsto_nhds_unique h1 tendsto_const_nhds
 
+/-- **Existence for Problem 2.** For a finite nonempty set of points without the origin there is an
+extremal map. -/
 theorem exists_isExtremalMap_aux {E : Set ℂ} (hE : E.Finite) (hne : E.Nonempty)
     (h0 : (0 : ℂ) ∉ E) : ∃ f, IsExtremalMap E f := by
   obtain ⟨a, ha⟩ := hne
@@ -185,6 +188,8 @@ theorem isExtremalMap_iff_aux {E : Set ℂ} (hne : E.Nonempty) {f : ℂ → ℂ}
       hG.hasSimplePole.1 (inv_eq_zero.2 h)
     exact (inv_le_inv₀ hpos hgpos).1 h1
 
+/-- **Existence for Problem 1.** For a finite nonempty set of points there is an extremal
+continuum. -/
 theorem exists_isExtremalContinuum {E : Set ℂ} (hE : E.Finite) (hne : E.Nonempty) :
     ∃ K, IsExtremalContinuum E K := by
   obtain ⟨a, ha⟩ := hne
@@ -244,6 +249,5 @@ theorem IsExteriorMap.isExtremalContinuum {E : Set ℂ} (hE : E.Nontrivial) {F :
   rw [hF.logCapacity_omitted, ← logCapacity_filledHull hK.isCompact hK.isConnected.nonempty, ← hO,
     hG.logCapacity_omitted, Complex.norm_real, Real.norm_of_nonneg hd.le]
   exact h1
-
 
 end PolyaTchebotarev

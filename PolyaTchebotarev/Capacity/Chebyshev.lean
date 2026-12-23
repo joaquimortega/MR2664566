@@ -8,22 +8,24 @@ module
 public import PolyaTchebotarev.Capacity.Exterior
 public import TauCeti.Analysis.Complex.Conformal.Inverse.Function
 public import TauCeti.Analysis.Normed.Module.FilledHull
+import TauCeti.Algebra.Polynomial.Derivative
 
 /-!
 # Capacity and conformal radius
 
 The logarithmic capacity (Chebyshev constant) of the omitted set of an exterior map is the modulus
-of the residue. The upper bound uses the Faber polynomials.
+of the residue (`IsExteriorMap.logCapacity_omitted`). The upper bound uses the Faber polynomials
+of the exterior map and the lower bound the maximum principle. Hence the capacity of a continuum is
+its conformal radius (`logCapacity_eq_conformalRadius_aux`). This is the capacity of the paper.
 
 See `blueprint/M08_Capacity.md`.
 
 ## Implementation notes
 
-In the upper bound the constant `L_r` of the written proof is replaced by `L_r + 1`, so that it
-is positive. In the uniqueness of the conformal radius (`logCapacity_eq_conformalRadius_aux`) the
-radius is identified with the capacity by `IsExteriorMap.logCapacity_omitted`, and the rotation
-lemma is only used for the equality of the two maps. The simple pole of `z ↦ f⁻¹ (R / z)` comes
-from the removable singularity theorem applied to `f⁻¹ v - v`.
+In the uniqueness of the conformal radius the radius is identified with the capacity by
+`IsExteriorMap.logCapacity_omitted`, and the rotation lemma is only used for the equality of the
+two maps. The simple pole of `z ↦ f⁻¹ (R / z)` comes from the removable singularity theorem
+applied to `f⁻¹ v - v`.
 -/
 
 open Complex Metric Set Filter MeasureTheory
@@ -50,9 +52,11 @@ private lemma logCapacity_le_capTerm (K : Set ℂ) {p : ℂ[X]} (hp : p.Monic) (
     logCapacity K ≤ (sSup ((fun z ↦ ‖p.eval z‖) '' K)) ^ (1 / (p.natDegree : ℝ)) :=
   ciInf_le (bddBelow_capTerm K) ⟨p, hp, hn⟩
 
+/-- The capacity is nonnegative. -/
 lemma logCapacity_nonneg (K : Set ℂ) : 0 ≤ logCapacity K :=
   Real.iInf_nonneg fun p ↦ capTerm_nonneg K p.val
 
+/-- The capacity is monotone on sets contained in a compact set. -/
 lemma logCapacity_mono {K L : Set ℂ} (hL : IsCompact L) (hK : K.Nonempty) (h : K ⊆ L) :
     logCapacity K ≤ logCapacity L := by
   refine ciInf_mono (bddBelow_capTerm K) fun p ↦ ?_
@@ -60,11 +64,13 @@ lemma logCapacity_mono {K L : Set ℂ} (hL : IsCompact L) (hK : K.Nonempty) (h :
     ?_ (by positivity)
   exact csSup_le_csSup (hL.image p.val.continuous.norm).bddAbove (hK.image _) (image_mono h)
 
+/-- The capacity of a point is zero. -/
 lemma logCapacity_singleton (a : ℂ) : logCapacity {a} = 0 := by
   refine le_antisymm ?_ (logCapacity_nonneg _)
   have h := logCapacity_le_capTerm {a} (Polynomial.monic_X_sub_C a) (by simp)
   simpa using h
 
+/-- Filling the holes of a compact set does not change its capacity. -/
 lemma logCapacity_filledHull {K : Set ℂ} (hK : IsCompact K) (hne : K.Nonempty) :
     logCapacity (TauCeti.filledHull K) = logCapacity K := by
   have hcl := hK.isClosed
@@ -85,6 +91,7 @@ lemma logCapacity_filledHull {K : Set ℂ} (hK : IsCompact K) (hne : K.Nonempty)
     (subset_closure ⟨hz, hzK⟩)
   exact le_csSup hbdd (mem_image_of_mem _ (hcl.frontier_filledHull_sdiff_subset hw))
 
+/-- The capacity is invariant under translations. -/
 lemma logCapacity_image_add (K : Set ℂ) (a : ℂ) :
     logCapacity ((fun z ↦ z + a) '' K) = logCapacity K := by
   let e : {p : ℂ[X] // p.Monic ∧ 0 < p.natDegree} ≃ {p : ℂ[X] // p.Monic ∧ 0 < p.natDegree} :=
@@ -97,6 +104,7 @@ lemma logCapacity_image_add (K : Set ℂ) (a : ℂ) :
   refine (Equiv.iInf_congr e fun p ↦ ?_).symm
   simp [e, image_image, Polynomial.natDegree_comp, Polynomial.eval_comp]
 
+/-- The capacity is invariant under complex conjugation. -/
 lemma logCapacity_image_conj (K : Set ℂ) :
     logCapacity (starRingEnd ℂ '' K) = logCapacity K := by
   let e : {p : ℂ[X] // p.Monic ∧ 0 < p.natDegree} ≃ {p : ℂ[X] // p.Monic ∧ 0 < p.natDegree} :=
@@ -165,17 +173,6 @@ private lemma sphere_subset_punctured {r : ℝ} (hr : r ∈ Ioo (0 : ℝ) 1) :
   rw [h0, norm_zero] at hz
   exact hr.1.ne hz
 
-private lemma exists_derivative_eq (s : ℂ[X]) : ∃ S : ℂ[X], S.derivative = s := by
-  induction s using Polynomial.induction_on' with
-  | add p q hp hq =>
-    obtain ⟨P, hP⟩ := hp
-    obtain ⟨Q, hQ⟩ := hq
-    exact ⟨P + Q, by simp [hP, hQ]⟩
-  | monomial n a =>
-    refine ⟨Polynomial.monomial (n + 1) (a / (n + 1)), ?_⟩
-    rw [Polynomial.derivative_monomial, Nat.add_sub_cancel, Nat.cast_add_one,
-      div_mul_cancel₀ _ (Nat.cast_add_one_ne_zero n)]
-
 private lemma continuousOn_deriv_exterior {F : ℂ → ℂ} {c : ℂ} (h : IsExteriorMap F c) {r : ℝ}
     (hr : r ∈ Ioo (0 : ℝ) 1) : ContinuousOn (deriv F) (sphere 0 r) :=
   (h.differentiableOn.deriv (isOpen_ball.sdiff isClosed_singleton)).continuousOn.mono
@@ -202,7 +199,7 @@ private lemma circleIntegral_reduce {F : ℂ → ℂ} {c : ℂ} (h : IsExteriorM
     rw [Polynomial.modByMonic_X_sub_C_eq_C_eval, ← hs] at h1
     conv_lhs => rw [← h1]
     simp
-  obtain ⟨S, hS⟩ := exists_derivative_eq s
+  obtain ⟨S, hS⟩ := Polynomial.derivative_surjective s
   have h0 : (∮ z in C(0, r), s.eval (F z) * deriv F z) = 0 := by
     refine circleIntegral.integral_eq_zero_of_hasDerivWithinAt (f := fun z ↦ S.eval (F z))
       hr.1.le fun z hz ↦ ?_
@@ -293,26 +290,17 @@ theorem IsExteriorMap.circleIntegral_div_sub {F : ℂ → ℂ} {c : ℂ} (h : Is
     (hNd.mono (closedBall_subset_ball hr.2)).circleIntegral_sub_inv_smul (mem_ball_self hr.1)]
   simp [hN]
 
-/-- The integral of `(P ∘ F + R) F' / (F - F z₀)` along a circle around `z₀`. -/
-theorem IsExteriorMap.circleIntegral_div_sub_apply {F : ℂ → ℂ} {c : ℂ} (h : IsExteriorMap F c)
-    {z₀ : ℂ} (hz₀ : z₀ ≠ 0) (P : ℂ[X]) {R : ℂ → ℂ} (hR : DifferentiableOn ℂ R (ball 0 1))
-    {r : ℝ} (hr : r ∈ Ioo ‖z₀‖ 1) :
-    (∮ z in C(0, r), (P.eval (F z) + R z) * deriv F z / (F z - F z₀)) =
-      2 * π * I * (R z₀ - R 0) := by
-  have hr' : r ∈ Ioo (0 : ℝ) 1 := ⟨(norm_nonneg z₀).trans_lt hr.1, hr.2⟩
-  have hdF := h.deriv_ne_zero (z := z₀)
-    ⟨mem_ball_zero_iff.2 (hr.1.trans hr.2), hz₀⟩
+/-- The logarithmic derivative of `F - F z₀` is `G' / G + (z - z₀)⁻¹ - z⁻¹`, with `G`
+holomorphic in the disc without zeros. -/
+private lemma exists_deriv_div_sub_apply_eq {F : ℂ → ℂ} {c : ℂ} (h : IsExteriorMap F c) {z₀ : ℂ}
+    (hz₀D : z₀ ∈ ball (0 : ℂ) 1 \ {0}) :
+    ∃ G : ℂ → ℂ, DifferentiableOn ℂ G (ball 0 1) ∧ (∀ z ∈ ball (0 : ℂ) 1, G z ≠ 0) ∧
+      ∀ z ∈ ball (0 : ℂ) 1 \ {0}, z ≠ z₀ →
+        deriv F z / (F z - F z₀) = deriv G z / G z + (z - z₀)⁻¹ - z⁻¹ := by
   obtain ⟨hc, h0, hh, hF⟩ := h.hasSimplePole
   have hD : IsOpen (ball (0 : ℂ) 1 \ {0}) := isOpen_ball.sdiff isClosed_singleton
-  have hsub := sphere_subset_punctured hr'
-  have hz₀D : z₀ ∈ ball (0 : ℂ) 1 \ {0} := ⟨mem_ball_zero_iff.2 (hr.1.trans hr.2), hz₀⟩
-  have hne0 : ∀ z ∈ sphere (0 : ℂ) r, z ≠ z₀ := by
-    intro z hz h1
-    rw [mem_sphere_zero_iff_norm, h1] at hz
-    exact hr.1.ne hz
-  have hwF : ∀ z ∈ sphere (0 : ℂ) r, F z ≠ F z₀ := fun z hz h1 ↦
-    hne0 z hz (h.injOn (hsub hz) hz₀D h1)
-  rw [circleIntegral_reduce h P hR hr' hwF]
+  have hdF := h.deriv_ne_zero hz₀D
+  have hz₀ : z₀ ≠ 0 := hz₀D.2
   set w := F z₀ with hw
   set M : ℂ → ℂ := fun z ↦ c + z * (h0 z - w) with hM
   have hMd : DifferentiableOn ℂ M (ball 0 1) :=
@@ -348,6 +336,51 @@ theorem IsExteriorMap.circleIntegral_div_sub_apply {F : ℂ → ℂ} {c : ℂ} (
     rcases h2 with h2 | h2
     · exact h1 (h.injOn ⟨hz, hz0⟩ hz₀D h2)
     · exact hz0 h2
+  refine ⟨G, hGd, hG0, fun z hzD hne ↦ ?_⟩
+  have hz0 : z ≠ 0 := hzD.2
+  have hzz : z - z₀ ≠ 0 := sub_ne_zero.2 hne
+  have h1 : HasDerivAt F (deriv F z) z :=
+    (h.differentiableOn.differentiableAt (hD.mem_nhds hzD)).hasDerivAt
+  have h2 : HasDerivAt M (deriv F z * z + (F z - w) * 1) z := by
+    refine ((h1.sub_const w).mul (hasDerivAt_id z)).congr_of_eventuallyEq ?_
+    filter_upwards [hD.mem_nhds hzD] with y hy
+    exact hMF y hy
+  have h3 : HasDerivAt M (1 * G z + (z - z₀) * deriv G z) z := by
+    have h4 : HasDerivAt G (deriv G z) z :=
+      (hGd.differentiableAt (isOpen_ball.mem_nhds hzD.1)).hasDerivAt
+    exact (((hasDerivAt_id z).sub_const z₀).mul h4).congr_of_eventuallyEq
+      (Eventually.of_forall fun y ↦ (hGM y).symm)
+  have h5 := h3.unique h2
+  have h6 : (F z - w) * z = (z - z₀) * G z := by rw [hGM z, hMF z hzD]
+  have hGz := hG0 z hzD.1
+  have h8 : deriv F z * z = G z + (z - z₀) * deriv G z - (F z - w) := by
+    linear_combination -h5
+  have h9 : F z - w = (z - z₀) * G z / z := by
+    rw [← h6, mul_div_cancel_right₀ _ hz0]
+  have h10 : deriv F z = (G z + (z - z₀) * deriv G z - (F z - w)) / z := by
+    rw [← h8, mul_div_cancel_right₀ _ hz0]
+  rw [h10, h9]
+  field_simp
+  ring
+
+/-- The integral of `(P ∘ F + R) F' / (F - F z₀)` along a circle around `z₀`. -/
+theorem IsExteriorMap.circleIntegral_div_sub_apply {F : ℂ → ℂ} {c : ℂ} (h : IsExteriorMap F c)
+    {z₀ : ℂ} (hz₀ : z₀ ≠ 0) (P : ℂ[X]) {R : ℂ → ℂ} (hR : DifferentiableOn ℂ R (ball 0 1))
+    {r : ℝ} (hr : r ∈ Ioo ‖z₀‖ 1) :
+    (∮ z in C(0, r), (P.eval (F z) + R z) * deriv F z / (F z - F z₀)) =
+      2 * π * I * (R z₀ - R 0) := by
+  have hr' : r ∈ Ioo (0 : ℝ) 1 := ⟨(norm_nonneg z₀).trans_lt hr.1, hr.2⟩
+  have hsub := sphere_subset_punctured hr'
+  have hz₀D : z₀ ∈ ball (0 : ℂ) 1 \ {0} := ⟨mem_ball_zero_iff.2 (hr.1.trans hr.2), hz₀⟩
+  have hne0 : ∀ z ∈ sphere (0 : ℂ) r, z ≠ z₀ := by
+    intro z hz h1
+    rw [mem_sphere_zero_iff_norm, h1] at hz
+    exact hr.1.ne hz
+  have hwF : ∀ z ∈ sphere (0 : ℂ) r, F z ≠ F z₀ := fun z hz h1 ↦
+    hne0 z hz (h.injOn (hsub hz) hz₀D h1)
+  rw [circleIntegral_reduce h P hR hr' hwF]
+  obtain ⟨G, hGd, hG0, hdec⟩ := exists_deriv_div_sub_apply_eq h hz₀D
+  set w := F z₀
   set L : ℂ → ℂ := fun z ↦ (P.eval w + R z) * (deriv G z / G z) with hL
   have hLd : DifferentiableOn ℂ L (ball 0 1) :=
     (hR.const_add _).mul ((hGd.deriv isOpen_ball).div hGd hG0)
@@ -356,35 +389,8 @@ theorem IsExteriorMap.circleIntegral_div_sub_apply {F : ℂ → ℂ} {c : ℂ} (
   have he : EqOn (fun z ↦ (P.eval w + R z) * (deriv F z / (F z - w)))
       (fun z ↦ L z + (z - z₀)⁻¹ • N z - (z - 0)⁻¹ • N z) (sphere 0 r) := by
     intro z hz
-    have hzD := hsub hz
-    have hz0 : z ≠ 0 := hzD.2
-    have hzz : z - z₀ ≠ 0 := sub_ne_zero.2 (hne0 z hz)
-    have h1 : HasDerivAt F (deriv F z) z :=
-      (h.differentiableOn.differentiableAt (hD.mem_nhds hzD)).hasDerivAt
-    have h2 : HasDerivAt M (deriv F z * z + (F z - w) * 1) z := by
-      refine ((h1.sub_const w).mul (hasDerivAt_id z)).congr_of_eventuallyEq ?_
-      filter_upwards [hD.mem_nhds hzD] with y hy
-      exact hMF y hy
-    have h3 : HasDerivAt M (1 * G z + (z - z₀) * deriv G z) z := by
-      have h4 : HasDerivAt G (deriv G z) z :=
-        (hGd.differentiableAt (isOpen_ball.mem_nhds hzD.1)).hasDerivAt
-      exact (((hasDerivAt_id z).sub_const z₀).mul h4).congr_of_eventuallyEq
-        (Eventually.of_forall fun y ↦ (hGM y).symm)
-    have h5 := h3.unique h2
-    have h6 : (F z - w) * z = (z - z₀) * G z := by rw [hGM z, hMF z hzD]
-    have hGz := hG0 z hzD.1
-    have h7 : deriv F z / (F z - w) = deriv G z / G z + (z - z₀)⁻¹ - z⁻¹ := by
-      have h8 : deriv F z * z = G z + (z - z₀) * deriv G z - (F z - w) := by
-        linear_combination -h5
-      have h9 : F z - w = (z - z₀) * G z / z := by
-        rw [← h6, mul_div_cancel_right₀ _ hz0]
-      have h10 : deriv F z = (G z + (z - z₀) * deriv G z - (F z - w)) / z := by
-        rw [← h8, mul_div_cancel_right₀ _ hz0]
-      rw [h10, h9]
-      field_simp
-      ring
     simp only [hL, hN]
-    rw [h7, sub_zero, smul_eq_mul, smul_eq_mul]
+    rw [hdec z (hsub hz) (hne0 z hz), sub_zero, smul_eq_mul, smul_eq_mul]
     ring
   have hsub' : sphere (0 : ℂ) r ⊆ ball 0 1 := hsub.trans sdiff_subset
   have hi1 : CircleIntegrable L 0 r := (hLd.continuousOn.mono hsub').circleIntegrable hr'.1.le
@@ -406,146 +412,155 @@ theorem IsExteriorMap.circleIntegral_div_sub_apply {F : ℂ → ℂ} {c : ℂ} (
   simp only [hN, smul_eq_mul, zero_add]
   ring
 
-/-- **Capacity and conformal radius.** -/
+/-- The upper bound of the capacity of the omitted set, by the Faber polynomials. -/
+private lemma logCapacity_omitted_le_div {F : ℂ → ℂ} {c : ℂ} (h : IsExteriorMap F c) {r : ℝ}
+    (hr : r ∈ Ioo (0 : ℝ) 1) : logCapacity (omitted F) ≤ ‖c‖ / r := by
+  have hO := h.isContinuum_omitted
+  have hsub := sphere_subset_punctured hr
+  have hsph : (sphere (0 : ℂ) r).Nonempty := NormedSpace.sphere_nonempty.2 hr.1.le
+  have hFc : ContinuousOn F (sphere 0 r) := h.differentiableOn.continuousOn.mono hsub
+  obtain ⟨z₁, hz₁, hmin⟩ := (isCompact_sphere (0 : ℂ) r).exists_isMinOn hsph
+    ((continuous_infDist_pt (omitted F)).comp_continuousOn hFc)
+  set δ := infDist (F z₁) (omitted F)
+  have hδ : 0 < δ :=
+    (hO.isCompact.isClosed.notMem_iff_infDist_pos hO.isConnected.nonempty).1
+      fun h1 ↦ h1 (mem_image_of_mem F (hsub hz₁))
+  obtain ⟨z₂, _, hmax⟩ := (isCompact_sphere (0 : ℂ) r).exists_isMaxOn hsph
+    (continuousOn_deriv_exterior h hr).norm
+  set B := ‖deriv F z₂‖
+  set L := r * B / δ with hLdef
+  have hL : 0 ≤ L := div_nonneg (mul_nonneg hr.1.le (norm_nonneg _)) hδ.le
+  have hn : ∀ n : ℕ, 0 < n →
+      logCapacity (omitted F) ≤ ‖c‖ / r * (L + 1) ^ (1 / (n : ℝ)) := by
+    intro n hn
+    obtain ⟨p, R, hpd, hpc, hR, hR0, hpR⟩ :=
+      h.exists_polynomial_sub n (g := fun _ ↦ c ^ n) (differentiableOn_const _)
+    rw [div_self (pow_ne_zero _ h.hasSimplePole.1)] at hpc
+    have hpm : p.Monic := Polynomial.monic_of_natDegree_le_of_coeff_eq_one n hpd hpc
+    have hpn : p.natDegree = n :=
+      le_antisymm hpd (Polynomial.le_natDegree_of_ne_zero (by rw [hpc]; exact one_ne_zero))
+    have hbound : ∀ w ∈ omitted F, ‖p.eval w‖ ≤ (‖c‖ / r) ^ n * (L + 1) := by
+      intro w hw
+      have h1 := h.circleIntegral_div_sub hw p hR hr
+      have h2 : ∀ z ∈ sphere (0 : ℂ) r,
+          ‖(p.eval (F z) + R z) * deriv F z / (F z - w)‖ ≤ (‖c‖ / r) ^ n * (B / δ) := by
+        intro z hz
+        have h3 : δ ≤ ‖F z - w‖ := by
+          rw [← dist_eq_norm]
+          exact (hmin hz).trans (infDist_le_dist_of_mem hw)
+        rw [← hpR z (hsub hz), norm_div, norm_mul, norm_div, norm_pow, norm_pow,
+          mem_sphere_zero_iff_norm.1 hz, ← div_pow, mul_div_assoc]
+        exact mul_le_mul_of_nonneg_left (div_le_div₀ (norm_nonneg _) (hmax hz) hδ h3)
+          (pow_nonneg (div_nonneg (norm_nonneg _) hr.1.le) _)
+      have h4 := circleIntegral.norm_integral_le_of_norm_le_const hr.1.le h2
+      rw [h1, hR0, add_zero, norm_neg, norm_mul] at h4
+      have h5 : ‖2 * (π : ℂ) * I‖ = 2 * π := by
+        simp [abs_of_pos Real.pi_pos]
+      rw [h5] at h4
+      have h6 : 2 * π * r * ((‖c‖ / r) ^ n * (B / δ)) = 2 * π * ((‖c‖ / r) ^ n * L) := by
+        rw [hLdef]
+        ring
+      rw [h6] at h4
+      refine (le_of_mul_le_mul_left h4 Real.two_pi_pos).trans ?_
+      have : 0 ≤ ‖c‖ / r := div_nonneg (norm_nonneg _) hr.1.le
+      gcongr
+      exact le_add_of_nonneg_right zero_le_one
+    have hcr : 0 ≤ ‖c‖ / r := div_nonneg (norm_nonneg _) hr.1.le
+    refine (logCapacity_le_capTerm (omitted F) hpm (hpn ▸ hn)).trans ?_
+    rw [hpn]
+    have h7 : sSup ((fun z ↦ ‖p.eval z‖) '' omitted F) ≤ (‖c‖ / r) ^ n * (L + 1) := by
+      refine csSup_le (hO.isConnected.nonempty.image _) ?_
+      rintro _ ⟨w, hw, rfl⟩
+      exact hbound w hw
+    refine (Real.rpow_le_rpow (Real.sSup_nonneg (by
+      rintro _ ⟨z, _, rfl⟩; exact norm_nonneg _)) h7 (by positivity)).trans_eq ?_
+    rw [Real.mul_rpow (pow_nonneg hcr _) (by linarith), one_div,
+      Real.pow_rpow_inv_natCast hcr hn.ne']
+  have hlim : Tendsto (fun n : ℕ ↦ ‖c‖ / r * (L + 1) ^ (1 / (n : ℝ))) atTop
+      (𝓝 (‖c‖ / r)) := by
+    have h1 : Tendsto (fun n : ℕ ↦ (L + 1) ^ (1 / (n : ℝ))) atTop (𝓝 ((L + 1) ^ (0 : ℝ))) :=
+      ((Real.continuous_const_rpow (by linarith : L + 1 ≠ 0)).tendsto 0).comp
+        tendsto_one_div_atTop_nhds_zero_nat
+    rw [Real.rpow_zero] at h1
+    simpa using h1.const_mul (‖c‖ / r)
+  exact ge_of_tendsto hlim (eventually_atTop.2 ⟨1, fun n h1 ↦ hn n h1⟩)
+
+/-- The lower bound: a monic polynomial of degree `n` is at least `‖c‖ ^ n` somewhere on the
+omitted set, by the maximum principle for `p (F z) z ^ n`. -/
+private lemma pow_norm_le_sSup_norm_eval {F : ℂ → ℂ} {c : ℂ} (h : IsExteriorMap F c) {p : ℂ[X]}
+    (hpm : p.Monic) : ‖c‖ ^ p.natDegree ≤ sSup ((fun z ↦ ‖p.eval z‖) '' omitted F) := by
+  have hO := h.isContinuum_omitted
+  set n := p.natDegree with hndef
+  set M := sSup ((fun z ↦ ‖p.eval z‖) '' omitted F)
+  refine le_of_forall_gt_imp_ge_of_dense fun M' hM' ↦ ?_
+  obtain ⟨_, h0, hh, hF⟩ := h.hasSimplePole
+  have hU : IsOpen {w : ℂ | ‖p.eval w‖ < M'} := isOpen_lt p.continuous.norm continuous_const
+  have hfr : frontier (omitted F) ⊆ {w : ℂ | ‖p.eval w‖ < M'} := by
+    refine hO.isCompact.isClosed.frontier_subset.trans fun w hw ↦ ?_
+    exact (le_csSup (hO.isCompact.image p.continuous.norm).bddAbove
+      (mem_image_of_mem _ hw)).trans_lt hM'
+  obtain ⟨r, hr, hrU⟩ := h.exists_forall_mem hU hfr
+  set u : ℂ → ℂ := fun z ↦ c + z * h0 z with hu
+  have hud : DifferentiableOn ℂ u (ball 0 1) :=
+    (differentiableOn_const c).add (differentiableOn_id.mul hh)
+  set H : ℂ → ℂ := fun z ↦ ∑ i ∈ Finset.range (n + 1), p.coeff i * u z ^ i * z ^ (n - i)
+    with hH
+  have hHd : DifferentiableOn ℂ H (ball 0 1) := by
+    refine DifferentiableOn.fun_sum fun i _ ↦ ?_
+    exact ((hud.pow i).const_mul _).mul (differentiableOn_id.pow _)
+  have hH0 : H 0 = c ^ n := by
+    simp only [hH]
+    rw [Finset.sum_range_succ, Finset.sum_eq_zero, zero_add]
+    · simp [hu, hndef, hpm.coeff_natDegree]
+    · intro i hi
+      rw [Finset.mem_range] at hi
+      rw [zero_pow (Nat.sub_ne_zero_of_lt hi), mul_zero]
+  have hHF : ∀ z ∈ ball (0 : ℂ) 1 \ {0}, H z = p.eval (F z) * z ^ n := by
+    intro z hz
+    have hz0 : z ≠ 0 := hz.2
+    have hFu : F z = u z / z := by
+      rw [hF z hz, hu]
+      field_simp
+    rw [Polynomial.eval_eq_sum_range, ← hndef, Finset.sum_mul]
+    refine Finset.sum_congr rfl fun i hi ↦ ?_
+    rw [Finset.mem_range, Nat.lt_succ_iff] at hi
+    rw [hFu, div_pow, ← pow_sub_mul_pow z hi]
+    field_simp
+  obtain ⟨ρ, hρ1, hρ2⟩ := exists_between hr.2
+  have hρ : ρ ∈ Ioo (0 : ℝ) 1 := ⟨hr.1.trans hρ1, hρ2⟩
+  have hmax : ‖H 0‖ ≤ M' := by
+    refine Complex.norm_le_of_forall_mem_frontier_norm_le (U := ball (0 : ℂ) ρ) isBounded_ball
+      (hHd.diffContOnCl_ball (closedBall_subset_ball hρ.2)) (fun z hz ↦ ?_)
+      (subset_closure (mem_ball_self hρ.1))
+    rw [frontier_ball _ hρ.1.ne'] at hz
+    have hzD := sphere_subset_punctured hρ hz
+    have hzn := mem_sphere_zero_iff_norm.1 hz
+    rw [hHF z hzD, norm_mul, norm_pow, hzn]
+    have h1 : ‖p.eval (F z)‖ < M' :=
+      hrU z (hzn ▸ hρ1) (hzn ▸ hρ.2)
+    exact (mul_le_of_le_one_right (norm_nonneg _) (pow_le_one₀ hρ.1.le hρ.2.le)).trans h1.le
+  rwa [hH0, norm_pow] at hmax
+
+/-- **Capacity and conformal radius.** The capacity of the omitted set of an exterior map is the
+modulus of the residue. -/
 theorem IsExteriorMap.logCapacity_omitted {F : ℂ → ℂ} {c : ℂ} (h : IsExteriorMap F c) :
     logCapacity (omitted F) = ‖c‖ := by
-  have hO := h.isContinuum_omitted
   refine le_antisymm ?_ ?_
-  · have key : ∀ r ∈ Ioo (0 : ℝ) 1, logCapacity (omitted F) ≤ ‖c‖ / r := by
-      intro r hr
-      have hsub := sphere_subset_punctured hr
-      have hsph : (sphere (0 : ℂ) r).Nonempty := NormedSpace.sphere_nonempty.2 hr.1.le
-      have hFc : ContinuousOn F (sphere 0 r) := h.differentiableOn.continuousOn.mono hsub
-      obtain ⟨z₁, hz₁, hmin⟩ := (isCompact_sphere (0 : ℂ) r).exists_isMinOn hsph
-        ((continuous_infDist_pt (omitted F)).comp_continuousOn hFc)
-      set δ := infDist (F z₁) (omitted F)
-      have hδ : 0 < δ :=
-        (hO.isCompact.isClosed.notMem_iff_infDist_pos hO.isConnected.nonempty).1
-          fun h1 ↦ h1 (mem_image_of_mem F (hsub hz₁))
-      obtain ⟨z₂, _, hmax⟩ := (isCompact_sphere (0 : ℂ) r).exists_isMaxOn hsph
-        (continuousOn_deriv_exterior h hr).norm
-      set B := ‖deriv F z₂‖
-      set L := r * B / δ with hLdef
-      have hL : 0 ≤ L := div_nonneg (mul_nonneg hr.1.le (norm_nonneg _)) hδ.le
-      have hn : ∀ n : ℕ, 0 < n →
-          logCapacity (omitted F) ≤ ‖c‖ / r * (L + 1) ^ (1 / (n : ℝ)) := by
-        intro n hn
-        obtain ⟨p, R, hpd, hpc, hR, hR0, hpR⟩ :=
-          h.exists_polynomial_sub n (g := fun _ ↦ c ^ n) (differentiableOn_const _)
-        rw [div_self (pow_ne_zero _ h.hasSimplePole.1)] at hpc
-        have hpm : p.Monic := Polynomial.monic_of_natDegree_le_of_coeff_eq_one n hpd hpc
-        have hpn : p.natDegree = n :=
-          le_antisymm hpd (Polynomial.le_natDegree_of_ne_zero (by rw [hpc]; exact one_ne_zero))
-        have hbound : ∀ w ∈ omitted F, ‖p.eval w‖ ≤ (‖c‖ / r) ^ n * (L + 1) := by
-          intro w hw
-          have h1 := h.circleIntegral_div_sub hw p hR hr
-          have h2 : ∀ z ∈ sphere (0 : ℂ) r,
-              ‖(p.eval (F z) + R z) * deriv F z / (F z - w)‖ ≤ (‖c‖ / r) ^ n * (B / δ) := by
-            intro z hz
-            have h3 : δ ≤ ‖F z - w‖ := by
-              rw [← dist_eq_norm]
-              exact (hmin hz).trans (infDist_le_dist_of_mem hw)
-            rw [← hpR z (hsub hz), norm_div, norm_mul, norm_div, norm_pow, norm_pow,
-              mem_sphere_zero_iff_norm.1 hz, ← div_pow, mul_div_assoc]
-            exact mul_le_mul_of_nonneg_left (div_le_div₀ (norm_nonneg _) (hmax hz) hδ h3)
-              (pow_nonneg (div_nonneg (norm_nonneg _) hr.1.le) _)
-          have h4 := circleIntegral.norm_integral_le_of_norm_le_const hr.1.le h2
-          rw [h1, hR0, add_zero, norm_neg, norm_mul] at h4
-          have h5 : ‖2 * (π : ℂ) * I‖ = 2 * π := by
-            simp [abs_of_pos Real.pi_pos]
-          rw [h5] at h4
-          have h6 : 2 * π * r * ((‖c‖ / r) ^ n * (B / δ)) = 2 * π * ((‖c‖ / r) ^ n * L) := by
-            rw [hLdef]
-            ring
-          rw [h6] at h4
-          refine (le_of_mul_le_mul_left h4 Real.two_pi_pos).trans ?_
-          have : 0 ≤ ‖c‖ / r := div_nonneg (norm_nonneg _) hr.1.le
-          gcongr
-          exact le_add_of_nonneg_right zero_le_one
-        have hcr : 0 ≤ ‖c‖ / r := div_nonneg (norm_nonneg _) hr.1.le
-        refine (logCapacity_le_capTerm (omitted F) hpm (hpn ▸ hn)).trans ?_
-        rw [hpn]
-        have h7 : sSup ((fun z ↦ ‖p.eval z‖) '' omitted F) ≤ (‖c‖ / r) ^ n * (L + 1) := by
-          refine csSup_le (hO.isConnected.nonempty.image _) ?_
-          rintro _ ⟨w, hw, rfl⟩
-          exact hbound w hw
-        refine (Real.rpow_le_rpow (Real.sSup_nonneg (by
-          rintro _ ⟨z, _, rfl⟩; exact norm_nonneg _)) h7 (by positivity)).trans_eq ?_
-        rw [Real.mul_rpow (pow_nonneg hcr _) (by linarith), one_div,
-          Real.pow_rpow_inv_natCast hcr hn.ne']
-      have hlim : Tendsto (fun n : ℕ ↦ ‖c‖ / r * (L + 1) ^ (1 / (n : ℝ))) atTop
-          (𝓝 (‖c‖ / r)) := by
-        have h1 : Tendsto (fun n : ℕ ↦ (L + 1) ^ (1 / (n : ℝ))) atTop (𝓝 ((L + 1) ^ (0 : ℝ))) :=
-          ((Real.continuous_const_rpow (by linarith : L + 1 ≠ 0)).tendsto 0).comp
-            tendsto_one_div_atTop_nhds_zero_nat
-        rw [Real.rpow_zero] at h1
-        simpa using h1.const_mul (‖c‖ / r)
-      exact ge_of_tendsto hlim (eventually_atTop.2 ⟨1, fun n h1 ↦ hn n h1⟩)
-    have hlim : Tendsto (fun r : ℝ ↦ ‖c‖ / r) (𝓝[<] 1) (𝓝 ‖c‖) := by
+  · have hlim : Tendsto (fun r : ℝ ↦ ‖c‖ / r) (𝓝[<] 1) (𝓝 ‖c‖) := by
       have h1 : Tendsto (fun r : ℝ ↦ ‖c‖ / r) (𝓝 1) (𝓝 (‖c‖ / 1)) :=
         tendsto_const_nhds.div tendsto_id one_ne_zero
       rw [div_one] at h1
       exact h1.mono_left nhdsWithin_le_nhds
     refine ge_of_tendsto hlim ?_
     filter_upwards [Ioo_mem_nhdsLT (zero_lt_one' ℝ)] with r hr
-    exact key r hr
+    exact logCapacity_omitted_le_div h hr
   · refine le_ciInf fun ⟨p, hpm, hpn⟩ ↦ ?_
-    set n := p.natDegree with hndef
-    set M := sSup ((fun z ↦ ‖p.eval z‖) '' omitted F)
-    suffices hsuff : ‖c‖ ^ n ≤ M by
-      have h1 := Real.rpow_le_rpow (pow_nonneg (norm_nonneg c) n) hsuff
-        (by positivity : (0 : ℝ) ≤ (n : ℝ)⁻¹)
-      rw [Real.pow_rpow_inv_natCast (norm_nonneg c) hpn.ne'] at h1
-      rwa [one_div]
-    refine le_of_forall_gt_imp_ge_of_dense fun M' hM' ↦ ?_
-    obtain ⟨_, h0, hh, hF⟩ := h.hasSimplePole
-    have hU : IsOpen {w : ℂ | ‖p.eval w‖ < M'} := isOpen_lt p.continuous.norm continuous_const
-    have hfr : frontier (omitted F) ⊆ {w : ℂ | ‖p.eval w‖ < M'} := by
-      refine hO.isCompact.isClosed.frontier_subset.trans fun w hw ↦ ?_
-      exact (le_csSup (hO.isCompact.image p.continuous.norm).bddAbove
-        (mem_image_of_mem _ hw)).trans_lt hM'
-    obtain ⟨r, hr, hrU⟩ := h.exists_forall_mem hU hfr
-    set u : ℂ → ℂ := fun z ↦ c + z * h0 z with hu
-    have hud : DifferentiableOn ℂ u (ball 0 1) :=
-      (differentiableOn_const c).add (differentiableOn_id.mul hh)
-    set H : ℂ → ℂ := fun z ↦ ∑ i ∈ Finset.range (n + 1), p.coeff i * u z ^ i * z ^ (n - i)
-      with hH
-    have hHd : DifferentiableOn ℂ H (ball 0 1) := by
-      refine DifferentiableOn.fun_sum fun i _ ↦ ?_
-      exact ((hud.pow i).const_mul _).mul (differentiableOn_id.pow _)
-    have hH0 : H 0 = c ^ n := by
-      simp only [hH]
-      rw [Finset.sum_range_succ, Finset.sum_eq_zero, zero_add]
-      · simp [hu, hndef, hpm.coeff_natDegree]
-      · intro i hi
-        rw [Finset.mem_range] at hi
-        rw [zero_pow (Nat.sub_ne_zero_of_lt hi), mul_zero]
-    have hHF : ∀ z ∈ ball (0 : ℂ) 1 \ {0}, H z = p.eval (F z) * z ^ n := by
-      intro z hz
-      have hz0 : z ≠ 0 := hz.2
-      have hFu : F z = u z / z := by
-        rw [hF z hz, hu]
-        field_simp
-      rw [Polynomial.eval_eq_sum_range, ← hndef, Finset.sum_mul]
-      refine Finset.sum_congr rfl fun i hi ↦ ?_
-      rw [Finset.mem_range, Nat.lt_succ_iff] at hi
-      rw [hFu, div_pow, ← pow_sub_mul_pow z hi]
-      field_simp
-    obtain ⟨ρ, hρ1, hρ2⟩ := exists_between hr.2
-    have hρ : ρ ∈ Ioo (0 : ℝ) 1 := ⟨hr.1.trans hρ1, hρ2⟩
-    have hmax : ‖H 0‖ ≤ M' := by
-      refine Complex.norm_le_of_forall_mem_frontier_norm_le (U := ball (0 : ℂ) ρ) isBounded_ball
-        (hHd.diffContOnCl_ball (closedBall_subset_ball hρ.2)) (fun z hz ↦ ?_)
-        (subset_closure (mem_ball_self hρ.1))
-      rw [frontier_ball _ hρ.1.ne'] at hz
-      have hzD := sphere_subset_punctured hρ hz
-      have hzn := mem_sphere_zero_iff_norm.1 hz
-      rw [hHF z hzD, norm_mul, norm_pow, hzn]
-      have h1 : ‖p.eval (F z)‖ < M' :=
-        hrU z (hzn ▸ hρ1) (hzn ▸ hρ.2)
-      exact (mul_le_of_le_one_right (norm_nonneg _) (pow_le_one₀ hρ.1.le hρ.2.le)).trans h1.le
-    rwa [hH0, norm_pow] at hmax
+    have h1 := Real.rpow_le_rpow (pow_nonneg (norm_nonneg c) p.natDegree)
+      (pow_norm_le_sSup_norm_eval h hpm) (by positivity : (0 : ℝ) ≤ (p.natDegree : ℝ)⁻¹)
+    rw [Real.pow_rpow_inv_natCast (norm_nonneg c) hpn.ne'] at h1
+    rwa [one_div]
 
+/-- A continuum with more than one point has positive capacity. -/
 lemma logCapacity_pos {K : Set ℂ} (hK : IsContinuum K) (hn : K.Nontrivial) :
     0 < logCapacity K := by
   obtain ⟨F, c, hc, hF, hO⟩ := exists_isExteriorMap hK hn
@@ -769,45 +784,14 @@ private lemma exists_bijOn_exterior_disc {K : Set ℂ} (hK : IsContinuum K) (hn 
     simp only [hGF _ hz, div_div_cancel₀ hc0']
   · obtain ⟨_, h0, hh, hF0⟩ := hF.hasSimplePole
     have hnhds : ball (0 : ℂ) 1 ∈ 𝓝 (0 : ℂ) := isOpen_ball.mem_nhds (mem_ball_self one_pos)
-    set u : ℂ → ℂ := fun z ↦ c + z * h0 z with hu
-    have hua : AnalyticAt ℂ u 0 := analyticAt_const.add (analyticAt_id.mul (hh.analyticAt hnhds))
-    have hu0 : u 0 = c := by simp [hu]
-    set φ : ℂ → ℂ := fun z ↦ z / u z with hφ
-    have hφa : AnalyticAt ℂ φ 0 := analyticAt_id.div hua (hu0 ▸ hc0')
-    have hφ0 : φ 0 = 0 := by simp [hφ]
-    have hφ' : HasDerivAt φ (c : ℂ)⁻¹ 0 := by
-      have h1 := (hasDerivAt_id (0 : ℂ)).div hua.differentiableAt.hasDerivAt (hu0 ▸ hc0')
-      have h2 : (1 * u 0 - id 0 * deriv u 0) / u 0 ^ 2 = (c : ℂ)⁻¹ := by
-        rw [hu0, id, zero_mul, sub_zero, one_mul]
-        field_simp
-      rw [h2] at h1
-      exact h1
-    have hnc : ¬ ∀ᶠ z in 𝓝 (0 : ℂ), φ z = φ 0 := by
-      intro h1
-      have h2 : HasDerivAt φ 0 0 := (hasDerivAt_const (0 : ℂ) (φ 0)).congr_of_eventuallyEq h1
-      exact inv_ne_zero hc0' (hφ'.unique h2)
-    have hopen := (hφa.eventually_constant_or_nhds_le_map_nhds).resolve_left hnc
-    rw [hφ0] at hopen
     have hGlim : Tendsto G (Bornology.cobounded ℂ) (𝓝 0) := by
-      intro V hV
-      have h1 : φ '' (V ∩ ball 0 1) ∈ 𝓝 (0 : ℂ) := hopen (mem_map.2
-        (mem_of_superset (inter_mem hV hnhds) (subset_preimage_image _ _)))
-      have h2 : ∀ᶠ w : ℂ in Bornology.cobounded ℂ, w⁻¹ ∈ φ '' (V ∩ ball 0 1) :=
-        tendsto_inv₀_cobounded.eventually h1
-      have h3 : ∀ᶠ w : ℂ in Bornology.cobounded ℂ, w ≠ 0 := Bornology.eventually_ne_cobounded 0
-      rw [mem_map]
-      filter_upwards [h2, h3] with w hw hw0
-      obtain ⟨z, ⟨hzV, hz1⟩, hzw⟩ := hw
-      have hz0 : z ≠ 0 := by
-        intro h4
-        rw [h4, hφ0] at hzw
-        exact inv_ne_zero hw0 hzw.symm
-      have hFz : F z = w := by
-        rw [hF0 z ⟨hz1, hz0⟩, ← inv_inv w, ← hzw, hφ, hu]
-        simp only [inv_div]
-        field_simp
-      rw [mem_preimage, ← hFz, hGF z ⟨hz1, hz0⟩]
-      exact hzV
+      rw [Metric.tendsto_nhds]
+      intro δ hδ
+      obtain ⟨R, hR⟩ := hF.exists_forall_norm_lt hδ
+      have h1 : ∀ᶠ w : ℂ in Bornology.cobounded ℂ, w ∈ Kᶜ := hK.isCompact.isBounded.compl
+      filter_upwards [h1, tendsto_norm_cobounded_atTop.eventually_gt_atTop R] with w hw hwR
+      rw [dist_zero_right]
+      exact hR _ (hGm w hw).1 (by rwa [(hGm w hw).2])
     refine ⟨-h0 0, ?_⟩
     have h1 : Tendsto (fun w ↦ -h0 (G w)) (Bornology.cobounded ℂ) (𝓝 (-h0 0)) :=
       ((hh.analyticAt hnhds).continuousAt.tendsto.comp hGlim).neg
@@ -818,6 +802,9 @@ private lemma exists_bijOn_exterior_disc {K : Set ℂ} (hK : IsContinuum K) (hn 
     rw [(hGm w hw).2] at h3
     linear_combination h3
 
+/-- The complement of a continuum `K` with connected complement is mapped conformally onto
+`{logCapacity K < ‖w‖}` by a map with `f z - z` convergent at infinity, and such a map and the
+radius of the disc are unique. -/
 theorem logCapacity_eq_conformalRadius_aux {K : Set ℂ} (hK : IsContinuum K) (hn : K.Nontrivial)
     (hc : IsConnected Kᶜ) :
     (∃ f : ℂ → ℂ, DifferentiableOn ℂ f Kᶜ ∧ BijOn f Kᶜ {w | logCapacity K < ‖w‖} ∧
@@ -875,6 +862,5 @@ theorem logCapacity_eq_conformalRadius_aux {K : Set ℂ} (hK : IsContinuum K) (h
   have h2 := hG.injOn hz hz' (h1.trans hGz.symm)
   have h3 := congrArg (fun x ↦ (R : ℂ) / x) h2
   simpa [div_div_cancel₀ (Complex.ofReal_ne_zero.2 hR.ne')] using h3
-
 
 end PolyaTchebotarev

@@ -6,12 +6,14 @@ Authors: Joaquim Ortega-Cerdà
 module
 
 public import PolyaTchebotarev.Extremal.VariationExterior
+import TauCeti.Analysis.Complex.Annulus.Basic
 
 /-!
 # The moved continuum
 
-The geometry of the maps `V_ε w = w + ε ρ w` near a continuum `K`: steps 2 and 3 of
-`blueprint/M10_Variation.md`.
+The geometry of the maps `V_ε w = w + ε ρ w` (`moveMap`) near a continuum `K`: for small `ε` the
+map is injective near `K`, and the images of the annuli near the unit circle stay outside the
+filled hull of `V_ε K`. These are steps 2 and 3 of `blueprint/M10_Variation.md`.
 -/
 
 open Complex Metric Set Filter MeasureTheory
@@ -24,22 +26,12 @@ namespace PolyaTchebotarev
 /-- The map `w ↦ w + ε ρ w` of the variation. -/
 def moveMap (ρ : ℂ → ℂ) (ε w : ℂ) : ℂ := w + ε * ρ w
 
-/-- An annulus, or a punctured disc, is preconnected. -/
-theorem isPreconnected_annulus {a b : ℝ} (ha : 0 ≤ a) :
-    IsPreconnected {z : ℂ | a < ‖z‖ ∧ ‖z‖ < b} := by
-  have : {z : ℂ | a < ‖z‖ ∧ ‖z‖ < b} =
-      (fun p : ℝ × ℝ ↦ (p.1 : ℂ) * cexp (p.2 * I)) '' (Ioo a b ×ˢ univ) := by
-    ext z
-    constructor
-    · intro hz
-      exact ⟨(‖z‖, arg z), ⟨hz, mem_univ _⟩, norm_mul_exp_arg_mul_I z⟩
-    · rintro ⟨⟨r, θ⟩, ⟨hr, -⟩, rfl⟩
-      have : ‖(r : ℂ) * cexp (θ * I)‖ = r := by
-        rw [norm_mul, norm_exp_ofReal_mul_I, mul_one, norm_real,
-          Real.norm_of_nonneg (ha.trans hr.1.le)]
-      rwa [mem_ofPred_eq, this]
-  rw [this]
-  exact (isPreconnected_Ioo.prod isPreconnected_univ).image _ (by fun_prop)
+/-- For any `A` and `b > 0`, `‖ε‖ * A < b` for all small `ε`. -/
+theorem eventually_norm_mul_lt (A : ℝ) {b : ℝ} (hb : 0 < b) :
+    ∀ᶠ ε in 𝓝 (0 : ℂ), ‖ε‖ * A < b := by
+  have : Tendsto (fun ε : ℂ ↦ ‖ε‖ * A) (𝓝 0) (𝓝 0) := by
+    simpa using (tendsto_norm_zero (E := ℂ)).mul_const A
+  exact this.eventually_lt_const hb
 
 /-- A preconnected unbounded set, or a preconnected set with a point outside the filled hull, that
 does not meet `A`, lies outside the filled hull of `A`. -/
@@ -188,10 +180,8 @@ theorem eventually_notMem_filledHull_moveMap (hF : IsExteriorMap F c) (hK : IsCo
   obtain ⟨τ, hτ, hτfar⟩ := Metric.eventually_nhds_iff.1 (eventually_nhdsWithin_iff.1 hfar)
   set B : Set ℂ := {z | τ ≤ ‖z‖ ∧ ‖z‖ ≤ s}
   have hBc : IsCompact B := by
-    refine (isCompact_closedBall (0 : ℂ) s).of_isClosed_subset ?_
-      fun w hw ↦ mem_closedBall_zero_iff.2 hw.2
-    exact (isClosed_le continuous_const continuous_norm).inter
-      (isClosed_le continuous_norm continuous_const)
+    exact (isCompact_closedBall (0 : ℂ) s).of_isClosed_subset
+      (isClosed_Icc.preimage continuous_norm) fun w hw ↦ mem_closedBall_zero_iff.2 hw.2
   have hBD : B ⊆ ball (0 : ℂ) 1 \ {0} := fun z hz ↦
     ⟨mem_ball_zero_iff.2 (hz.2.trans_lt hs1), norm_pos_iff.1 (hτ.trans_le hz.1)⟩
   have hAc : IsCompact (F '' B) :=
@@ -201,16 +191,17 @@ theorem eventually_notMem_filledHull_moveMap (hF : IsExteriorMap F c) (hK : IsCo
     rintro _ ⟨z, hz, rfl⟩ hzK
     exact apply_mem_compl_omitted (F := F) (hBD hz) (hKF hzK)
   obtain ⟨η, hη, hηd⟩ := hdisj.exists_cthickenings hAc hK.isClosed
-  have hsmall : ∀ᶠ ε in 𝓝 (0 : ℂ), ‖ε‖ * M < min η 1 := by
-    have : Tendsto (fun ε : ℂ ↦ ‖ε‖ * M) (𝓝 0) (𝓝 0) := by
-      simpa using (tendsto_norm_zero (E := ℂ)).mul_const M
-    exact this.eventually_lt_const (lt_min hη one_pos)
-  filter_upwards [hsmall] with ε hε z hz0 hzs
+  filter_upwards [eventually_norm_mul_lt M (lt_min hη one_pos)] with ε hε z hz0 hzs
+  have hpre : IsPreconnected {z : ℂ | 0 < ‖z‖ ∧ ‖z‖ < s} := by
+    have e : {z : ℂ | 0 < ‖z‖ ∧ ‖z‖ < s} = ball 0 s \ closedBall 0 0 := by
+      ext
+      simp [and_comm]
+    exact e ▸ TauCeti.Complex.isPreconnected_ball_diff_closedBall le_rfl s
   have hD : {z : ℂ | 0 < ‖z‖ ∧ ‖z‖ < s} ⊆ ball (0 : ℂ) 1 \ {0} := fun z hz ↦
     ⟨mem_ball_zero_iff.2 (hz.2.trans hs1), norm_pos_iff.1 hz.1⟩
   refine notMem_filledHull_of_isPreconnected
     (S := F '' {z : ℂ | 0 < ‖z‖ ∧ ‖z‖ < s})
-    ((isPreconnected_annulus le_rfl).image _ (hF.differentiableOn.continuousOn.mono hD))
+    (hpre.image _ (hF.differentiableOn.continuousOn.mono hD))
     ?_ (Or.inl ?_) (mem_image_of_mem F (show z ∈ {z : ℂ | 0 < ‖z‖ ∧ ‖z‖ < s} from ⟨hz0, hzs⟩))
   · rintro _ ⟨v, hv, rfl⟩ ⟨k, hk, hkv⟩
     have hmove : ‖F v - k‖ = ‖ε‖ * ‖ρ k‖ := by
@@ -251,8 +242,13 @@ theorem notMem_filledHull_moveMap (hF : IsExteriorMap F c) (hKF : K ⊆ omitted 
   have hcont : ContinuousOn (fun z ↦ moveMap ρ ε (F z)) A := by
     have hFc : ContinuousOn F A := hF.differentiableOn.continuousOn.mono hAD
     exact hFc.add (continuousOn_const.mul (hρc.comp hFc fun z hz ↦ hFt z hz.1 hz.2))
+  have hpre : IsPreconnected A := by
+    have e : A = ball 0 1 \ closedBall 0 t := by
+      ext
+      simp [A, and_comm]
+    exact e ▸ TauCeti.Complex.isPreconnected_ball_diff_closedBall ht 1
   refine notMem_filledHull_of_isPreconnected (S := (fun z ↦ moveMap ρ ε (F z)) '' A)
-    ((isPreconnected_annulus ht).image _ hcont) ?_ (Or.inr ?_)
+    (hpre.image _ hcont) ?_ (Or.inr ?_)
     (mem_image_of_mem _ (show z ∈ A from ⟨hz, hz1⟩))
   · rintro _ ⟨v, hv, rfl⟩ ⟨k, hk, hkv⟩
     have : k = F v := hinj (self_subset_cthickening K hk) (hFt v hv.1 hv.2) hkv
