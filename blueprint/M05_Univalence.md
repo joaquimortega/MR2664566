@@ -21,3 +21,13 @@ if `|z|,|z'|≤1`, `p` is the identity, and `z'=τz` is impossible because `τz`
 **`unique`.** `H=G-(d/c)F` extends holomorphically to `0` (define `H(0)=h_G(0)-(d/c)h_F(0)`; the value of `G-(d/c)F` at `0` is junk), is continuous on the closed disc and glued. Suppose that it is not constant. By M03 (`exists_crossing_of_differentiableOn`) and the open mapping theorem, each `H(z)`, `z` not a node, is an interior point of `K=H(closedBall 0 1)` (for `|z|=1` the crossing map is not constant, by the identity theorem in the
 connected set `crossingDomain`, or just in a neighbourhood of an arc). So `frontier K⊆H(nodes)` is finite, `K` is finite (M04) and connected, so a point: contradiction. (Remark: the paper deduces uniqueness from the removability of `Γ`.)
 **`glue_closed`.** On the open interval it is the glue identity; both sides are continuous on `[α_k,α_{k+1}]`, the closure of the open interval (`Set.EqOn.closure`, or `closure_Ioo`).
+
+## Implementation notes
+
+* The relation `z' ∈ {z, τ z}` is `Glued`, and the charts of the written proof are collected in the
+  structure `IsChart`: a holomorphic germ `g` at a point of the closed disc that is not a node,
+  with `g = F ∘ p`. At a point of an open interval, `p` is `fold`: the identity in the closed disc
+  and the reflection `z ↦ e^{is} / z` outside.
+* A critical point (`IsCrit`) is defined with any holomorphic extension of `F` across the point; the
+  identity theorem shows that the choice does not matter, so no case distinction between interior
+  and boundary points is needed when one passes to the limit.

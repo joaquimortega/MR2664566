@@ -19,3 +19,19 @@ Depends on M01–M03. Library: `TauCeti.circleLIntegral` and the Wolff lemma of 
 5. *Cauchy property.* Let `ρ` with `∑ℓ_j(ρ)<δ`. For two points `z,z'` of `{|z|≤1,0<|z-ζ_j|≤ρ}` choose `ρ'` with `∑ℓ_j(ρ')<δ`, smaller than the distances of `z,z'` to `ζ_j`. `R_j(ρ',ρ)` is connected, so the projection lemma, with the `2N` sets `F(C_i(ρ)),F(C_i(ρ'))`, gives `|F(z)-F(z')| ≤ 4δ`.
    So `F` has a limit at `ζ_j` (`continuousOn_extendFrom`, Mathlib `Topology/ExtendFrom.lean`). Define `F(ζ_j)` as the limit; `F` is continuous on the closed disc without `0`.
 `HasSimplePole F 1`: `h(z)=∑a_mz^m`. Connectedness of `R_j`: write it as the image of a rectangle in polar coordinates centred at `ζ_j` (for `ρ<1`, `|ζ_j(1-re^{iφ})|≤1 ⇔ r≤2cos φ`, an interval of `φ` for each `r`), or as a union of arcs `C_j(r)` meeting the radius `ζ_j(1-r)`.
+
+## Implementation notes
+
+* The module is split: `Welding/Projection.lean` (the projection lemma), `Welding/Energy.lean` (the
+  Dirichlet integral of a power series), `Welding/Crosscut.lean` (half rings and crosscuts) and
+  `Welding/Vertices.lean` (the glued map).
+* The crosscuts are described as arcs of angles around `arg (-ζ)`, with half angle
+  `arccos (ρ / 2)`, by the Tau Ceti lemmas on circular crosscuts, and the chord bound along an arc is
+  also Tau Ceti's. The half rings are connected because they are the images of a rectangle: radius
+  times the angle divided by `arccos (r / 2)`.
+* The cut off weight of the length-area argument is supported in `1 / 2 < ‖z‖ < 1`.
+* The finiteness of the Dirichlet integral uses Parseval's identity for polynomials and Fatou's
+  lemma.
+* The function is first built on `gluedDomain P` (closed disc without the origin and the nodes) and
+  extended to the nodes with `extendFrom`. The continuations across the intervals are collected in
+  the private structure `IsContinuationData`.

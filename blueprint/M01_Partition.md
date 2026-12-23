@@ -18,3 +18,10 @@ Notation: `α_i = cut i`, arcs `I_k=(α_k,α_{k+1})`, `k<2n`, `k'=pair k`, `s_k=
 **Leaves.** `leafPoints_nonempty`: take `k<k'` with `k'-k` minimal. If `k'>k+1`, `j=k+1` satisfies `k<j<k'`, so `k<j'<k'` by `nested`, and `{j,j'}` is a pair with a smaller distance. So `k'=k+1`, and `ζ=cis α_{k+1}` is a leaf.
 `leafPoints_finite`: contained in the range of `cis ∘ cut`.
 `exists_of_mem_leafPoints`: `ζ=cis α_{k+1}=cis α_{k'}`. For `0<t<α_{k+1}-α_k` put `θ=α_{k+1}-t∈I_k`. Then `refl k θ=α_k+α_{k'+1}-α_{k+1}+t=α_{k'}+t`, so `cis(refl k θ)=ζ cis t`. That `ζ` is a node: `exists_node_eq_cut`.
+
+## Implementation notes
+
+* `cis_refl_ne` comes after `arc_subset`, `disjoint_arc` and the new `eq_of_cis_eq` (points of the
+  intervals determine the interval and the argument), from which it follows.
+* Shared lemmas added for the later modules: `cis_arg`, `cis_toIocMod`, `eq_of_cis_eq`,
+  `norm_node`.
