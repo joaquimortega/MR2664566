@@ -4,3 +4,7 @@ Library: `TauCeti.IsJordanCurve.not_isPreconnected_compl`. `x_1=cis θ_1`, `x_2=
 2. The disc without the chord is `D_1⊔D_2`, intersections of the disc with the open half planes of the line `x_1y_1` (convex, so connected; without `0` still connected: the first example of `scratch/rv3_e.lean` in the main folder is a compiled proof). `x_2` and `y_2` are in different open half planes, because of the cyclic order: the side of `cis θ` is the sign of `cos(θ-(θ_1+φ_1)/2)-cos((φ_1-θ_1)/2)`. `x_2∈closure D_1`, `y_2∈closure D_2`.
 3. `W=F(D_1∖0)∪{p'}∪F(D_2∖0)` is connected: `p'` is in the closure of each `F(D_i∖0)` (continuity at `x_2`, `y_2`; use `IsConnected.subset_closure` for `F(D_i∖0)∪{p'}` and a common point). `W∩C=∅` (injectivity; `p'∈O`, `p'≠p`).
 4. `W` is dense in `ℂ∖C`: `O` has no interior, so `F(D*)` is dense in the plane, and `F(D*)∖C⊆W`; `ℂ∖C` is open. So `W⊆ℂ∖C⊆closure W`, and `ℂ∖C` is connected (`IsPreconnected.subset_closure`). Contradiction with the Jordan curve theorem.
+
+## Implementation notes
+* The side of the chord is the private function `chordSide m δ z = Re(z·cis(-m)) - cos δ`, with `θ_1=m-δ`, `φ_1=m+δ`.
+* The Jordan curve is obtained by `isJordanCurve_image_segment` (`AddCircle.liftIco`).
