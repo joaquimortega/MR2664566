@@ -8,3 +8,7 @@ are nodes, and `node` is injective, so the number of indices `i` with `G(node i)
 **`exists_isWelding`.** `f(z)=(F z-b)^{-1}`, `f(0)=0`, `fb` accordingly; as before. `f'(0)=1/c`.
 **`hasAnalyticArcs`, `compl_image`.** Replace `f` by `f-f(0)` (translation of `fb`; private lemma) and pass to `F=1/f`. `F` is glued (M05). Since a node has the value `0` for `F`, no point of an arc has it (`node_ne`), so `fb` is finite on the arcs, `γ(θ)=1/F(cis θ)`; `exists_analytic`, `eq_or_eq_refl`, `node_ne`. `compl_image`: `w∉f(D)`, `w≠0` ⇔ `1/w∈omitted F=F(circle)`; `omitted F` has no interior, so the same for `(f(D))ᶜ`,
 which is closed, so equal to its frontier; `frontier Aᶜ=frontier A`.
+
+## Implementation notes
+* `logCapacity_le_of_norm_eval_le` bounds the capacity by one monic polynomial; it is used for the segment here and for thickenings in M21.
+* Openness of images of univalent functions on the disc is `isOpen_image_of_injOn_ball`; continuity of the inversion into the Riemann sphere is `continuous_inv_onePoint`.

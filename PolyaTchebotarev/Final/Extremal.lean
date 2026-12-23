@@ -13,7 +13,11 @@ public import PolyaTchebotarev.Welding.Univalence
 # Lemmas for Theorem 1.1 and Remark 2.4
 
 The extremal maps of Problem 2 are the welding maps of the properly nested partitions whose leaves
-are sent to the points of the problem or to infinity.
+are sent to the points of the problem or to infinity (`IsExtremalMap.exists_isWelding`,
+`IsWelding.isExtremalMap_of_leafPoints`), and they are unique up to a rotation of the disc
+(`IsExtremalMap.exists_rotation`). Both directions pass through the exterior welding `1 / f` and the
+results on extremal continua of `Extremal/Laurentiev.lean`. These are the facts used for
+Theorem 1.1 and Remark 2.4 of the paper of Ortega-Cerdà and Pridhnani.
 -/
 
 open Complex Metric Set Filter
@@ -24,15 +28,6 @@ open scoped Real Topology
 namespace PolyaTchebotarev
 
 variable {n : ℕ}
-
-lemma omitted_congr {F G : ℂ → ℂ} (h : EqOn F G (ball 0 1 \ {0})) : omitted F = omitted G := by
-  unfold omitted
-  rw [h.image_eq]
-
-lemma mem_sphere_of_mem_leafPoints {P : NestedPartition n} {ζ : ℂ} (h : ζ ∈ P.leafPoints) :
-    ζ ∈ sphere (0 : ℂ) 1 := by
-  obtain ⟨k, h1, -⟩ := h
-  simp [h1, norm_cis]
 
 /-- The extremal map of Problem 2 is unique up to a rotation of the disc. -/
 theorem IsExtremalMap.exists_rotation {E : Set ℂ} (hE : E.Finite) (hne : E.Nonempty)

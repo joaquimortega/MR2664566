@@ -5,7 +5,6 @@ Authors: Joaquim Ortega-Cerdà
 -/
 module
 
-public import PolyaTchebotarev.Capacity.Problems
 public import PolyaTchebotarev.Extremal.BoundaryExtension
 public import PolyaTchebotarev.Extremal.LocalModel
 public import PolyaTchebotarev.Extremal.Trajectories
@@ -14,9 +13,11 @@ public import PolyaTchebotarev.Final.Extremal
 /-!
 # Lemmas for Goluzin's theorem
 
-Exterior maps in the variable `1 / z`, and the assembly of Theorem 1.2.
-
-## Implementation notes
+Theorem 1.2 (Goluzin) of the paper of Ortega-Cerdà and Pridhnani (`IsGoluzinMap.goluzin`): the
+conformal map `z ↦ G (1 / z)` of the exterior of the disc onto the complement of the extremal
+continuum, its differential equation and the critical trajectories. A conformal map of the exterior
+of the disc that tends to infinity is, in the variable `1 / z`, an exterior map
+(`exists_isExteriorMap_comp_inv`).
 
 The differential equation is proved for one conformal map and transferred to every other one: two
 maps of the exterior of the disc onto the complement of `K` differ by a rotation.
@@ -29,39 +30,20 @@ open scoped Real Topology
 
 namespace PolyaTchebotarev
 
-lemma ne_zero_of_one_lt_norm {z : ℂ} (hz : 1 < ‖z‖) : z ≠ 0 := by
-  rintro rfl
-  rw [norm_zero] at hz
-  exact not_lt_of_ge zero_le_one hz
+/-- The inversion maps the exterior of the closed disc into the punctured disc. -/
+private lemma inv_mem_puncturedDisc {z : ℂ} (hz : 1 < ‖z‖) : z⁻¹ ∈ ball (0 : ℂ) 1 \ {0} :=
+  ⟨by simpa using inv_lt_one_of_one_lt₀ hz, inv_ne_zero (norm_pos_iff.1 (one_pos.trans hz))⟩
 
-lemma inv_mem_puncturedDisc {z : ℂ} (hz : 1 < ‖z‖) : z⁻¹ ∈ ball (0 : ℂ) 1 \ {0} :=
-  ⟨by simpa using inv_lt_one_of_one_lt₀ hz, inv_ne_zero (ne_zero_of_one_lt_norm hz)⟩
-
-lemma one_lt_norm_inv {u : ℂ} (hu : u ∈ ball (0 : ℂ) 1 \ {0}) : 1 < ‖u⁻¹‖ := by
+/-- The inversion maps the punctured disc into the exterior of the closed disc. -/
+private lemma one_lt_norm_inv {u : ℂ} (hu : u ∈ ball (0 : ℂ) 1 \ {0}) : 1 < ‖u⁻¹‖ := by
   rw [norm_inv]
   exact (one_lt_inv₀ (norm_pos_iff.2 hu.2)).2 (mem_ball_zero_iff.1 hu.1)
 
-/-- A conformal map of the exterior of the disc that tends to infinity has, in the variable `1 / z`,
-a simple pole at the origin. -/
-theorem exists_isExteriorMap_comp_inv {K : Set ℂ} {g : ℂ → ℂ}
-    (hg : DifferentiableOn ℂ g {z | 1 < ‖z‖}) (hb : BijOn g {z | 1 < ‖z‖} Kᶜ)
-    (ht : Tendsto g (Bornology.cobounded ℂ) (Bornology.cobounded ℂ)) :
-    ∃ d, IsExteriorMap (fun u ↦ g u⁻¹) d ∧ omitted (fun u ↦ g u⁻¹) = K := by
-  set G : ℂ → ℂ := fun u ↦ g u⁻¹ with hG
-  have hGd : DifferentiableOn ℂ G (ball 0 1 \ {0}) :=
-    hg.comp (fun u hu ↦ (differentiableAt_inv hu.2).differentiableWithinAt)
-      fun u hu ↦ one_lt_norm_inv hu
-  have hGinj : InjOn G (ball 0 1 \ {0}) := fun x hx y hy hxy ↦
-    inv_injective (hb.injOn (one_lt_norm_inv hx) (one_lt_norm_inv hy) hxy)
-  have himg : G '' (ball 0 1 \ {0}) = Kᶜ := by
-    rw [← hb.image_eq]
-    apply Subset.antisymm
-    · rintro w ⟨u, hu, rfl⟩
-      exact ⟨u⁻¹, one_lt_norm_inv hu, rfl⟩
-    · rintro w ⟨z, hz, rfl⟩
-      exact ⟨z⁻¹, inv_mem_puncturedDisc hz, by simp [hG]⟩
-  have hom : omitted G = K := by rw [omitted, himg, compl_compl]
-  have hGt : Tendsto G (𝓝[≠] 0) (Bornology.cobounded ℂ) := ht.comp tendsto_inv₀_nhdsNE_zero
+/-- An injective holomorphic function on the punctured disc that tends to infinity at the origin
+has a simple pole there. -/
+private lemma exists_hasSimplePole_of_tendsto {G : ℂ → ℂ}
+    (hGd : DifferentiableOn ℂ G (ball 0 1 \ {0})) (hGinj : InjOn G (ball 0 1 \ {0}))
+    (hGt : Tendsto G (𝓝[≠] 0) (Bornology.cobounded ℂ)) : ∃ d, HasSimplePole G d := by
   -- `φ = 1 / G`, extended by `0` at the origin
   set φ : ℂ → ℂ := Function.update (fun u ↦ (G u)⁻¹) 0 0 with hφ
   have hφ0 : φ 0 = 0 := by simp [hφ]
@@ -123,10 +105,34 @@ theorem exists_isExteriorMap_comp_inv {K : Set ℂ} {g : ℂ → ℂ}
     field_simp
   have hH := Complex.differentiableOn_update_limUnder_of_isLittleO
     (ball_mem_nhds (0 : ℂ) one_pos) hkd ho
-  refine ⟨d, ⟨⟨hd0, _, hH, fun u hu ↦ ?_⟩, hGinj⟩, hom⟩
+  refine ⟨d, hd0, _, hH, fun u hu ↦ ?_⟩
   rw [Function.update_of_ne hu.2]
   simp only [hk]
   ring
+
+/-- A conformal map of the exterior of the disc that tends to infinity has, in the variable `1 / z`,
+a simple pole at the origin. -/
+theorem exists_isExteriorMap_comp_inv {K : Set ℂ} {g : ℂ → ℂ}
+    (hg : DifferentiableOn ℂ g {z | 1 < ‖z‖}) (hb : BijOn g {z | 1 < ‖z‖} Kᶜ)
+    (ht : Tendsto g (Bornology.cobounded ℂ) (Bornology.cobounded ℂ)) :
+    ∃ d, IsExteriorMap (fun u ↦ g u⁻¹) d ∧ omitted (fun u ↦ g u⁻¹) = K := by
+  set G : ℂ → ℂ := fun u ↦ g u⁻¹ with hG
+  have hGd : DifferentiableOn ℂ G (ball 0 1 \ {0}) :=
+    hg.comp (fun u hu ↦ (differentiableAt_inv hu.2).differentiableWithinAt)
+      fun u hu ↦ one_lt_norm_inv hu
+  have hGinj : InjOn G (ball 0 1 \ {0}) := fun x hx y hy hxy ↦
+    inv_injective (hb.injOn (one_lt_norm_inv hx) (one_lt_norm_inv hy) hxy)
+  have himg : G '' (ball 0 1 \ {0}) = Kᶜ := by
+    rw [← hb.image_eq]
+    apply Subset.antisymm
+    · rintro w ⟨u, hu, rfl⟩
+      exact ⟨u⁻¹, one_lt_norm_inv hu, rfl⟩
+    · rintro w ⟨z, hz, rfl⟩
+      exact ⟨z⁻¹, inv_mem_puncturedDisc hz, by simp [hG]⟩
+  have hom : omitted G = K := by rw [omitted, himg, compl_compl]
+  have hGt : Tendsto G (𝓝[≠] 0) (Bornology.cobounded ℂ) := ht.comp tendsto_inv₀_nhdsNE_zero
+  obtain ⟨d, hd⟩ := exists_hasSimplePole_of_tendsto hGd hGinj hGt
+  exact ⟨d, ⟨hd, hGinj⟩, hom⟩
 
 /-- The differential equation for every conformal map of the exterior of the disc onto the
 complement of `omitted G`. -/
@@ -137,7 +143,7 @@ theorem IsGoluzinMap.ode_of_bijOn {E : Finset ℂ} {p : Polynomial ℂ} {G : ℂ
     (z * deriv g z) ^ 2 * p.eval (g z) = ∏ a ∈ E, (g z - a) := by
   obtain ⟨d, hd, hdO⟩ := exists_isExteriorMap_comp_inv h1 h2 h3
   obtain ⟨u, hu, hgu⟩ := hG.toIsExteriorMap.exists_rotation hd (hdO.trans hO.symm)
-  have hz0 : z ≠ 0 := ne_zero_of_one_lt_norm hz
+  have hz0 : z ≠ 0 := norm_pos_iff.1 (one_pos.trans hz)
   have hev : g =ᶠ[𝓝 z] fun y ↦ G (u * y⁻¹) := by
     filter_upwards [(isOpen_lt continuous_const continuous_norm).mem_nhds
       (show z ∈ {y : ℂ | (1 : ℝ) < ‖y‖} from hz)] with y hy
@@ -155,35 +161,18 @@ theorem IsGoluzinMap.ode_of_bijOn {E : Finset ℂ} {p : Polynomial ℂ} {G : ℂ
   rw [h]
   ring
 
-/-- **Theorem 1.2** for the exterior map `G` of the extremal continuum, with continuous boundary
-values: the map `z ↦ G (1 / z)`, the differential equation and the trajectories. -/
-theorem IsGoluzinMap.goluzin {E : Finset ℂ} {p : Polynomial ℂ} {G : ℂ → ℂ} {c : ℂ} {K : Set ℂ}
-    (hG : IsGoluzinMap E p G c) (hcont : ContinuousOn G (closedBall 0 1 \ {0}))
-    (hO : omitted G = K) :
-    ∃ B : Multiset ℂ, B.card = E.card - 2 ∧
-      (∃ g : ℂ → ℂ, DifferentiableOn ℂ g {z | 1 < ‖z‖} ∧ BijOn g {z | 1 < ‖z‖} Kᶜ ∧
-        Tendsto g (Bornology.cobounded ℂ) (Bornology.cobounded ℂ) ∧ ContinuousOn g {z | 1 ≤ ‖z‖} ∧
-        g '' sphere 0 1 = K ∧
-        ∀ b ∈ B, b ∉ E → b ∈ K ∧ {ζ ∈ sphere (0 : ℂ) 1 | g ζ = b}.ncard = B.count b + 2) ∧
-      (∀ g : ℂ → ℂ, DifferentiableOn ℂ g {z | 1 < ‖z‖} → BijOn g {z | 1 < ‖z‖} Kᶜ →
-        Tendsto g (Bornology.cobounded ℂ) (Bornology.cobounded ℂ) →
-        ∀ z, 1 < ‖z‖ →
-          (z * deriv g z) ^ 2 * (B.map fun b ↦ g z - b).prod = ∏ a ∈ E, (g z - a)) ∧
-      K = ⋃ γ ∈ {γ | IsCriticalTrajectory E B γ}, closure (γ '' Ioo 0 1) := by
+/-- The map `z ↦ G (1 / z)` is a conformal map of the exterior of the disc onto the complement of
+`K`, continuous up to the circle, which it maps onto `K`. -/
+private lemma IsGoluzinMap.exists_exterior_conformal {E : Finset ℂ} {p : Polynomial ℂ}
+    {G : ℂ → ℂ} {c : ℂ} {K : Set ℂ} (hG : IsGoluzinMap E p G c)
+    (hcont : ContinuousOn G (closedBall 0 1 \ {0})) (hO : omitted G = K) :
+    ∃ g : ℂ → ℂ, DifferentiableOn ℂ g {z | 1 < ‖z‖} ∧ BijOn g {z | 1 < ‖z‖} Kᶜ ∧
+      Tendsto g (Bornology.cobounded ℂ) (Bornology.cobounded ℂ) ∧ ContinuousOn g {z | 1 ≤ ‖z‖} ∧
+      g '' sphere 0 1 = K ∧ ∀ z, g z = G z⁻¹ := by
   have hsp := hG.image_sphere hcont
-  have hprod : (p.roots.map fun b ↦ Polynomial.X - Polynomial.C b).prod = p :=
-    ((IsAlgClosed.splits p).eq_prod_roots_of_monic hG.monic).symm
-  have hG' : IsGoluzinMap E (p.roots.map fun b ↦ Polynomial.X - Polynomial.C b).prod G c := by
-    rwa [hprod]
-  have hev : ∀ w, p.eval w = (p.roots.map fun b ↦ w - b).prod := by
-    intro w
-    conv_lhs => rw [← hprod]
-    rw [Polynomial.eval_multiset_prod, Multiset.map_map]
-    simp
-  refine ⟨p.roots, ?_, ⟨fun z ↦ G z⁻¹, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_⟩
-  · rw [← hG.natDegree, ← (IsAlgClosed.splits p).natDegree_eq_card_roots]
+  refine ⟨fun z ↦ G z⁻¹, ?_, ?_, ?_, ?_, ?_, fun _ ↦ rfl⟩
   · exact hG.toIsExteriorMap.differentiableOn.comp
-      (fun z hz ↦ (differentiableAt_inv (ne_zero_of_one_lt_norm hz)).differentiableWithinAt)
+      (fun z hz ↦ (differentiableAt_inv (norm_pos_iff.1 (one_pos.trans hz))).differentiableWithinAt)
       fun z hz ↦ inv_mem_puncturedDisc hz
   · refine ⟨fun z hz h ↦ ?_, fun x hx y hy hxy ↦ inv_injective
       (hG.injOn (inv_mem_puncturedDisc hx) (inv_mem_puncturedDisc hy) hxy), fun w hw ↦ ?_⟩
@@ -206,25 +195,61 @@ theorem IsGoluzinMap.goluzin {E : Finset ℂ} {p : Polynomial ℂ} {G : ℂ → 
       exact ⟨z⁻¹, by simpa using hz, rfl⟩
     · rintro w ⟨z, hz, rfl⟩
       exact ⟨z⁻¹, by simpa using hz, by simp⟩
-  · intro b hb hbE
-    have hr : p.IsRoot b := Polynomial.isRoot_of_mem_roots hb
-    have hbO : b ∈ omitted G := by
-      rintro ⟨z, hz, rfl⟩
-      have h := hG.ode z hz
-      rw [hr.eq_zero, zero_mul, Finset.prod_eq_zero_iff] at h
-      obtain ⟨a, ha, h⟩ := h
-      exact hbE (sub_eq_zero.1 h ▸ ha)
-    refine ⟨hO ▸ hbO, ?_⟩
-    have h := hG.ncard_preimage hcont hbO
-    simp only [localOrder, ite_eq_right hbE, Nat.sub_zero] at h
-    rw [Polynomial.count_roots, ← h, ← ncard_image_of_injective _ (inv_injective (G := ℂ))]
-    congr 1
-    ext z
-    constructor
-    · rintro ⟨y, ⟨h1, h2⟩, rfl⟩
-      exact ⟨by simpa using h1, h2⟩
-    · rintro ⟨h1, h2⟩
-      exact ⟨z⁻¹, ⟨by simpa using h1, by simpa using h2⟩, by simp⟩
+
+/-- A root `b` of Goluzin's polynomial outside `E` lies in `K` and has `multiplicity + 2`
+preimages on the circle. -/
+private lemma IsGoluzinMap.root_mem_and_ncard {E : Finset ℂ} {p : Polynomial ℂ} {G : ℂ → ℂ}
+    {c : ℂ} (hG : IsGoluzinMap E p G c) (hcont : ContinuousOn G (closedBall 0 1 \ {0})) {b : ℂ}
+    (hb : b ∈ p.roots) (hbE : b ∉ E) :
+    b ∈ omitted G ∧ {ζ ∈ sphere (0 : ℂ) 1 | G ζ⁻¹ = b}.ncard = p.roots.count b + 2 := by
+  have hr : p.IsRoot b := Polynomial.isRoot_of_mem_roots hb
+  have hbO : b ∈ omitted G := by
+    rintro ⟨z, hz, rfl⟩
+    have h := hG.ode z hz
+    rw [hr.eq_zero, zero_mul, Finset.prod_eq_zero_iff] at h
+    obtain ⟨a, ha, h⟩ := h
+    exact hbE (sub_eq_zero.1 h ▸ ha)
+  refine ⟨hbO, ?_⟩
+  have h := hG.ncard_preimage hcont hbO
+  simp only [localOrder, ite_eq_right hbE, Nat.sub_zero] at h
+  rw [Polynomial.count_roots, ← h, ← ncard_image_of_injective _ (inv_injective (G := ℂ))]
+  congr 1
+  ext z
+  constructor
+  · rintro ⟨y, ⟨h1, h2⟩, rfl⟩
+    exact ⟨by simpa using h1, h2⟩
+  · rintro ⟨h1, h2⟩
+    exact ⟨z⁻¹, ⟨by simpa using h1, by simpa using h2⟩, by simp⟩
+
+/-- **Theorem 1.2** for the exterior map `G` of the extremal continuum, with continuous boundary
+values: the map `z ↦ G (1 / z)`, the differential equation and the trajectories. -/
+theorem IsGoluzinMap.goluzin {E : Finset ℂ} {p : Polynomial ℂ} {G : ℂ → ℂ} {c : ℂ} {K : Set ℂ}
+    (hG : IsGoluzinMap E p G c) (hcont : ContinuousOn G (closedBall 0 1 \ {0}))
+    (hO : omitted G = K) :
+    ∃ B : Multiset ℂ, B.card = E.card - 2 ∧
+      (∃ g : ℂ → ℂ, DifferentiableOn ℂ g {z | 1 < ‖z‖} ∧ BijOn g {z | 1 < ‖z‖} Kᶜ ∧
+        Tendsto g (Bornology.cobounded ℂ) (Bornology.cobounded ℂ) ∧ ContinuousOn g {z | 1 ≤ ‖z‖} ∧
+        g '' sphere 0 1 = K ∧
+        ∀ b ∈ B, b ∉ E → b ∈ K ∧ {ζ ∈ sphere (0 : ℂ) 1 | g ζ = b}.ncard = B.count b + 2) ∧
+      (∀ g : ℂ → ℂ, DifferentiableOn ℂ g {z | 1 < ‖z‖} → BijOn g {z | 1 < ‖z‖} Kᶜ →
+        Tendsto g (Bornology.cobounded ℂ) (Bornology.cobounded ℂ) →
+        ∀ z, 1 < ‖z‖ →
+          (z * deriv g z) ^ 2 * (B.map fun b ↦ g z - b).prod = ∏ a ∈ E, (g z - a)) ∧
+      K = ⋃ γ ∈ {γ | IsCriticalTrajectory E B γ}, closure (γ '' Ioo 0 1) := by
+  have hprod : (p.roots.map fun b ↦ Polynomial.X - Polynomial.C b).prod = p :=
+    ((IsAlgClosed.splits p).eq_prod_roots_of_monic hG.monic).symm
+  have hG' : IsGoluzinMap E (p.roots.map fun b ↦ Polynomial.X - Polynomial.C b).prod G c := by
+    rwa [hprod]
+  have hev : ∀ w, p.eval w = (p.roots.map fun b ↦ w - b).prod := by
+    intro w
+    conv_lhs => rw [← hprod]
+    rw [Polynomial.eval_multiset_prod, Multiset.map_map]
+    simp
+  obtain ⟨g, hgd, hgb, hgt, hgc, hgs, hgG⟩ := hG.exists_exterior_conformal hcont hO
+  refine ⟨p.roots, ?_, ⟨g, hgd, hgb, hgt, hgc, hgs, fun b hb hbE ↦ ?_⟩, ?_, ?_⟩
+  · rw [← hG.natDegree, ← (IsAlgClosed.splits p).natDegree_eq_card_roots]
+  · obtain ⟨hbO, hn⟩ := hG.root_mem_and_ncard hcont hb hbE
+    exact ⟨hO ▸ hbO, by simpa only [hgG] using hn⟩
   · intro g h1 h2 h3 z hz
     rw [← hev]
     exact hG.ode_of_bijOn hO h1 h2 h3 hz

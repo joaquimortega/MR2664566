@@ -7,23 +7,26 @@ module
 
 public import PolyaTchebotarev.Welding.Univalence
 public import PolyaTchebotarev.Capacity.Exterior
-public import TauCeti.Analysis.Complex.LocalNormalForm
+public import Mathlib.Analysis.Calculus.InverseFunctionTheorem.Analytic
 
 /-!
 # The quadratic differential of a welding
 
-The function `q` with `q (F z) (z F' z)² = 1` extends holomorphically to the whole plane without
-the images of the leaves.
+For an exterior welding `F`, the function `q` with `q (F z) (z F' z)² = 1` extends
+holomorphically to the whole plane without the images of the leaves
+(`IsExteriorWelding.exists_quadraticDifferential`). This is the quadratic differential of the
+welding in the paper of Ortega-Cerdà and Pridhnani.
 
 See `blueprint/M16_QuadraticDifferential.md`.
 
-## Implementation notes
+## Construction
 
 * `q` is defined as `extendFrom (omitted F)ᶜ` of `w ↦ 1 / (z F' z)²`, `w = F z`; the local
   holomorphic continuations (`HasNiceNear`) show that it is holomorphic.
+* Across an arc of the circle the continuation of `F` given by the gluing is used.
 * At a node the local coordinate `S (F z) = log (z / ζ)²` uses all the preimages `ζ` of the value
-  on the circle; its well-definedness is `exists_log_radius`.
-* `IsExteriorMap.eventually_preimage_near` (compactness) is stated here for reuse.
+  on the circle. The radius in which it is well defined is given by `exists_log_radius`. The
+  order of the zero of `S` is at least two unless the node is a leaf.
 -/
 
 open Complex Metric Set Filter MeasureTheory
@@ -38,39 +41,14 @@ lemma exists_local_inverse {H : ℂ → ℂ} {z₀ : ℂ} (hH : AnalyticAt ℂ H
     (h' : deriv H z₀ ≠ 0) :
     ∃ ψ : ℂ → ℂ, ψ (H z₀) = z₀ ∧ ContinuousAt ψ (H z₀) ∧
       ∀ᶠ w in 𝓝 (H z₀), H (ψ w) = w ∧ DifferentiableAt ℂ ψ w := by
-  have hs : HasStrictDerivAt H (deriv H z₀) z₀ := hH.hasStrictDerivAt
-  set e := (hs.hasStrictFDerivAt_equiv h').toOpenPartialHomeomorph H
-  have hecoe : (e : ℂ → ℂ) = H := rfl
-  have hz₀ : z₀ ∈ e.source := (hs.hasStrictFDerivAt_equiv h').mem_toOpenPartialHomeomorph_source
-  have hw₀ : H z₀ ∈ e.target := by
-    have := e.map_source hz₀
-    rwa [hecoe] at this
-  have hinv : e.symm (H z₀) = z₀ := by
-    have := e.left_inv hz₀
-    rwa [hecoe] at this
-  have hcont : ContinuousAt e.symm (H z₀) := e.continuousAt_symm hw₀
-  refine ⟨e.symm, hinv, hcont, ?_⟩
-  have hgood : ∀ᶠ z in 𝓝 z₀, AnalyticAt ℂ H z ∧ deriv H z ≠ 0 :=
-    hH.eventually_analyticAt.and (hH.deriv.continuousAt.eventually_ne h')
-  have hcont' : Tendsto e.symm (𝓝 (H z₀)) (𝓝 z₀) := by
-    have := hcont.tendsto
-    rwa [hinv] at this
-  filter_upwards [hcont'.eventually hgood, e.open_target.eventually_mem hw₀] with w hw hwt
-  have hr : ∀ y ∈ e.target, H (e.symm y) = y := fun y hy ↦ by
-    have := e.right_inv hy
-    rwa [hecoe] at this
-  refine ⟨hr w hwt, ?_⟩
-  refine (HasDerivAt.of_local_left_inverse (e.continuousAt_symm hwt)
-    hw.1.differentiableAt.hasDerivAt hw.2 ?_).differentiableAt
-  filter_upwards [e.open_target.mem_nhds hwt] with y hy using hr y hy
-
-/-- The points of the circle are not zero. -/
-private lemma ne_zero_of_mem_sphere {z : ℂ} (hz : z ∈ sphere (0 : ℂ) 1) : z ≠ 0 := by
-  rintro rfl
-  simp at hz
+  have han := hH.analyticAt_localInverse h'
+  have hright := hH.hasStrictDerivAt.eventually_right_inverse h'
+  refine ⟨_, HasStrictFDerivAt.localInverse_apply_image .., han.continuousAt, ?_⟩
+  filter_upwards [hright, han.eventually_analyticAt] with w hw hwan
+    using ⟨hw, hwan.differentiableAt⟩
 
 private lemma sphere_subset_punctured : sphere (0 : ℂ) 1 ⊆ closedBall 0 1 \ {0} :=
-  fun _ hz ↦ ⟨sphere_subset_closedBall hz, ne_zero_of_mem_sphere hz⟩
+  fun _ hz ↦ ⟨sphere_subset_closedBall hz, ne_zero_of_mem_unit_sphere ⟨_, hz⟩⟩
 
 private lemma mem_punctured_or_sphere {z : ℂ} (hz : z ∈ closedBall (0 : ℂ) 1 \ {0}) :
     z ∈ ball (0 : ℂ) 1 \ {0} ∨ z ∈ sphere (0 : ℂ) 1 := by
@@ -214,18 +192,12 @@ private lemma exists_cis_eq_of_norm_sub_lt {ρ : ℝ} (hρ : 0 < ρ) :
     rw [cis]
     simpa using this.symm
 
-/-- `z / ζ` is in the right half plane if `z` is near the point `ζ` of the circle. -/
+/-- `z / ζ` is in the slit plane if `z` is near the point `ζ` of the circle. -/
 private lemma div_mem_slitPlane {z ζ : ℂ} (hζ : ‖ζ‖ = 1) (h : ‖z - ζ‖ < 1) :
     z / ζ ∈ slitPlane := by
-  have hζ0 : ζ ≠ 0 := by
-    rintro rfl
-    simp at hζ
-  have h1 : ‖z / ζ - 1‖ < 1 := by
-    rwa [div_sub_one hζ0, norm_div, hζ, div_one]
-  refine mem_slitPlane_iff.2 (Or.inl ?_)
-  have := (abs_re_le_norm (z / ζ - 1)).trans_lt h1
-  rw [sub_re, one_re, abs_lt] at this
-  linarith [this.1]
+  have hζ0 : ζ ≠ 0 := norm_ne_zero_iff.1 (hζ.symm ▸ one_ne_zero)
+  have h1 : ‖z / ζ - 1‖ < 1 := by rwa [div_sub_one hζ0, norm_div, hζ, div_one]
+  simpa using mem_slitPlane_of_norm_lt_one h1
 
 private lemma log_div_sq_comm {z ζ : ℂ} (hζ : ‖ζ‖ = 1) (h : ‖z - ζ‖ < 1) :
     log (ζ / z) ^ 2 = log (z / ζ) ^ 2 := by
@@ -368,6 +340,77 @@ private lemma hasNiceNear_arc (h : IsExteriorWelding P F c) (k : Fin (2 * n)) {�
   · obtain ⟨hv, hGv, hq⟩ := hz.2 hgt
     rw [h.injOn hu hv (huz.trans hGv), hq]
 
+/-- The points `cis (±t)` are at the same distance from `1`. -/
+private lemma norm_cis_neg_sub_one (t : ℝ) : ‖cis (-t) - 1‖ = ‖cis t - 1‖ := by
+  have h : cis (-t) = starRingEnd ℂ (cis t) := by
+    unfold cis
+    rw [← exp_conj]
+    simp
+  rw [h, ← Complex.norm_conj (cis t - 1), map_sub, map_one]
+
+/-- A point of the circle with the value of a node is a node. -/
+private lemma exists_eq_node (hg : IsGluedMap P F c) {j : Fin (2 * n)} {ζ : ℂ}
+    (hζ : ζ ∈ sphere (0 : ℂ) 1) (hζv : F ζ = F (P.node j)) : ∃ i, ζ = P.node i := by
+  rcases P.exists_eq_node_or_mem_arc (mem_sphere_zero_iff_norm.1 hζ) with h1 | ⟨k, θ, hθ, rfl⟩
+  · exact h1
+  · exact absurd hζv.symm (hg.node_ne j hθ)
+
+/-- Near two points `ζ`, `ζ'` of the circle with the value of a node, two points of the circle
+with the same value are at the same angular distance from `ζ` and `ζ'`. -/
+private lemma sq_eq_sq_of_apply_eq (hg : IsGluedMap P F c) (j : Fin (2 * n)) {ρ r : ℝ}
+    (hends : ∀ i : Fin (2 * n), ∀ t : ℝ, t ≠ 0 → |t| < ρ →
+      ∃ k, ∃ θ ∈ P.arc k, ∃ ζ' : ℂ, cis θ = P.node i * cis t ∧
+        cis (P.refl k θ) = ζ' * cis (-t) ∧ F ζ' = F (P.node i) ∧ ζ' ∈ sphere (0 : ℂ) 1 ∧
+        P.node i * ζ' = cis (P.cut k.castSucc + P.cut (P.pair k).succ))
+    (huniq : ∀ z : ℂ, ∀ ζ ∈ sphere (0 : ℂ) 1, F ζ = F (P.node j) →
+      ∀ ζ' ∈ sphere (0 : ℂ) 1, F ζ' = F (P.node j) → ‖z - ζ‖ < r → ‖z - ζ'‖ < r → ζ = ζ')
+    {ζ ζ' : ℂ} (hζs : ζ ∈ sphere (0 : ℂ) 1) (hζv : F ζ = F (P.node j))
+    (hζ's : ζ' ∈ sphere (0 : ℂ) 1) (hζ'v : F ζ' = F (P.node j)) {t t' : ℝ}
+    (ht : |t| < ρ) (ht1 : |t| < 1) (ht' : |t'| < ρ) (ht'1 : |t'| < 1)
+    (htr : ‖cis t - 1‖ < r) (ht'r : ‖cis t' - 1‖ < r) (he : F (ζ * cis t) = F (ζ' * cis t')) :
+    t ^ 2 = t' ^ 2 := by
+  have hdist : ∀ ξ ∈ sphere (0 : ℂ) 1, ∀ s : ℝ, ‖ξ * cis s - ξ‖ = ‖cis s - 1‖ := by
+    intro ξ hξ s
+    rw [← mul_sub_one, norm_mul, mem_sphere_zero_iff_norm.1 hξ, one_mul]
+  have hcis : ∀ s s' : ℝ, |s| < 1 → |s'| < 1 → cis s = cis s' → s = s' := by
+    intro s s' hs hs' h
+    have := congrArg log h
+    rw [log_cis (hs.trans (by linarith [Real.two_le_pi])),
+      log_cis (hs'.trans (by linarith [Real.two_le_pi]))] at this
+    simpa using this
+  have same : ζ * cis t = ζ' * cis t' → t ^ 2 = t' ^ 2 := by
+    intro hz
+    have h1 : ζ = ζ' := huniq (ζ * cis t) ζ hζs hζv ζ' hζ's hζ'v (by rwa [hdist ζ hζs])
+      (by rwa [hz, hdist ζ' hζ's])
+    rw [← h1] at hz
+    rw [hcis t t' ht1 ht'1 (mul_left_cancel₀ (ne_zero_of_mem_unit_sphere ⟨ζ, hζs⟩) hz)]
+  have hzero : ∀ ξ : ℂ, ξ * cis 0 = ξ := fun ξ ↦ by simp [cis]
+  by_cases ht0 : t = 0
+  · by_cases ht0' : t' = 0
+    · rw [ht0, ht0']
+    obtain ⟨i, rfl⟩ := exists_eq_node hg hζs hζv
+    obtain ⟨i', rfl⟩ := exists_eq_node hg hζ's hζ'v
+    obtain ⟨k, θ, hθ, -, hθt, -⟩ := hends i' t' ht0' ht'
+    rw [ht0, hzero, ← hθt] at he
+    exact absurd he (hg.node_ne i hθ)
+  obtain ⟨i, rfl⟩ := exists_eq_node hg hζs hζv
+  obtain ⟨k, θ, hθ, ζ₁, hθt, hθr, hF1, hζ1, -⟩ := hends i t ht0 ht
+  have hz' : ζ' * cis t' ∈ sphere (0 : ℂ) 1 := by
+    rw [mem_sphere_zero_iff_norm, norm_mul, norm_cis, mul_one,
+      mem_sphere_zero_iff_norm.1 hζ's]
+  rcases P.exists_eq_node_or_mem_arc (mem_sphere_zero_iff_norm.1 hz') with ⟨m, hm⟩ | ⟨m, φ, hφ, hm⟩
+  · rw [← hθt, hm] at he
+    exact absurd he.symm (hg.node_ne m hθ)
+  rcases hg.eq_or_eq_refl hθ hφ (by rw [hθt, he, hm]) with ⟨-, hθφ⟩ | ⟨-, hφr⟩
+  · exact same (by rw [← hθt, hm, hθφ])
+  have hz'1 : ζ' * cis t' = ζ₁ * cis (-t) := by rw [hm, hφr, hθr]
+  have hζeq : ζ₁ = ζ' := by
+    refine huniq (ζ' * cis t') ζ₁ hζ1 (hF1.trans hζv) ζ' hζ's hζ'v ?_ (by rwa [hdist ζ' hζ's])
+    rwa [hz'1, hdist ζ₁ hζ1, norm_cis_neg_sub_one]
+  rw [hζeq] at hz'1
+  rw [hcis t' (-t) ht'1 (by rwa [abs_neg])
+    (mul_left_cancel₀ (ne_zero_of_mem_unit_sphere ⟨ζ', hζ's⟩) hz'1), neg_sq]
+
 /-- A radius `r` such that the values `log (z / ζ)²`, for `z` within `r` of a point `ζ` of the
 circle with the value of a node, depend only on `F z`. -/
 private lemma exists_log_radius (h : IsExteriorWelding P F c) (j : Fin (2 * n)) :
@@ -382,22 +425,12 @@ private lemma exists_log_radius (h : IsExteriorWelding P F c) (j : Fin (2 * n)) 
   have hg := h.isGluedMap
   set w₀ := F (P.node j)
   set Z := {ζ ∈ sphere (0 : ℂ) 1 | F ζ = w₀}
-  have hZnode : ∀ ζ ∈ Z, ∃ i, ζ = P.node i := by
-    intro ζ hζ
-    rcases P.exists_eq_node_or_mem_arc (mem_sphere_zero_iff_norm.1 hζ.1) with h1 | ⟨k, θ, hθ, rfl⟩
-    · exact h1
-    · exact absurd hζ.2.symm (hg.node_ne j hθ)
   have hZfin : Z.Finite := by
     refine (finite_range P.node).subset fun ζ hζ ↦ ?_
-    obtain ⟨i, rfl⟩ := hZnode ζ hζ
+    obtain ⟨i, rfl⟩ := exists_eq_node hg hζ.1 hζ.2
     exact mem_range_self i
-  have harc : ∀ ζ ∈ Z, ∀ k, ∀ θ ∈ P.arc k, F (cis θ) ≠ F ζ := by
-    intro ζ hζ k θ hθ he
-    obtain ⟨i, rfl⟩ := hZnode ζ hζ
-    exact hg.node_ne i hθ he.symm
   obtain ⟨ρ, hρ, hends⟩ := hg.exists_ends
-  set ρ' := min ρ 1
-  obtain ⟨r₁, hr₁, hcis⟩ := exists_cis_eq_of_norm_sub_lt (ρ := ρ') (lt_min hρ one_pos)
+  obtain ⟨r₁, hr₁, hcis⟩ := exists_cis_eq_of_norm_sub_lt (ρ := min ρ 1) (lt_min hρ one_pos)
   -- the points of `Z` are separated
   obtain ⟨δ, hδ, hsep⟩ : ∃ δ > 0, ∀ ζ ∈ Z, ∀ ζ' ∈ Z, ‖ζ - ζ'‖ < δ → ζ = ζ' := by
     have h1 : ∀ᶠ δ in 𝓝[>] (0 : ℝ), ∀ ζ ∈ Z, ∀ ζ' ∈ Z, ‖ζ - ζ'‖ < δ → ζ = ζ' := by
@@ -413,261 +446,228 @@ private lemma exists_log_radius (h : IsExteriorWelding P F c) (j : Fin (2 * n)) 
   have hr0 : 0 < r := lt_min (lt_min hr₁ (half_pos hδ)) one_pos
   have hrr₁ : r ≤ r₁ := (min_le_left _ _).trans (min_le_left _ _)
   have hrδ : r ≤ δ / 2 := (min_le_left _ _).trans (min_le_right _ _)
-  have hr1 : r ≤ 1 := min_le_right _ _
-  have huniq : ∀ z : ℂ, ∀ ζ ∈ Z, ∀ ζ' ∈ Z, ‖z - ζ‖ < r → ‖z - ζ'‖ < r → ζ = ζ' := by
-    intro z ζ hζ ζ' hζ' h1 h2
-    refine hsep ζ hζ ζ' hζ' ?_
+  have huniq : ∀ z : ℂ, ∀ ζ ∈ sphere (0 : ℂ) 1, F ζ = w₀ → ∀ ζ' ∈ sphere (0 : ℂ) 1,
+      F ζ' = w₀ → ‖z - ζ‖ < r → ‖z - ζ'‖ < r → ζ = ζ' := by
+    intro z ζ hζ hζv ζ' hζ' hζ'v h1 h2
+    refine hsep ζ ⟨hζ, hζv⟩ ζ' ⟨hζ', hζ'v⟩ ?_
     have := norm_sub_le_norm_sub_add_norm_sub ζ z ζ'
     rw [norm_sub_rev ζ z] at this
     linarith
   -- points of the circle near `ζ`
-  have hcircle : ∀ ζ ∈ Z, ∀ z ∈ sphere (0 : ℂ) 1, ‖z - ζ‖ < r →
-      ∃ t : ℝ, |t| < ρ' ∧ z = ζ * cis t := by
+  have hcircle : ∀ ζ ∈ sphere (0 : ℂ) 1, ∀ z ∈ sphere (0 : ℂ) 1, ‖z - ζ‖ < r →
+      ∃ t : ℝ, |t| < ρ ∧ |t| < 1 ∧ ‖cis t - 1‖ < r ∧ z = ζ * cis t := by
     intro ζ hζ z hz hzζ
-    have hζ1 : ‖ζ‖ = 1 := mem_sphere_zero_iff_norm.1 hζ.1
-    have hζ0 := ne_zero_of_mem_sphere hζ.1
+    have hζ1 : ‖ζ‖ = 1 := mem_sphere_zero_iff_norm.1 hζ
+    have hζ0 : ζ ≠ 0 := ne_zero_of_mem_unit_sphere ⟨ζ, hζ⟩
+    have hn : ‖z / ζ - 1‖ = ‖z - ζ‖ := by rw [div_sub_one hζ0, norm_div, hζ1, div_one]
     obtain ⟨t, ht, he⟩ := hcis (z / ζ)
       (by rw [norm_div, mem_sphere_zero_iff_norm.1 hz, hζ1, div_one])
-      (by rw [div_sub_one hζ0, norm_div, hζ1, div_one]; exact hzζ.trans_le hrr₁)
-    exact ⟨t, ht, by rw [← he]; field_simp⟩
-  have hlog : ∀ ζ ∈ Z, ∀ t : ℝ, |t| < ρ' → log (ζ * cis t / ζ) = t * I := by
-    intro ζ hζ t ht
-    rw [mul_div_cancel_left₀ _ (ne_zero_of_mem_sphere hζ.1)]
-    exact log_cis (ht.trans_le ((min_le_right _ _).trans (by linarith [Real.two_le_pi])))
-  refine ⟨r, hr0, hr1, ?_, ?_⟩
+      (hn ▸ hzζ.trans_le hrr₁)
+    exact ⟨t, ht.trans_le (min_le_left _ _), ht.trans_le (min_le_right _ _), he ▸ hn ▸ hzζ,
+      by rw [← he]; field_simp⟩
+  refine ⟨r, hr0, min_le_right _ _, ?_, ?_⟩
   · intro ζ hζs hζv ζ' hζ's hζ'v z hz z' hz' hzζ hz'ζ he
-    have hζ : ζ ∈ Z := ⟨hζs, hζv⟩
-    have hζ' : ζ' ∈ Z := ⟨hζ's, hζ'v⟩
-    have same : z = z' → log (z / ζ) ^ 2 = log (z' / ζ') ^ 2 := by
-      rintro rfl
-      rw [huniq z ζ hζ ζ' hζ' hzζ hz'ζ]
     rcases mem_punctured_or_sphere hz with h1 | h1 <;>
       rcases mem_punctured_or_sphere hz' with h2 | h2
-    · exact same (h.injOn h1 h2 he)
+    · obtain rfl := h.injOn h1 h2 he
+      rw [huniq z ζ hζs hζv ζ' hζ's hζ'v hzζ hz'ζ]
     · exact absurd (h.mem_omitted h2) (he ▸ notMem_omitted h1)
     · exact absurd (h.mem_omitted h1) (he.symm ▸ notMem_omitted h2)
-    obtain ⟨t, ht, hzt⟩ := hcircle ζ hζ z h1 hzζ
-    obtain ⟨t', ht', hzt'⟩ := hcircle ζ' hζ' z' h2 hz'ζ
-    have htρ : |t| < ρ := ht.trans_le (min_le_left _ _)
-    have htρ' : |t'| < ρ := ht'.trans_le (min_le_left _ _)
-    by_cases ht0 : t = 0
-    · have hzz : z = ζ := by simp [hzt, ht0, cis]
-      by_cases ht0' : t' = 0
-      · have hzz' : z' = ζ' := by simp [hzt', ht0', cis]
-        rw [hzz, hzz', div_self (ne_zero_of_mem_sphere hζ.1),
-          div_self (ne_zero_of_mem_sphere hζ'.1)]
-      · obtain ⟨i, hi⟩ := hZnode ζ' hζ'
-        obtain ⟨k, θ, hθ, -, hθt, -⟩ := hends i t' ht0' htρ'
-        rw [← hi, ← hzt'] at hθt
-        refine absurd ?_ (harc ζ hζ k θ hθ)
-        rw [hθt, ← he, hzz]
-    obtain ⟨i, hi⟩ := hZnode ζ hζ
-    obtain ⟨k, θ, hθ, ζ₁, hθt, hθr, hF1, hζ1, -⟩ := hends i t ht0 htρ
-    rw [← hi] at hθt hF1
-    rw [← hzt] at hθt
-    have hζ₁Z : ζ₁ ∈ Z := ⟨hζ1, hF1.trans hζ.2⟩
-    rcases P.exists_eq_node_or_mem_arc (mem_sphere_zero_iff_norm.1 h2) with
-      ⟨m, hm⟩ | ⟨m, φ, hφ, hm⟩
-    · refine absurd ?_ (hg.node_ne m hθ)
-      rw [← hm, hθt, he]
-    have heq : F (cis θ) = F (cis φ) := by rw [hθt, he, hm]
-    rcases hg.eq_or_eq_refl hθ hφ heq with ⟨-, hθφ⟩ | ⟨-, hφr⟩
-    · exact same (by rw [← hθt, hm, hθφ])
-    have hz'1 : z' = ζ₁ * cis (-t) := by rw [hm, hφr, hθr]
-    have hnorm : ‖z' - ζ₁‖ < r := by
-      have e1 : ‖z' - ζ₁‖ = ‖cis (-t) - 1‖ := by
-        rw [hz'1, ← mul_sub_one, norm_mul, mem_sphere_zero_iff_norm.1 hζ1, one_mul]
-      have e2 : ‖z - ζ‖ = ‖cis t - 1‖ := by
-        rw [hzt, ← mul_sub_one, norm_mul, mem_sphere_zero_iff_norm.1 hζ.1, one_mul]
-      have e3 : ‖cis (-t) - 1‖ = ‖cis t - 1‖ := by
-        have : cis (-t) - 1 = -(cis (-t) * (cis t - 1)) := by
-          have h0 : cis (-t) * cis t = 1 := by
-            rw [← cis_add, neg_add_cancel]
-            simp [cis]
-          linear_combination h0
-        rw [this, norm_neg, norm_mul, norm_cis, one_mul]
-      rw [e1, e3, ← e2]
-      exact hzζ
-    have hζeq : ζ₁ = ζ' := huniq z' ζ₁ hζ₁Z ζ' hζ' hnorm hz'ζ
-    rw [← hζeq, hz'1, hzt, hlog ζ hζ t ht, hlog ζ₁ hζ₁Z (-t) (by rwa [abs_neg])]
-    push_cast
-    ring
+    obtain ⟨t, ht, ht1, htr, rfl⟩ := hcircle ζ hζs z h1 hzζ
+    obtain ⟨t', ht', ht'1, ht'r, rfl⟩ := hcircle ζ' hζ's z' h2 hz'ζ
+    have hsq := sq_eq_sq_of_apply_eq hg j hends huniq hζs hζv hζ's hζ'v ht ht1 ht' ht'1 htr
+      ht'r he
+    have hπ : (1 : ℝ) < π := by linarith [Real.two_le_pi]
+    rw [mul_div_cancel_left₀ _ (ne_zero_of_mem_unit_sphere ⟨ζ, hζs⟩),
+      mul_div_cancel_left₀ _ (ne_zero_of_mem_unit_sphere ⟨ζ', hζ's⟩), log_cis (ht1.trans hπ),
+      log_cis (ht'1.trans hπ), mul_pow, mul_pow]
+    norm_cast
+    rw [hsq]
   · intro ζ hζs hζv z hz hzζ hne
-    have hζ : ζ ∈ Z := ⟨hζs, hζv⟩
-    obtain ⟨t, ht, hzt⟩ := hcircle ζ hζ z hz hzζ
+    obtain ⟨t, ht, -, -, rfl⟩ := hcircle ζ hζs z hz hzζ
     have ht0 : t ≠ 0 := by
       intro ht0
-      exact hne (by simp [hzt, ht0, cis])
-    obtain ⟨i, hi⟩ := hZnode ζ hζ
-    obtain ⟨k, θ, hθ, ζ₁, hθt, -, hF1, hζ1', hprod⟩ :=
-      hends i t ht0 (ht.trans_le (min_le_left _ _))
-    rw [← hi] at hθt hF1 hprod
-    rw [← hzt] at hθt
+      exact hne (by simp [ht0, cis])
+    obtain ⟨i, rfl⟩ := exists_eq_node hg hζs hζv
+    obtain ⟨k, θ, hθ, ζ₁, hθt, -, hF1, hζ1', hprod⟩ := hends i t ht0 ht
     exact ⟨k, θ, hθ, ζ₁, hζ1', hθt, hF1.trans hζv, hprod⟩
+
+/-- `S` is a local coordinate at the value `w₀` within radius `r`: `S (F z) = log (z / ζ)²`
+for `z` within `r` of a point `ζ` of the circle with value `w₀`. -/
+private def IsNodeCoordinate (F : ℂ → ℂ) (w₀ : ℂ) (r : ℝ) (S : ℂ → ℂ) : Prop :=
+  ∀ ζ ∈ sphere (0 : ℂ) 1, F ζ = w₀ → ∀ z ∈ closedBall (0 : ℂ) 1 \ {0}, ‖z - ζ‖ < r →
+    S (F z) = log (z / ζ) ^ 2
+
+/-- A function of `F z` can be defined by `log (z / ζ)²` if these values depend only on `F z`. -/
+private lemma exists_isNodeCoordinate {w₀ : ℂ} {r : ℝ}
+    (hwd : ∀ ζ ∈ sphere (0 : ℂ) 1, F ζ = w₀ → ∀ ζ' ∈ sphere (0 : ℂ) 1, F ζ' = w₀ →
+      ∀ z ∈ closedBall (0 : ℂ) 1 \ {0}, ∀ z' ∈ closedBall (0 : ℂ) 1 \ {0},
+        ‖z - ζ‖ < r → ‖z' - ζ'‖ < r → F z = F z' → log (z / ζ) ^ 2 = log (z' / ζ') ^ 2) :
+    ∃ S, IsNodeCoordinate F w₀ r S := by
+  classical
+  let R : ℂ → ℂ → Prop := fun w s ↦ ∃ ζ ∈ sphere (0 : ℂ) 1, F ζ = w₀ ∧
+    ∃ z ∈ closedBall (0 : ℂ) 1 \ {0}, ‖z - ζ‖ < r ∧ F z = w ∧ s = log (z / ζ) ^ 2
+  refine ⟨fun w ↦ if hw : ∃ s, R w s then hw.choose else 0, fun ζ hζ hζv z hz hzζ ↦ ?_⟩
+  have hex : ∃ s, R (F z) s := ⟨_, ζ, hζ, hζv, z, hz, hzζ, rfl, rfl⟩
+  simp only [dite_eq_left hex]
+  obtain ⟨ζ', hζ', hζ'v, z', hz', hz'ζ, he, hs⟩ := hex.choose_spec
+  rw [hs]
+  exact hwd ζ' hζ' hζ'v ζ hζ hζv z' hz' z hz hz'ζ hzζ he
+
+/-- Every complex number is a value of `F` on the punctured closed disc. -/
+private lemma exists_preimage_closedBall (h : IsExteriorWelding P F c) (w : ℂ) :
+    ∃ z ∈ closedBall (0 : ℂ) 1 \ {0}, F z = w := by
+  by_cases hw : w ∈ omitted F
+  · rw [← h.isGluedMap.image_sphere] at hw
+    obtain ⟨z, hz, rfl⟩ := hw
+    exact ⟨z, sphere_subset_punctured hz, rfl⟩
+  · obtain ⟨z, hz, rfl⟩ := not_not.1 hw
+    exact ⟨z, ⟨ball_subset_closedBall hz.1, hz.2⟩, rfl⟩
+
+private lemma continuousAt_nodeCoordinate (h : IsExteriorWelding P F c) {w₀ : ℂ}
+    (hw₀O : w₀ ∈ omitted F) {r : ℝ} (hr0 : 0 < r) {S : ℂ → ℂ} (hS : IsNodeCoordinate F w₀ r S)
+    (hSw₀ : S w₀ = 0) : ContinuousAt S w₀ := by
+  rw [Metric.continuousAt_iff']
+  intro ε hε
+  have h1 : Tendsto (fun u : ℂ ↦ log u ^ 2) (𝓝 1) (𝓝 0) := by
+    have h2 : ContinuousAt (fun u : ℂ ↦ log u ^ 2) 1 :=
+      (continuousAt_clog (by simp [mem_slitPlane_iff])).pow 2
+    have := h2.tendsto
+    simpa only [log_one, zero_pow two_ne_zero] using this
+  obtain ⟨η, hη, hb⟩ := Metric.tendsto_nhds_nhds.1 h1 ε hε
+  filter_upwards [h.toIsExteriorMap.eventually_preimage_near h.continuousOn hw₀O (lt_min hη hr0)]
+    with w hw
+  obtain ⟨z, hz, rfl⟩ := h.exists_preimage_closedBall w
+  obtain ⟨ζ, hζ, hζv, hzζ⟩ := hw z hz rfl
+  rw [hSw₀, hS ζ hζ hζv z hz (hzζ.trans_le (min_le_right _ _))]
+  refine hb ?_
+  rw [dist_eq_norm, div_sub_one (ne_zero_of_mem_unit_sphere ⟨ζ, hζ⟩), norm_div,
+    mem_sphere_zero_iff_norm.1 hζ, div_one]
+  exact hzζ.trans_le (min_le_left _ _)
+
+/-- A function with `S (H z) = log (z / ζ)²`, `H` locally invertible, is differentiable. -/
+private lemma differentiableAt_of_apply_eq_log {S H : ℂ → ℂ} {z₀ ζ : ℂ} (hH : AnalyticAt ℂ H z₀)
+    (hd : deriv H z₀ ≠ 0) (hζ : ‖ζ‖ = 1) (hz₀ : ‖z₀ - ζ‖ < 1)
+    (hev : ∀ᶠ z in 𝓝 z₀, S (H z) = log (z / ζ) ^ 2) : DifferentiableAt ℂ S (H z₀) := by
+  obtain ⟨ψ, hψ0, hψc, hψ⟩ := exists_local_inverse hH hd
+  have hψt : Tendsto ψ (𝓝 (H z₀)) (𝓝 z₀) := by
+    have := hψc.tendsto
+    rwa [hψ0] at this
+  have heq : S =ᶠ[𝓝 (H z₀)] fun w ↦ log (ψ w / ζ) ^ 2 := by
+    filter_upwards [hψ, hψt.eventually hev] with w hw hw'
+    rwa [hw.1] at hw'
+  refine DifferentiableAt.congr_of_eventuallyEq ?_ heq
+  refine ((hψ.self_of_nhds.2.div_const ζ).clog ?_).pow 2
+  rw [hψ0]
+  exact div_mem_slitPlane hζ hz₀
+
+private lemma eventually_differentiableAt_nodeCoordinate (h : IsExteriorWelding P F c) {w₀ : ℂ}
+    (hw₀O : w₀ ∈ omitted F) {r : ℝ} (hr0 : 0 < r) (hr1 : r ≤ 1) {S : ℂ → ℂ}
+    (hS : IsNodeCoordinate F w₀ r S)
+    (hreg : ∀ ζ ∈ sphere (0 : ℂ) 1, F ζ = w₀ → ∀ z ∈ sphere (0 : ℂ) 1, ‖z - ζ‖ < r →
+      z ≠ ζ → ∃ k, ∃ θ ∈ P.arc k, ∃ ζ₁ ∈ sphere (0 : ℂ) 1, cis θ = z ∧ F ζ₁ = w₀ ∧
+        ζ * ζ₁ = cis (P.cut k.castSucc + P.cut (P.pair k).succ)) :
+    ∀ᶠ w in 𝓝[≠] w₀, DifferentiableAt ℂ S w := by
+  rw [eventually_nhdsWithin_iff]
+  filter_upwards [h.toIsExteriorMap.eventually_preimage_near h.continuousOn hw₀O hr0]
+    with w hw hne
+  obtain ⟨z, hz, rfl⟩ := h.exists_preimage_closedBall w
+  obtain ⟨ζ, hζ, hζv, hzζ⟩ := hw z hz rfl
+  have hζ1 := mem_sphere_zero_iff_norm.1 hζ
+  have hnear : ∀ᶠ y in 𝓝 z, ‖y - ζ‖ < r :=
+    (isOpen_lt (continuous_id.sub continuous_const).norm continuous_const).mem_nhds
+      (show z ∈ {y : ℂ | ‖y - ζ‖ < r} from hzζ)
+  rcases mem_punctured_or_sphere hz with h1 | h1
+  · refine differentiableAt_of_apply_eq_log (h.analyticAt h1)
+      (h.toIsExteriorMap.deriv_ne_zero h1) hζ1 (hzζ.trans_le hr1) ?_
+    filter_upwards [(isOpen_ball.sdiff isClosed_singleton).mem_nhds h1, hnear] with y hy hy1
+    exact hS ζ hζ hζv y ⟨ball_subset_closedBall hy.1, hy.2⟩ hy1
+  have hzne : z ≠ ζ := fun he ↦ hne (show F z = w₀ by rw [he, hζv])
+  obtain ⟨k, θ, hθ, ζ₁, hζ1', hθt, hF1, hprod⟩ := hreg ζ hζ hζv z h1 hzζ hzne
+  obtain ⟨G, han, hd, hG0, hev⟩ := h.exists_cont k hθ
+  have : F z = G z := by rw [← hθt, hG0]
+  rw [this]
+  refine differentiableAt_of_apply_eq_log (hθt ▸ han) (hθt ▸ hd) hζ1 (hzζ.trans_le hr1) ?_
+  rw [hθt] at hev
+  filter_upwards [hev, hnear] with y hy hy1
+  rcases le_or_gt ‖y‖ 1 with hle | hgt
+  · obtain ⟨hy2, hy3⟩ := hy.1 hle
+    rw [hy3, hS ζ hζ hζv y hy2 hy1]
+  obtain ⟨hu, hGu, -⟩ := hy.2 hgt
+  have hy0 : y ≠ 0 := by
+    rintro rfl
+    rw [norm_zero] at hgt
+    linarith
+  have hζ0 : ζ ≠ 0 := ne_zero_of_mem_unit_sphere ⟨ζ, hζ⟩
+  have hζ₁0 : ζ₁ ≠ 0 := ne_zero_of_mem_unit_sphere ⟨ζ₁, hζ1'⟩
+  have huζ : ‖cis (P.cut k.castSucc + P.cut (P.pair k).succ) / y - ζ₁‖ < r := by
+    have e : cis (P.cut k.castSucc + P.cut (P.pair k).succ) / y - ζ₁ = ζ₁ * ((ζ - y) / y) := by
+      rw [← hprod]
+      field_simp
+    rw [e, norm_mul, mem_sphere_zero_iff_norm.1 hζ1', one_mul, norm_div, norm_sub_rev]
+    exact (div_le_self (norm_nonneg _) hgt.le).trans_lt hy1
+  rw [hGu, hS ζ₁ hζ1' hF1 _ ⟨ball_subset_closedBall hu.1, hu.2⟩ huζ]
+  have e : cis (P.cut k.castSucc + P.cut (P.pair k).succ) / y / ζ₁ = ζ / y := by
+    rw [← hprod]
+    field_simp
+  rw [e, log_div_sq_comm hζ1 (hy1.trans_le hr1)]
+
+/-- The differential equation `S'² = 4 S q` of the local coordinate, off the omitted set. -/
+private lemma eventually_deriv_sq_nodeCoordinate (h : IsExteriorWelding P F c) {w₀ : ℂ}
+    (hw₀O : w₀ ∈ omitted F) {r : ℝ} (hr0 : 0 < r) (hr1 : r ≤ 1) {S : ℂ → ℂ}
+    (hS : IsNodeCoordinate F w₀ r S) :
+    ∀ᶠ w in 𝓝 w₀, w ∉ omitted F → deriv S w ^ 2 = 4 * S w * diskQ F w := by
+  filter_upwards [h.toIsExteriorMap.eventually_preimage_near h.continuousOn hw₀O hr0]
+    with w hw hwO
+  obtain ⟨z, hz, rfl⟩ := not_not.1 hwO
+  obtain ⟨ζ, hζ, hζv, hzζ⟩ := hw z ⟨ball_subset_closedBall hz.1, hz.2⟩ rfl
+  have hζ1 := mem_sphere_zero_iff_norm.1 hζ
+  have hsl := div_mem_slitPlane hζ1 (hzζ.trans_le hr1)
+  have hζ0 : ζ ≠ 0 := ne_zero_of_mem_unit_sphere ⟨ζ, hζ⟩
+  have hev : (fun y ↦ S (F y)) =ᶠ[𝓝 z] fun y ↦ log (y / ζ) ^ 2 := by
+    filter_upwards [(isOpen_ball.sdiff isClosed_singleton).mem_nhds hz,
+      (isOpen_lt (continuous_id.sub continuous_const).norm continuous_const).mem_nhds
+        (show z ∈ {y : ℂ | ‖y - ζ‖ < r} from hzζ)] with y hy hy1
+    exact hS ζ hζ hζv y ⟨ball_subset_closedBall hy.1, hy.2⟩ hy1
+  have hFz := (h.analyticAt hz).differentiableAt.hasDerivAt
+  have hSF : DifferentiableAt ℂ S (F z) := differentiableAt_of_apply_eq_log (h.analyticAt hz)
+    (h.toIsExteriorMap.deriv_ne_zero hz) hζ1 (hzζ.trans_le hr1) hev
+  have h1 : HasDerivAt (fun y ↦ S (F y)) (deriv S (F z) * deriv F z) z :=
+    HasDerivAt.comp z hSF.hasDerivAt hFz
+  have h2 : HasDerivAt (fun y ↦ log (y / ζ) ^ 2) (2 * log (z / ζ) * (ζ⁻¹ / (z / ζ))) z := by
+    have h3 : HasDerivAt (fun y : ℂ ↦ y / ζ) ζ⁻¹ z := by
+      simpa using (hasDerivAt_id z).div_const ζ
+    simpa using (h3.clog hsl).fun_pow 2
+  have h4 := h1.unique (h2.congr_of_eventuallyEq hev)
+  have h5 : ζ⁻¹ / (z / ζ) = z⁻¹ := by field_simp
+  rw [h5] at h4
+  have hz0 : z ≠ 0 := hz.2
+  have hd0 := h.toIsExteriorMap.deriv_ne_zero hz
+  have h6 : deriv S (F z) = 2 * log (z / ζ) / (z * deriv F z) := by
+    rw [eq_div_iff (mul_ne_zero hz0 hd0)]
+    calc deriv S (F z) * (z * deriv F z) = z * (deriv S (F z) * deriv F z) := by ring
+      _ = 2 * log (z / ζ) := by rw [h4]; field_simp
+  rw [h6, hS ζ hζ hζv z ⟨ball_subset_closedBall hz.1, hz.2⟩ hzζ, h.diskQ_apply hz]
+  ring
 
 /-- **The local coordinate at a node.** A holomorphic `S` with `S (F z) = log (z / ζ)²` near each
 point `ζ` of the circle with the value of the node; `S'² = 4 S q`. -/
 private lemma exists_coordinate (h : IsExteriorWelding P F c) (j : Fin (2 * n)) :
     ∃ r > 0, ∃ S : ℂ → ℂ, AnalyticAt ℂ S (F (P.node j)) ∧ S (F (P.node j)) = 0 ∧
-      (∀ ζ ∈ sphere (0 : ℂ) 1, F ζ = F (P.node j) → ∀ z ∈ closedBall (0 : ℂ) 1 \ {0},
-        ‖z - ζ‖ < r → S (F z) = log (z / ζ) ^ 2) ∧
+      IsNodeCoordinate F (F (P.node j)) r S ∧
       ∀ᶠ w in 𝓝 (F (P.node j)), w ∉ omitted F → deriv S w ^ 2 = 4 * S w * diskQ F w := by
-  have hg := h.isGluedMap
-  obtain ⟨r, hr0, hr1, hwd', hreg⟩ := h.exists_log_radius j
-  set w₀ := F (P.node j) with hw₀
-  have hnode : ∀ i, P.node i ∈ sphere (0 : ℂ) 1 := fun i ↦
-    mem_sphere_zero_iff_norm.2 (norm_cis _)
-  have hw₀O : w₀ ∈ omitted F := h.mem_omitted (hnode j)
-  set Z := {ζ ∈ sphere (0 : ℂ) 1 | F ζ = w₀}
-  have hjZ : P.node j ∈ Z := ⟨hnode j, hw₀.symm⟩
-  have hwd : ∀ ζ ∈ Z, ∀ ζ' ∈ Z, ∀ z ∈ closedBall (0 : ℂ) 1 \ {0},
-      ∀ z' ∈ closedBall (0 : ℂ) 1 \ {0}, ‖z - ζ‖ < r → ‖z' - ζ'‖ < r → F z = F z' →
-        log (z / ζ) ^ 2 = log (z' / ζ') ^ 2 := fun ζ hζ ζ' hζ' z hz z' hz' ↦
-    hwd' ζ hζ.1 hζ.2 ζ' hζ'.1 hζ'.2 z hz z' hz'
-  -- the function `S`
-  classical
-  let R : ℂ → ℂ → Prop := fun w s ↦ ∃ ζ ∈ Z, ∃ z ∈ closedBall (0 : ℂ) 1 \ {0},
-    ‖z - ζ‖ < r ∧ F z = w ∧ s = log (z / ζ) ^ 2
-  let S : ℂ → ℂ := fun w ↦ if hw : ∃ s, R w s then hw.choose else 0
-  have hS : ∀ ζ ∈ Z, ∀ z ∈ closedBall (0 : ℂ) 1 \ {0}, ‖z - ζ‖ < r →
-      S (F z) = log (z / ζ) ^ 2 := by
-    intro ζ hζ z hz hzζ
-    have hex : ∃ s, R (F z) s := ⟨_, ζ, hζ, z, hz, hzζ, rfl, rfl⟩
-    simp only [S, dite_eq_left hex]
-    obtain ⟨ζ', hζ', z', hz', hz'ζ, he, hs⟩ := hex.choose_spec
-    rw [hs]
-    exact hwd ζ' hζ' ζ hζ z' hz' z hz hz'ζ hzζ he
-  have hSw₀ : S w₀ = 0 := by
-    have := hS _ hjZ _ (sphere_subset_punctured (hnode j)) (by simpa using hr0)
-    rwa [div_self (ne_zero_of_mem_sphere (hnode j)), log_one, zero_pow two_ne_zero] at this
-  have hnear : ∀ ε > 0, ∀ᶠ w in 𝓝 w₀, ∀ z ∈ closedBall (0 : ℂ) 1 \ {0}, F z = w →
-      ∃ ζ ∈ Z, ‖z - ζ‖ < ε := by
-    intro ε hε
-    filter_upwards [h.toIsExteriorMap.eventually_preimage_near h.continuousOn hw₀O hε]
-      with w hw z hz hzw
-    obtain ⟨ζ, h1, h2, h3⟩ := hw z hz hzw
-    exact ⟨ζ, ⟨h1, h2⟩, h3⟩
-  have hsurj : ∀ w, ∃ z ∈ closedBall (0 : ℂ) 1 \ {0}, F z = w := by
-    intro w
-    by_cases hw : w ∈ omitted F
-    · rw [← hg.image_sphere] at hw
-      obtain ⟨z, hz, rfl⟩ := hw
-      exact ⟨z, sphere_subset_punctured hz, rfl⟩
-    · obtain ⟨z, hz, rfl⟩ := not_not.1 hw
-      exact ⟨z, ⟨ball_subset_closedBall hz.1, hz.2⟩, rfl⟩
-  have hScont : ContinuousAt S w₀ := by
-    rw [Metric.continuousAt_iff']
-    intro ε hε
-    have h1 : Tendsto (fun u : ℂ ↦ log u ^ 2) (𝓝 1) (𝓝 0) := by
-      have h2 : ContinuousAt (fun u : ℂ ↦ log u ^ 2) 1 :=
-        (continuousAt_clog (by simp [mem_slitPlane_iff])).pow 2
-      have := h2.tendsto
-      simpa only [log_one, zero_pow two_ne_zero] using this
-    obtain ⟨η, hη, hb⟩ := Metric.tendsto_nhds_nhds.1 h1 ε hε
-    filter_upwards [hnear (min η r) (lt_min hη hr0)] with w hw
-    obtain ⟨z, hz, rfl⟩ := hsurj w
-    obtain ⟨ζ, hζ, hzζ⟩ := hw z hz rfl
-    rw [hSw₀, hS ζ hζ z hz (hzζ.trans_le (min_le_right _ _))]
-    refine hb ?_
-    rw [dist_eq_norm, div_sub_one (ne_zero_of_mem_sphere hζ.1), norm_div,
-      mem_sphere_zero_iff_norm.1 hζ.1, div_one]
-    exact hzζ.trans_le (min_le_left _ _)
-  have hdiffS : ∀ (H : ℂ → ℂ) (z₀ : ℂ), AnalyticAt ℂ H z₀ → deriv H z₀ ≠ 0 → ∀ ζ ∈ Z,
-      ‖z₀ - ζ‖ < r → (∀ᶠ z in 𝓝 z₀, S (H z) = log (z / ζ) ^ 2) →
-      DifferentiableAt ℂ S (H z₀) := by
-    intro H z₀ hH hd ζ hζ hz₀ hev
-    obtain ⟨ψ, hψ0, hψc, hψ⟩ := exists_local_inverse hH hd
-    have hψt : Tendsto ψ (𝓝 (H z₀)) (𝓝 z₀) := by
-      have := hψc.tendsto
-      rwa [hψ0] at this
-    have heq : S =ᶠ[𝓝 (H z₀)] fun w ↦ log (ψ w / ζ) ^ 2 := by
-      filter_upwards [hψ, hψt.eventually hev] with w hw hw'
-      rwa [hw.1] at hw'
-    refine DifferentiableAt.congr_of_eventuallyEq ?_ heq
-    refine ((hψ.self_of_nhds.2.div_const ζ).clog ?_).pow 2
-    rw [hψ0]
-    exact div_mem_slitPlane (mem_sphere_zero_iff_norm.1 hζ.1) (hz₀.trans_le hr1)
-  have hSdiff : ∀ᶠ w in 𝓝[≠] w₀, DifferentiableAt ℂ S w := by
-    rw [eventually_nhdsWithin_iff]
-    filter_upwards [hnear r hr0] with w hw hne
-    obtain ⟨z, hz, rfl⟩ := hsurj w
-    obtain ⟨ζ, hζ, hzζ⟩ := hw z hz rfl
-    have hζ1 := mem_sphere_zero_iff_norm.1 hζ.1
-    rcases mem_punctured_or_sphere hz with h1 | h1
-    · refine hdiffS F z (h.analyticAt h1) (h.toIsExteriorMap.deriv_ne_zero h1) ζ hζ hzζ ?_
-      filter_upwards [(isOpen_ball.sdiff isClosed_singleton).mem_nhds h1,
-        (isOpen_lt (continuous_id.sub continuous_const).norm continuous_const).mem_nhds
-          (show z ∈ {y : ℂ | ‖y - ζ‖ < r} from hzζ)] with y hy hy1
-      exact hS ζ hζ y ⟨ball_subset_closedBall hy.1, hy.2⟩ hy1
-    have hzne : z ≠ ζ := fun he ↦ hne (show F z = w₀ by rw [he, hζ.2])
-    obtain ⟨k, θ, hθ, ζ₁, hζ1', hθt, hF1, hprod⟩ := hreg ζ hζ.1 hζ.2 z h1 hzζ hzne
-    have hζ₁Z : ζ₁ ∈ Z := ⟨hζ1', hF1⟩
-    obtain ⟨G, han, hd, hG0, hev⟩ := h.exists_cont k hθ
-    have : F z = G z := by rw [← hθt, hG0]
-    rw [this]
-    refine hdiffS G z (hθt ▸ han) (hθt ▸ hd) ζ hζ hzζ ?_
-    rw [hθt] at hev
-    filter_upwards [hev, (isOpen_lt (continuous_id.sub continuous_const).norm
-      continuous_const).mem_nhds (show z ∈ {y : ℂ | ‖y - ζ‖ < r} from hzζ)] with y hy hy1
-    have hy1 : ‖y - ζ‖ < r := hy1
-    rcases le_or_gt ‖y‖ 1 with hle | hgt
-    · obtain ⟨hy2, hy3⟩ := hy.1 hle
-      rw [hy3, hS ζ hζ y hy2 hy1]
-    obtain ⟨hu, hGu, -⟩ := hy.2 hgt
-    have hy0 : y ≠ 0 := by
-      rintro rfl
-      simp at hgt
-      linarith
-    have hζ0 := ne_zero_of_mem_sphere hζ.1
-    have hζ₁0 := ne_zero_of_mem_sphere hζ₁Z.1
-    have huζ : ‖cis (P.cut k.castSucc + P.cut (P.pair k).succ) / y - ζ₁‖ < r := by
-      have e : cis (P.cut k.castSucc + P.cut (P.pair k).succ) / y - ζ₁ = ζ₁ * ((ζ - y) / y) := by
-        rw [← hprod]
-        field_simp
-      rw [e, norm_mul, mem_sphere_zero_iff_norm.1 hζ₁Z.1, one_mul, norm_div, norm_sub_rev]
-      exact (div_le_self (norm_nonneg _) hgt.le).trans_lt hy1
-    rw [hGu, hS ζ₁ hζ₁Z _ ⟨ball_subset_closedBall hu.1, hu.2⟩ huζ]
-    have e : cis (P.cut k.castSucc + P.cut (P.pair k).succ) / y / ζ₁ = ζ / y := by
-      rw [← hprod]
-      field_simp
-    rw [e, log_div_sq_comm hζ1 (hy1.trans_le hr1)]
-  have hSan : AnalyticAt ℂ S w₀ :=
-    analyticAt_of_differentiable_on_punctured_nhds_of_continuousAt hSdiff hScont
-  -- the equation of `S`
-  have hode : ∀ᶠ w in 𝓝 w₀, w ∉ omitted F → deriv S w ^ 2 = 4 * S w * diskQ F w := by
-    filter_upwards [hnear r hr0] with w hw hwO
-    obtain ⟨z, hz, rfl⟩ := not_not.1 hwO
-    obtain ⟨ζ, hζ, hzζ⟩ := hw z ⟨ball_subset_closedBall hz.1, hz.2⟩ rfl
-    have hsl := div_mem_slitPlane (mem_sphere_zero_iff_norm.1 hζ.1) (hzζ.trans_le hr1)
-    have hζ0 := ne_zero_of_mem_sphere hζ.1
-    have hev : (fun y ↦ S (F y)) =ᶠ[𝓝 z] fun y ↦ log (y / ζ) ^ 2 := by
-      filter_upwards [(isOpen_ball.sdiff isClosed_singleton).mem_nhds hz,
-        (isOpen_lt (continuous_id.sub continuous_const).norm continuous_const).mem_nhds
-          (show z ∈ {y : ℂ | ‖y - ζ‖ < r} from hzζ)] with y hy hy1
-      exact hS ζ hζ y ⟨ball_subset_closedBall hy.1, hy.2⟩ hy1
-    have hFz := (h.analyticAt hz).differentiableAt.hasDerivAt
-    have hSF : DifferentiableAt ℂ S (F z) := by
-      refine hdiffS F z (h.analyticAt hz) (h.toIsExteriorMap.deriv_ne_zero hz) ζ hζ hzζ ?_
-      exact hev
-    have h1 : HasDerivAt (fun y ↦ S (F y)) (deriv S (F z) * deriv F z) z :=
-      HasDerivAt.comp z hSF.hasDerivAt hFz
-    have h2 : HasDerivAt (fun y ↦ log (y / ζ) ^ 2)
-        (2 * log (z / ζ) * (ζ⁻¹ / (z / ζ))) z := by
-      have h3 : HasDerivAt (fun y : ℂ ↦ y / ζ) ζ⁻¹ z := by
-        simpa using (hasDerivAt_id z).div_const ζ
-      simpa using (h3.clog hsl).fun_pow 2
-    have h4 := h1.unique (h2.congr_of_eventuallyEq hev)
-    have h5 : ζ⁻¹ / (z / ζ) = z⁻¹ := by field_simp
-    rw [h5] at h4
-    have hz0 : z ≠ 0 := hz.2
-    have hd0 := h.toIsExteriorMap.deriv_ne_zero hz
-    have h6 : deriv S (F z) = 2 * log (z / ζ) / (z * deriv F z) := by
-      rw [eq_div_iff (mul_ne_zero hz0 hd0)]
-      calc deriv S (F z) * (z * deriv F z) = z * (deriv S (F z) * deriv F z) := by ring
-        _ = 2 * log (z / ζ) := by rw [h4]; field_simp
-    rw [h6, hS ζ hζ z ⟨ball_subset_closedBall hz.1, hz.2⟩ hzζ, h.diskQ_apply hz]
-    ring
-  exact ⟨r, hr0, S, hSan, hSw₀, fun ζ hζ hζv ↦ hS ζ ⟨hζ, hζv⟩, hode⟩
+  obtain ⟨r, hr0, hr1, hwd, hreg⟩ := h.exists_log_radius j
+  have hnode : P.node j ∈ sphere (0 : ℂ) 1 := mem_sphere_zero_iff_norm.2 (norm_cis _)
+  have hw₀O : F (P.node j) ∈ omitted F := h.mem_omitted hnode
+  obtain ⟨S, hS⟩ := exists_isNodeCoordinate hwd
+  have hSw₀ : S (F (P.node j)) = 0 := by
+    have := hS _ hnode rfl _ (sphere_subset_punctured hnode) (by simpa using hr0)
+    rwa [div_self (ne_zero_of_mem_unit_sphere ⟨_, hnode⟩), log_one,
+      zero_pow two_ne_zero] at this
+  exact ⟨r, hr0, S, analyticAt_of_differentiable_on_punctured_nhds_of_continuousAt
+      (h.eventually_differentiableAt_nodeCoordinate hw₀O hr0 hr1 hS hreg)
+      (h.continuousAt_nodeCoordinate hw₀O hr0 hS hSw₀),
+    hSw₀, hS, h.eventually_deriv_sq_nodeCoordinate hw₀O hr0 hr1 hS⟩
 
 /-- The points `ζ e^{-x}`, `x > 0` small, give the value `x²` of the local coordinate. -/
 private lemma eventually_radial (h : IsExteriorWelding P F c) {w₀ ζ : ℂ}
@@ -677,7 +677,7 @@ private lemma eventually_radial (h : IsExteriorWelding P F c) {w₀ ζ : ℂ}
       S (F (ζ * (Real.exp (-x) : ℂ))) = (x : ℂ) ^ 2 ∧
       Tendsto (fun y : ℝ ↦ F (ζ * (Real.exp (-y) : ℂ))) (𝓝[>] 0) (𝓝 w₀) := by
   set v : ℝ → ℂ := fun x ↦ ζ * Real.exp (-x) with hv
-  have hζ0 := ne_zero_of_mem_sphere hζs
+  have hζ0 : ζ ≠ 0 := ne_zero_of_mem_unit_sphere ⟨ζ, hζs⟩
   have hζ1 := mem_sphere_zero_iff_norm.1 hζs
   have hvt : Tendsto v (𝓝[>] 0) (𝓝 ζ) := by
     have : Continuous v := by fun_prop
@@ -713,8 +713,7 @@ private lemma eventually_radial (h : IsExteriorWelding P F c) {w₀ ζ : ℂ}
 private lemma mem_leafPoints_of_deriv_ne_zero (h : IsExteriorWelding P F c) (j : Fin (2 * n))
     {r : ℝ} (hr0 : 0 < r) {S : ℂ → ℂ} (hSan : AnalyticAt ℂ S (F (P.node j)))
     (hdS : deriv S (F (P.node j)) ≠ 0)
-    (hS : ∀ ζ ∈ sphere (0 : ℂ) 1, F ζ = F (P.node j) → ∀ z ∈ closedBall (0 : ℂ) 1 \ {0},
-      ‖z - ζ‖ < r → S (F z) = log (z / ζ) ^ 2) : P.node j ∈ P.leafPoints := by
+    (hS : IsNodeCoordinate F (F (P.node j)) r S) : P.node j ∈ P.leafPoints := by
   have hg := h.isGluedMap
   set w₀ := F (P.node j) with hw₀
   set Z := {ζ ∈ sphere (0 : ℂ) 1 | F ζ = w₀}
