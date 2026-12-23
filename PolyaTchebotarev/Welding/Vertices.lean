@@ -160,8 +160,8 @@ private lemma exists_mem_crossingDomain {n : ℕ} (P : NestedPartition n) {z : �
   · exact absurd hk (hzn k)
   · exact ⟨k, cis_mem_crossingDomain hθ, h1⟩
 
-/-- The closed disc without the origin and the nodes of `P`. -/
-private def gluedDomain {n : ℕ} (P : NestedPartition n) : Set ℂ :=
+/-- The closed unit disc without the origin and the nodes of `P`. -/
+def gluedDomain {n : ℕ} (P : NestedPartition n) : Set ℂ :=
   {z | ‖z‖ ≤ 1 ∧ z ≠ 0 ∧ ∀ j, z ≠ P.node j}
 
 /-! ### The continuations across the intervals -/
