@@ -18,3 +18,9 @@ Statements of the theorems of the paper, from the previous modules. `F_f` = the 
 * `IsExtremalMap.symmetric`: `\overline{f(\bar z)}` is extremal for `E`, with the same positive derivative; uniqueness, `u=1`.
 * `tendsto_isExtremalMap`: M21. `makai`: M22, `a=1/16`. `isLeast_besselZero`: M23. `dirichletEigenvalue_mul_le`: M24. `lintegral_exitTime`, `lintegral_exitTime_ball_eq`: M25. `dirichletEigenvalue_le`, `blochLandau_div_inradius_le` are already proved from the others. `lintegral_exitTime_le`: M26. `proposition_5_4`: M27.
 * `blochLandau_mul_le`: M22 `ofReal_le_inradius` at `z=0`; `f(z)=z` gives `𝒰≤1`; the third part is the definition of the infimum (`f'(0)≠0,∞`).
+
+## Implementation notes
+Parts of this module in `Final/Extremal`, `Final/Goluzin`, `Final/Equations` and `Final/Systems`.
+* `omitted_congr` and `mem_sphere_of_mem_leafPoints` are in `Extremal/Laurentiev`.
+* Theorem 1.2: `IsGoluzinMap.goluzin` uses `IsGoluzinMap.exists_exterior_conformal` and `IsGoluzinMap.root_mem_and_ncard`; `exists_isExteriorMap_comp_inv` uses `exists_hasSimplePole_of_tendsto`.
+* The finiteness of the values on the circle other than at `1` (`IsWelding.ne_infty`) is deduced from the exterior welding of `f - f 0` and Goluzin's equation; `HasAnalyticArcs` is not used for it.

@@ -10,7 +10,7 @@ public import PolyaTchebotarev.Extremal.LocalModel
 public import PolyaTchebotarev.Extremal.BoundaryExtension
 
 /-!
-# Assembly of the differential equations (4.1) and (4.3), and of the symmetry of extremal maps
+# The differential equations (4.1) and (4.3), and the reflection of admissible maps
 
 Three facts used for Section 4 of the paper of Ortega-Cerdà and Pridhnani:
 
