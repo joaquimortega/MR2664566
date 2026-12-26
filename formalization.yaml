@@ -21,9 +21,13 @@ project:
     Theorem 1.1 is proved in a corrected form: for points on a line through the origin
     the given points are not all end points of arcs.
 
-    Not formalized: the correspondence between planar trees and partitions, the quasiconformal Lemmas 3.1
-    and 3.2 (not correct in the generality stated, and not needed), the numerical method and its results,
-    the geometric construction of Section 5.2, and the numerical bounds quoted from the literature.
+    Lemmas 3.1 and 3.2, on the gluing of two arcs, are false for quasisymmetric identifications, as printed:
+    a counterexample is proved, and also a corrected version for bi-Lipschitz identifications.
+
+    Not formalized: the correspondence between planar trees and partitions, the proof of Theorem 2.3 by
+    successive gluing with quasiconformal maps (the theorem has another proof), the numerical method and
+    its results, the geometric construction of Section 5.2, and the numerical bounds quoted from the
+    literature.
 
     Techniques: a linear problem in a Hilbert space and the argument principle for the welding theorem,
     inner variations for Goluzin's theorem, trajectories of quadratic differentials, a length–area
@@ -47,7 +51,7 @@ sources:
     authors: ["Joaquim Ortega-Cerdà", "Bharti Pridhnani"]
     id: "arXiv:0809.2483"
     type: "article"
-    location: "Sections 1, 2, 4 and 5, except the numerical results and the construction of Section 5.2"
+    location: "Sections 1 to 5, except the numerical results and the construction of Section 5.2"
     relationship: "formalizes"
     note: >-
       The printed version (Contemp. Math. 505, 2010) is authoritative; the arXiv version differs from it
@@ -67,9 +71,9 @@ classification:
 
 status:
   scope: >-
-    Proved: the results listed in README.md, as corrected in NOTEBOOK.md. About 21300 lines in
-    PolyaTchebotarev/ (49 files); no sorry, axiom or native_decide; no linter warning with the Mathlib
-    standard set; 30 main theorems checked by lake comparator.
+    Proved: the results listed in README.md, as corrected in NOTEBOOK.md. About 30800 lines in
+    PolyaTchebotarev/ (70 files); no sorry, axiom or native_decide; no linter warning with the Mathlib
+    standard set; 34 main theorems checked by lake comparator.
   sorry_count: 0
   sorry_in_definitions: 0
   axioms: ["propext", "Classical.choice", "Quot.sound"]
@@ -87,6 +91,30 @@ status:
       comparator_config: "comparator/config.json"
       literature_dependencies: []
     - declaration: "PolyaTchebotarev.exists_welding_not_affine"
+      file: "PolyaTchebotarev/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "PolyaTchebotarev.not_exists_gluing_of_isQuasisymmetricOn"
+      file: "PolyaTchebotarev/Gluing/Counterexample.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "PolyaTchebotarev.not_exists_welding_of_isQuasisymmetricOn"
+      file: "PolyaTchebotarev/Gluing/Counterexample.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "PolyaTchebotarev.existsUnique_arcWelding"
+      file: "PolyaTchebotarev/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "PolyaTchebotarev.existsUnique_discWelding"
       file: "PolyaTchebotarev/Main.lean"
       sorry_count: 0
       axioms: ["propext", "Classical.choice", "Quot.sound"]
@@ -263,7 +291,7 @@ automation:
       tool_setup: >-
         One coordinator session: design, definitions, statements, a proof document per module, merging,
         the corrected paper. Independent referee agents for the statements, the proof documents and the
-        corrected paper (reviews/rv1–rv6). Each agent worked in its own git worktree with a memory-capped
+        corrected paper (reviews/rv1–rv8). Each agent worked in its own git worktree with a memory-capped
         build wrapper; a script checked at every merge that no reviewed statement changed.
       cost:
         wall_time: "about 5 hours, including a pause for a usage limit"
@@ -289,12 +317,14 @@ fidelity:
     are among them. Theorem 2.3 fixes the end point that is sent to infinity. The number of parameters of
     equation (4.1) depends on the number of points of the circle sent to infinity. The first eigenvalue is
     the infimum of Rayleigh quotients of smooth functions with compact support. Theorem 5.1 is proved with
-    the constant 1/16 and inequality (5.2) with the constant 32. NOTEBOOK.md has the details.
+    the constant 1/16 and inequality (5.2) with the constant 32. Lemmas 3.1 and 3.2 are proved for
+    bi-Lipschitz identifications; in Lemma 3.2 the condition f'(0) > 0 is replaced by the choice of the point
+    that is sent to infinity. NOTEBOOK.md has the details.
 
 review:
   status: "agent-reviewed"
   reviewers:
-    - "Independent Claude Opus 5.6 referee agents (reviews/rv1–rv6)"
+    - "Independent Claude Opus 5.6 referee agents (reviews/rv1–rv8)"
   notes: >-
     The definitions, the statements and the proof documents were reviewed before implementation, and the
     corrected paper and the final statements after it. The main statements are checked by lake comparator against the self-contained
@@ -302,7 +332,7 @@ review:
 
 alignment:
   namespace: "PolyaTchebotarev"
-  note: "Definitions: PolyaTchebotarev/Defs.lean. Statements: PolyaTchebotarev/Main.lean. Correspondence with the paper: README.md."
+  note: "Definitions: PolyaTchebotarev/Defs.lean, Gluing/Defs.lean. Statements: PolyaTchebotarev/Main.lean, Gluing/Counterexample.lean. Correspondence with the paper: README.md."
 
 acknowledgements: >-
   Mathlib; Tau Ceti (TauCetiProject); leanprover/comparator; the formalization.yaml schema of the

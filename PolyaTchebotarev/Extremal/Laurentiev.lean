@@ -172,7 +172,7 @@ theorem IsExtremalContinuum.unique {E K L : Set ℂ} (hE : E.Finite) (hne : E.No
   rw [hKO, hLO, omitted, omitted, himg]
 
 /-- A univalent function on the unit disc maps open subsets of the disc to open sets. -/
-private lemma isOpen_image_of_injOn_ball {f : ℂ → ℂ} (hf : DifferentiableOn ℂ f (ball 0 1))
+lemma isOpen_image_of_injOn_ball {f : ℂ → ℂ} (hf : DifferentiableOn ℂ f (ball 0 1))
     (hinj : InjOn f (ball 0 1)) {s : Set ℂ} (hs : IsOpen s) (hsub : s ⊆ ball 0 1) :
     IsOpen (f '' s) := by
   rcases (hf.analyticOnNhd isOpen_ball).is_constant_or_isOpen (convex_ball _ _).isPreconnected
@@ -278,7 +278,7 @@ theorem IsWelding.exists_isExteriorWelding {n : ℕ} {P : NestedPartition n} {f 
       exact fun w ↦ ⟨fun hw ↦ ⟨hw ▸ hv, hw⟩, fun hw ↦ hw.2⟩
 
 /-- The inversion, as a map from the plane to the Riemann sphere, is continuous. -/
-private lemma continuous_inv_onePoint : Continuous fun w : ℂ ↦
+lemma continuous_inv_onePoint : Continuous fun w : ℂ ↦
     if w = 0 then OnePoint.infty else ((w⁻¹ : ℂ) : OnePoint ℂ) := by
   refine continuous_iff_continuousAt.2 fun w ↦ ?_
   rcases eq_or_ne w 0 with rfl | hw

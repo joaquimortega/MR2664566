@@ -1,17 +1,22 @@
 #!/usr/bin/env bash
-# Create a git worktree for a task, sharing the prebuilt Mathlib packages and seeding the build
-# directory with a copy of the main build.
-# Usage: scripts/new_worktree.sh <name> [base-ref] [branch-prefix]
-#   creates ../wt-MR2664566/<name> on branch <branch-prefix>/<name> (default prefix: impl)
+# Create a git worktree for a task, with its own `.lake/packages` and a copy of the build of the main folder.
+# Usage, from the root of the paper: scripts/new_worktree.sh NAME [BASE] [PREFIX]
+#   creates ../wt-<paper>/NAME on the branch PREFIX/NAME (default prefix: impl) from BASE (default: HEAD)
 set -euo pipefail
-root="$(cd "$(dirname "$0")/.." && pwd)"
-name="$1"; base="${2:-HEAD}"; prefix="${3:-impl}"
-wt="$(dirname "$root")/wt-MR2664566/$name"
-mkdir -p "$(dirname "$root")/wt-MR2664566"
+here="$(cd "$(dirname "$0")" && pwd)"
+name="${1:?usage: new_worktree.sh NAME [BASE] [PREFIX]}"; base="$(git rev-parse --verify "${2:-HEAD}^{commit}")"; prefix="${3:-impl}"
+root="$(git rev-parse --path-format=absolute --git-common-dir | xargs dirname)"
+wt="$(dirname "$root")/wt-$(basename "$root")/$name"
+"$here/set_identity.sh"
+tag="$(cd "$root" && python3 "$here/project.py" tag)"
+mkdir -p "$(dirname "$wt")"
 git -C "$root" worktree add -q -b "$prefix/$name" "$wt" "$base"
-mkdir -p "$wt/.lake"
-(cd "$wt" && scripts/setup_packages.sh v0.3.0 >/dev/null)
+(cd "$wt" && "$here/setup_packages.sh" "$tag" > /dev/null)
 if [ -d "$root/.lake/build" ]; then cp -r "$root/.lake/build" "$wt/.lake/build"; fi
-# literature/ is gitignored: link it so agents can read the paper.
-ln -s "$root/literature" "$wt/literature"
+# These folders are not in the repository: the agents of the worktree read the paper through a link.
+if [ -d "$root/literature" ]; then ln -s "$root/literature" "$wt/literature"; fi
+mkdir -p "$wt/scratch"
+# A line `literature/` of .gitignore does not cover a link.
+exclude="$(git -C "$root" rev-parse --path-format=absolute --git-common-dir)/info/exclude"; mkdir -p "$(dirname "$exclude")"
+for x in /literature /scratch; do grep -qxF "$x" "$exclude" 2>/dev/null || echo "$x" >> "$exclude"; done
 echo "$wt"

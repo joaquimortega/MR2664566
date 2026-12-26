@@ -20,6 +20,9 @@ public import PolyaTchebotarev.Final.Equations
 public import PolyaTchebotarev.Final.Goluzin
 public import PolyaTchebotarev.Final.Extremal
 public import PolyaTchebotarev.Final.Welding
+public import PolyaTchebotarev.Gluing.ArcWelding
+public import PolyaTchebotarev.Gluing.Counterexample
+public import PolyaTchebotarev.Gluing.DiscWelding
 
 /-!
 # The Pólya–Tchebotaröv problem: main theorems
@@ -80,6 +83,53 @@ theorem exists_welding_not_affine :
   norm_num at h1 h2
   have : (9 : ℂ) = 1 / 9 := by linear_combination (9 / 2 : ℂ) * h2 - (1 / 2 : ℂ) * h1
   norm_num at this
+
+/-! ## Lemmas 3.1 and 3.2: gluing of two adjacent arcs
+
+The two lemmas are false for quasisymmetric identifications, as printed: see
+`not_exists_gluing_of_isQuasisymmetricOn` and `not_exists_welding_of_isQuasisymmetricOn` in
+`PolyaTchebotarev.Gluing.Counterexample`. The following versions are for bi-Lipschitz
+identifications. -/
+
+/-- **Lemma 3.2, corrected.** Let `cis (α + x) ~ cis (α - s x)`, `0 ≤ x ≤ ℓ`, be a bi-Lipschitz
+identification of two arcs that cover the circle and have common end points `cis α` and
+`cis (α + ℓ)`. There is a unique conformal map `f` of the disc into the plane, continuous up to the
+circle with values `fb` in the Riemann sphere, with `f 0 = 0`, that sends the common end points to
+`1` and `∞` and takes the same value at the points that are identified. The image `γ` of the circle
+is a simple arc from `1` to `∞`, and the image of the disc is the complement of `γ`.
+
+The paper does not say which common end point is sent to infinity. The other choice gives another
+map: it is the same theorem for the arcs seen from `cis (α + ℓ)`. -/
+theorem existsUnique_arcWelding {ℓ m : ℝ} {s : ℝ → ℝ} (hs : IsArcIdentification ℓ m s)
+    (hL : IsBiLipschitzOn s (Icc 0 ℓ)) (hℓm : ℓ + m = 2 * π) (α : ℝ) :
+    ∃ f fb, IsArcWelding α ℓ s f fb ∧ InjOn (fun x ↦ fb (cis (α + x))) (Icc 0 ℓ) ∧
+      f '' ball 0 1 = {w : ℂ | ∀ x ∈ Icc 0 ℓ, fb (cis (α + x)) ≠ (w : OnePoint ℂ)} ∧
+      ∀ g gb, IsArcWelding α ℓ s g gb → EqOn g f (ball 0 1) ∧ EqOn gb fb (closedBall 0 1) := by
+  obtain ⟨f, fb, hf⟩ := exists_isArcWelding hs hL hℓm α
+  exact ⟨f, fb, hf, IsArcWelding.injOn_arc hs hL hℓm hf, IsArcWelding.image_ball hs hL hℓm hf,
+    fun _ _ hg ↦ IsArcWelding.eqOn hs hL hℓm hg hf⟩
+
+/-- **Lemma 3.1, corrected.** Let `cis (α + x) ~ cis (α - s x)`, `0 ≤ x ≤ ℓ`, be a bi-Lipschitz
+identification of two adjacent arcs, of lengths `ℓ` and `m`, `ℓ + m < 2π`, with the common end point
+`cis α`. There is a unique function `f`, continuous on the closed disc and conformal in the open
+disc, with `f 0 = 0`, that sends the rest of the circle to the circle and the other end points of
+the arcs to `1`, and takes the same value at the points that are identified. The image `γ` of the
+arcs is a simple arc in the open disc, except for its end point `1`; `f` is injective on the rest of
+the circle; and the image of the disc is the complement of `γ` in the disc.
+
+The bi-Lipschitz identifications do not include all those of the induction of the paper, which can
+behave as `x²` at the end points of the arcs that are not common. -/
+theorem existsUnique_discWelding {ℓ m : ℝ} {s : ℝ → ℝ} (hs : IsArcIdentification ℓ m s)
+    (hL : IsBiLipschitzOn s (Icc 0 ℓ)) (hℓm : ℓ + m < 2 * π) (α : ℝ) :
+    ∃ f, IsDiscWelding α ℓ m s f ∧ InjOn (fun x ↦ f (cis (α + x))) (Icc 0 ℓ) ∧
+      (∀ x ∈ Ico 0 ℓ, ‖f (cis (α + x))‖ < 1) ∧
+      InjOn (fun θ ↦ f (cis θ)) (Ico (α + ℓ) (α + 2 * π - m)) ∧
+      f '' ball 0 1 = ball 0 1 \ (fun x ↦ f (cis (α + x))) '' Icc 0 ℓ ∧
+      ∀ g, IsDiscWelding α ℓ m s g → EqOn g f (closedBall 0 1) := by
+  obtain ⟨f, hf⟩ := exists_isDiscWelding hs hL hℓm α
+  exact ⟨f, hf, IsDiscWelding.injOn_arc hs hL hℓm hf,
+    fun _ hx ↦ IsDiscWelding.norm_lt_one hs hL hℓm hf hx, IsDiscWelding.injOn_rest hs hL hℓm hf,
+    IsDiscWelding.image_ball hs hL hℓm hf, fun _ hg ↦ IsDiscWelding.eqOn hs hL hℓm hg hf⟩
 
 /-! ## Section 1: the two problems and the theorems of Laurentiev and Goluzin -/
 

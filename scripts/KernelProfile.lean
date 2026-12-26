@@ -5,7 +5,9 @@ expensive proof can go unnoticed.) It checks one by one the constants on which t
 `comparator/config.json` depend, in the modules with the given prefixes, and prints those that need more
 than 0.7 s or 100 MB. The error output names the constant in progress. Run it with a memory cap.
 
-  lake env lean --run scripts/KernelProfile.lean PolyaTchebotarev TauCeti
+  lake env lean --run scripts/KernelProfile.lean MyPaper AnalysisToolkit TauCeti
+
+The first name is the root module of the paper; all of them are the prefixes of the modules to check.
 -/
 import Lean
 open Lean
@@ -33,8 +35,9 @@ partial def closure (env : Environment) (todo : Array Name) : Array Name := Id.r
 
 unsafe def main (args : List String) : IO UInt32 := do
   initSearchPath (← findSysroot)
+  let some rootMod := args.head? | throw <| IO.userError "usage: KernelProfile ROOT [PREFIX…]"
   let pre := args.map String.toName   -- module prefixes to check
-  let env ← importModules #[{module := `PolyaTchebotarev.Main, importAll := true}] {} (level := .private)
+  let env ← importModules #[{module := rootMod.toName, importAll := true}] {} (level := .private)
   let cfg ← IO.ofExcept (Json.parse (← IO.FS.readFile "comparator/config.json"))
   let thms ← IO.ofExcept (cfg.getObjValAs? (Array String) "theorem_names")
   let cl := closure env (thms.map String.toName)

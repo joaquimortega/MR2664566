@@ -5,7 +5,7 @@ and `Classical.choice`, and that the Lean kernel accepts it.
 
 | File | Role |
 |---|---|
-| `../PolyaTchebotarevChallenge.lean` | **The self-contained file with the main results**: imports only `Mathlib`, contains the definitions and the 30 statements of `PolyaTchebotarev/Main.lean` with `sorry`. Generated. |
+| `../PolyaTchebotarevChallenge.lean` | **The self-contained file with the main results**: imports only `Mathlib`, contains the definitions and the 34 statements of `PolyaTchebotarev/Main.lean` and `PolyaTchebotarev/Gluing/Counterexample.lean` with `sorry`. Generated. |
 | `../PolyaTchebotarevSolution.lean` | Imports the project. |
 | `challenge.json` | Input of the generator. |
 | `config.json`, `last_run.log` | Configuration (generated) and log of the last run. |

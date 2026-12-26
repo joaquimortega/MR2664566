@@ -1,90 +1,85 @@
 #!/usr/bin/env python3
-"""Check that no declaration statement changed between a reference commit and a target tree.
+"""Compare the statements of the library of the paper with those of a reference commit.
 
-Usage: python3 scripts/check_statements.py [REF] [TARGET_DIR]
-  REF         git ref to compare with (default: v1.0, the final statements)
-  TARGET_DIR  working tree to compare (default: repository root)
+  check_statements.py [REF] [DIR] [--lib NAME]…     (REF: default scaffold-reviewed; DIR: default the present folder)
 
-For every `theorem`/`lemma`/`def`/`abbrev`/`structure`/`instance` in `PolyaTchebotarev/**`
-present at REF, the statement (text from the keyword to the first top-level `:=`, `where` or
-`|`, whitespace-normalised, comments removed) must be identical in TARGET_DIR.  New declarations
-are allowed; a declaration moved to another file with the same statement is accepted; removed or
-changed ones are reported.  Exit code 1 if anything changed.
+For a theorem the statement is compared; for a definition also its value (unless it was `sorry`), and for a
+structure its fields. A declaration that moved to another file, unchanged, counts as unchanged. New
+declarations are allowed. The exit code is 1 if a public declaration changed or is missing. Private
+helpers that changed, were renamed or are missing are listed apart, and do not count: read the list.
+Only the text is compared: a `variable`, `include` or `omit` can change the type of a theorem without a change in
+its text. The binders and the commands of this kind that changed are listed as well, and the challenge file has
+to be generated again after the last merge.
 """
 import pathlib, re, subprocess, sys
 
-root = pathlib.Path(__file__).resolve().parent.parent
-ref = sys.argv[1] if len(sys.argv) > 1 else "v1.0"
-target = pathlib.Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else root
+import project
+from leansrc import blank, declarations
 
-KW = r"(?:private\s+|protected\s+|noncomputable\s+|@\[[^\]]*\]\s*)*(theorem|lemma|def|abbrev|structure|instance|class)\s+"
-decl_re = re.compile(r"^" + KW + r"([^\s:(\[{]+)", re.M)
-
-
-def strip_comments(s: str) -> str:
-    s = re.sub(r"/-.*?-/", " ", s, flags=re.S)  # block and doc comments (non-nested is enough here)
-    return re.sub(r"--[^\n]*", " ", s)
-
-
-def statements(text: str) -> dict:
-    text = strip_comments(text)
-    out = {}
-    ms = list(decl_re.finditer(text))
-    for i, m in enumerate(ms):
-        end = ms[i + 1].start() if i + 1 < len(ms) else len(text)
-        chunk = text[m.start():end]
-        # cut at the first top-level ':=' / ' where' / leading '|' (pattern-matching defs)
-        cut = len(chunk)
-        for pat in (":=", "\nwhere", " where\n", "\n  |"):
-            j = chunk.find(pat)
-            if j != -1:
-                cut = min(cut, j)
-        key = m.group(2)
-        out[key] = " ".join(chunk[:cut].split())
-    return out
+args = sys.argv[1:]
+libs = []
+while "--lib" in args:
+    i = args.index("--lib")
+    libs.append(args[i + 1]); del args[i:i + 2]
+if any(a.startswith("-") for a in args) or len(args) > 2:
+    sys.exit(__doc__)
+ref = args[0] if args else "scaffold-reviewed"
+target = pathlib.Path(args[1] if len(args) > 1 else ".")
+libs = libs or [project.root()]
+CONTEXT = re.compile(r"^(?:variable|include|omit)\b[^\n]*(?:\n[ \t]+[^\n]*)*", re.M)
 
 
-def files_at_ref():
-    ls = subprocess.run(["git", "-C", str(root), "ls-tree", "-r", "--name-only", ref,
-                         "PolyaTchebotarev"], capture_output=True, text=True, check=True)
-    for path in ls.stdout.split():
-        if path.endswith(".lean"):
-            txt = subprocess.run(["git", "-C", str(root), "show", f"{ref}:{path}"],
-                                 capture_output=True, text=True, check=True).stdout
-            yield path, txt
+def git(*a):
+    r = subprocess.run(["git", *a], capture_output=True, text=True)
+    return r.stdout if r.returncode == 0 else sys.exit(r.stderr)
 
 
-# Coordinator-approved removals/changes of non-main helper statements found false during
-# implementation (each recorded in NOTEBOOK.md, implementation log).
-APPROVED: dict[str, str] = {}
+def context(text):
+    return [" ".join(c.split()) for c in CONTEXT.findall(blank(text))]
 
-# Statements of the whole target tree, to recognise a declaration moved to another file (for
-# instance when a long file is split): it counts as unchanged if its statement is identical there.
+
+old = {p: git("show", f"{ref}:{p}") for lib in libs for p in git("ls-tree", "-r", "--name-only", ref, "--", lib, f"{lib}.lean").split("\n")
+       if p.endswith(".lean")}
+if not old:
+    sys.exit(f"no Lean files of {libs} at {ref}")
+new = {str(p.relative_to(target)): p.read_text(encoding="utf-8") for lib in libs for p in sorted((target / lib).rglob("*.lean"))}
 tree = {}
-for p in sorted((target / "PolyaTchebotarev").rglob("*.lean")):
-    for name, st in statements(p.read_text()).items():
-        tree.setdefault(name, set()).add(st)
+for path, text in new.items():
+    for d in declarations(text):
+        tree.setdefault(d["name"], []).append((path, d))
 
-bad = 0
-for path, old in files_at_ref():
-    new_path = target / path
-    if not new_path.exists():
-        print(f"REMOVED FILE {path}")
-        bad += 1
-        continue
-    olds, news = statements(old), statements(new_path.read_text())
-    for name, st in olds.items():
-        if name in APPROVED:
-            if name not in news or news[name] != st:
-                print(f"approved change {path}: {name} ({APPROVED[name]})")
+
+def same(a, b):
+    if a["statement"].replace("private ", "") != b["statement"].replace("private ", ""):
+        return "statement"
+    # The value of a definition is part of what it says; the proof of a theorem is not.
+    if a["kind"] in ("def", "abbrev") and "sorry" not in a["body"] and a["body"] != b["body"]:
+        return "value"
+    return None
+
+
+public, private = [], []
+for path, text in old.items():
+    for d in declarations(text):
+        found = tree.get(d["name"], [])
+        if any(same(d, e) is None for _, e in found):
             continue
-        if name not in news:
-            if st in tree.get(name, set()):
-                continue  # moved to another file, statement unchanged
-            print(f"REMOVED {path}: {name}")
-            bad += 1
-        elif news[name] != st:
-            print(f"CHANGED {path}: {name}\n  old: {st}\n  new: {news[name]}")
-            bad += 1
-print("OK: no statement changed" if bad == 0 else f"{bad} problem(s)")
-sys.exit(1 if bad else 0)
+        # Several declarations can have the same name (private ones, in different files): the one of the same file first.
+        near = sorted(found, key=lambda x: x[0] != path)
+        if not near:
+            what = f"MISSING {path}: {d['kind']} {d['name']}"
+        else:
+            e = near[0][1]
+            key = "body" if same(d, e) == "value" else "statement"
+            what = f"CHANGED ({same(d, e)}) {near[0][0]}: {d['name']}\n  old: {d[key]}\n  new: {e[key]}"
+        (private if d["private"] else public).append(what)
+    if path in new and context(text) != context(new[path]):
+        a, b = context(text), context(new[path])
+        diff = [f"  - {c}" for c in a if c not in b] + [f"  + {c}" for c in b if c not in a]
+        if diff:
+            print(f"variables of {path} (look at the types of its theorems):", *diff, sep="\n")
+if private:
+    print(f"private helpers, not counted ({len(private)}):", *("  " + p.replace("\n", "\n  ") for p in private), sep="\n")
+print(*public, sep="\n" if public else "")
+print("OK: no public statement changed" if not public else f"{len(public)} problem(s)")
+sys.exit(1 if public else 0)

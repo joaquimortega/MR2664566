@@ -23,6 +23,8 @@ Bañuelos and Carroll) are proved too.
 | Theorem 1.1 (Laurentiev), corrected | `IsExtremalMap.structure`, `isExtremalMap_iff_isWelding` |
 | Theorem 1.2 (Goluzin) and Remark 1.3 (for `b` not in `E`) | `goluzin` |
 | Theorem 2.3: the welding map of a partition | `exists_welding`, `welding_unique`; `exists_welding_not_affine` shows that the point sent to infinity must be fixed |
+| Lemmas 3.1 and 3.2 are false as printed, for quasisymmetric identifications | `not_exists_gluing_of_isQuasisymmetricOn`, `not_exists_welding_of_isQuasisymmetricOn` |
+| Lemmas 3.1 and 3.2, corrected: for bi-Lipschitz identifications | `existsUnique_discWelding`, `existsUnique_arcWelding` |
 | Remark 2.4: welding maps are extremal, and conversely | `IsWelding.isExtremalMap`, `IsWelding.refl_unique`, `isExtremalMap_iff_isWelding` |
 | Equations (4.1) and (4.3), with the number of parameters | `IsExtremalMap.differentialEquation`, `eqOn_of_differentialEquation` |
 | Section 4.1: the equations for three points | `threePoint_system` |
@@ -38,14 +40,15 @@ Bañuelos and Carroll) are proved too.
 Not formalized:
 
 - the correspondence between PT-graphs and partitions (Section 2). The combinatorial object in Lean is the partition;
-- Lemmas 3.1 and 3.2 (quasiconformal welding), which are not correct in the generality stated. Theorem 2.3 has another proof;
+- the proof of Theorem 2.3 by successive gluing (Section 3), with quasiconformal maps. The theorem has another proof;
 - the numerical method and its results (Sections 4 and 5.3), the geometric construction of Section 5.2, for which the paper has no error analysis, and the numerical bounds quoted from the literature.
 
 ## Errors found in the paper
 
 The main ones, with all the details in [`NOTEBOOK.md`](NOTEBOOK.md):
 
-- Lemma 3.1 is not correct for general quasisymmetric identifications, and the case that fails appears in the induction of the proof of Theorem 2.3. The theorem is true. The corrected paper proves it with the uniformization theorem, and the formalization with a linear problem in a Hilbert space;
+- Lemmas 3.1 and 3.2 are false for general quasisymmetric identifications, for example `e^{ix} ~ e^{-ix²/π}`. They hold for bi-Lipschitz identifications. Theorem 2.3 is true, but in the induction of its proof the extension used in Lemma 3.1 is in general not quasisymmetric (from the second step on). The corrected paper proves the theorem with the uniformization theorem, and the
+  formalization with a linear problem in a Hilbert space;
 - in Theorem 1.1 the points are not always end points of `n + 1` different arcs: this fails, for example, for two or more points on a line through the origin;
 - in Theorem 2.3 the map is unique up to affine maps only when the end point that is sent to infinity is fixed;
 - in equation (4.1) there are fewer than `n - 1` parameters if infinity is not a free end of the continuum;
@@ -55,7 +58,8 @@ The corrected paper is [`fixed/polya_tchebotarev_fixed.pdf`](fixed/polya_tchebot
 
 ## Statements
 
-- The definitions are in [`Defs.lean`](PolyaTchebotarev/Defs.lean) and the statements in [`Main.lean`](PolyaTchebotarev/Main.lean).
+- The definitions are in [`Defs.lean`](PolyaTchebotarev/Defs.lean) and the statements in [`Main.lean`](PolyaTchebotarev/Main.lean). For Lemmas 3.1 and 3.2 the definitions are in [`Gluing/Defs.lean`](PolyaTchebotarev/Gluing/Defs.lean), and the two counterexamples are in
+  [`Gluing/Counterexample.lean`](PolyaTchebotarev/Gluing/Counterexample.lean). Two adjacent arcs are given by the argument `α` of the common end point, their lengths `ℓ`, `m` and an increasing function `s`: `τ(e^{i(α+x)}) = e^{i(α-s(x))}`.
 - The logarithmic capacity is the Chebyshev constant. `logCapacity_eq_conformalRadius` proves that for a continuum with more than one point it is the conformal radius of the unbounded component of the complement, as the paper says on p. 153.
 - A partition (`NestedPartition n`) is a sequence of `2n + 1` cut points and an involution of the `2n` intervals between them; paired intervals have equal length, and two pairs do not cross.
 - The boundary values of the maps are in the Riemann sphere `OnePoint ℂ`.
@@ -64,8 +68,8 @@ The corrected paper is [`fixed/polya_tchebotarev_fixed.pdf`](fixed/polya_tchebot
 
 ## Proofs
 
-Theorem 1.1 and Theorem 2.3 have proofs that are not in the paper: `exists_welding` solves a linear problem in `ℓ²` and proves that the solution is univalent; `goluzin` follows the method of inner variations, with an elementary comparison of harmonic functions; `IsExtremalMap.structure` obtains the partition
-from Goluzin's equation; and the converse is a length–area argument. [`blueprint/README.md`](blueprint/README.md) has the plan and the dependencies of the modules.
+Theorem 1.1, Theorem 2.3 and the corrected Lemmas 3.1 and 3.2 have proofs that are not in the paper: `exists_welding` solves a linear problem in `ℓ²` and proves that the solution is univalent; `goluzin` follows the method of inner variations, with an elementary comparison of harmonic functions; `IsExtremalMap.structure` obtains the partition
+from Goluzin's equation; and the converse is a length–area argument. For the corrected Lemmas 3.1 and 3.2 the conformal map is obtained from a linear problem in the space `H^{1/2}` of the circle, a maximum principle and a length–area argument. [`blueprint/README.md`](blueprint/README.md) has the plan and the dependencies of the modules.
 
 ## Repository
 
@@ -74,7 +78,7 @@ from Goluzin's equation; and the converse is a length–area argument. [`bluepri
 | `PolyaTchebotarev/` | the formalization |
 | `PolyaTchebotarevChallenge.lean`, `PolyaTchebotarevSolution.lean`, `comparator/` | self-contained statements of the main results and the comparator check |
 | `blueprint/` | one detailed proof document per module |
-| `reviews/` | independent reviews: statements and proof documents before the implementation (rv1–rv4), corrected paper (rv5), final statements (rv6) |
+| `reviews/` | independent reviews: statements and proof documents before the implementation (rv1–rv4), corrected paper (rv5), final statements (rv6), Lemmas 3.1 and 3.2 (rv7, rv8) |
 | `NOTEBOOK.md` | errors, gaps, clarifications and simplifications found in the paper |
 | `fixed/` | the corrected paper (the TeX and the red-marked version are kept locally) |
 
@@ -82,7 +86,7 @@ from Goluzin's equation; and the converse is a length–area argument. [`bluepri
 
 - No `sorry`, no axioms beyond `propext`, `Classical.choice` and `Quot.sound` (all the constants of the project were checked), and no hypotheses taken from the literature.
 - The build has no warnings, and no linter is switched off.
-- [comparator](https://github.com/leanprover/comparator) accepts the 30 main theorems in one run ([`comparator/last_run.log`](comparator/last_run.log)): they are stated exactly as in the self-contained file `PolyaTchebotarevChallenge.lean`, which imports only Mathlib.
+- [comparator](https://github.com/leanprover/comparator) accepts the 34 main theorems in one run ([`comparator/last_run.log`](comparator/last_run.log)): they are stated exactly as in the self-contained file `PolyaTchebotarevChallenge.lean`, which imports only Mathlib.
 - [`blueprint/QUALITY_PASS.md`](blueprint/QUALITY_PASS.md) describes the final quality pass.
 
 ## Building

@@ -73,7 +73,7 @@ lemma hasDerivAt_powerSeries {a : ℕ → ℂ} {B : ℝ} (hB : ∀ m, ‖a m‖ 
     Nat.cast_one, mul_assoc]
 
 /-- The square integral of a polynomial over the circle of radius `ρ`. -/
-private lemma integral_norm_sq_sum_circle (b : ℕ → ℂ) (N : ℕ) (ρ : ℝ) :
+lemma integral_norm_sq_sum_circle (b : ℕ → ℂ) (N : ℕ) (ρ : ℝ) :
     ∫ θ in -π..π, ‖∑ i ∈ Finset.range N, b i * circleMap 0 ρ θ ^ i‖ ^ 2
       = 2 * π * ∑ i ∈ Finset.range N, ‖b i‖ ^ 2 * ρ ^ (2 * i) := by
   set q : ℂ[X] := ∑ i ∈ Finset.range N, Polynomial.C (b i * ρ ^ i) * Polynomial.X ^ i with hq

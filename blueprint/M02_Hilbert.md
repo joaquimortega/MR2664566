@@ -29,5 +29,6 @@ The hypothesis "even a.e. in each arc" of the statement is on `ℝ`: `w (refl k 
   set, or, for absolutely continuous functions, real values.
 * The key lemma is in three parts: `exists_even_primitive`, `exists_mem_evenSpace` (the sequence of
   the primitive is in `N`) and `inner_signOp_eq` (`⟨J b, a⟩ = i ⟨v, T a⟩`).
-* The quasiconformal weldings of the paper (Lemmas 3.1 and 3.2) are not used. Lemma 3.1 is not
-  correct as stated, and Lemma 3.2 asks for more normalizations than can be imposed together.
+* The quasiconformal weldings of the paper (Lemmas 3.1 and 3.2) are not used. Both are false for
+  general quasisymmetric identifications (M29), and Lemma 3.2 also asks for more normalizations than
+  can be imposed together.

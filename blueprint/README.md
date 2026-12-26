@@ -1,5 +1,5 @@
 # Blueprint: *The Pólya–Tchebotaröv problem* (J. Ortega-Cerdà, B. Pridhnani)
-Authoritative text: the printed article, Contemp. Math. 505 (2010), 153–170. Statements: `PolyaTchebotarev/Defs.lean` and `PolyaTchebotarev/Main.lean`.
+Authoritative text: the printed article, Contemp. Math. 505 (2010), 153–170. Statements: `PolyaTchebotarev/Defs.lean` and `PolyaTchebotarev/Main.lean`; for Lemmas 3.1 and 3.2 also `Gluing/Defs.lean` and `Gluing/Counterexample.lean`.
 
 ## Strategy
 The central object is the *exterior welding* `F(z)=c/z+h(z)`: conformal in the disc, with a pole at `0`, continuous on the closed disc, and with `F∘τ=F` on the circle for the involution `τ` of a nested partition. `f=1/F` is the map of the paper.
@@ -40,10 +40,11 @@ The central object is the *exterior welding* `F(z)=c/z+h(z)`: conformal in the d
 | M26 | Applications/Lifetime | M22, M24 | (5.2) |
 | M27 | Applications/SixPoints | M18 | Prop. 5.4 |
 | M28 | Main | all | |
+| M29 | Gluing/ | M01, M03, M04, M14 | Lemmas 3.1, 3.2: counterexamples and corrected version |
 
 ## Not formalized
 * The correspondence between trees embedded in the plane (Definition 2.1) and nested partitions, up to homeomorphisms of the plane: the paper describes it informally, and the theorems are stated for partitions.
-* Lemmas 3.1 and 3.2 for general quasisymmetric identifications (see NOTEBOOK.md).
+* The proof of Theorem 2.3 by successive gluing. Lemmas 3.1 and 3.2 are false for quasisymmetric identifications; M29 proves this and a version for bi-Lipschitz ones (added on 26 December 2026; only `Main` uses it).
 * The numerical part: the algorithm of Section 4, the inradius of the domains of Section 5.2, the bounds of Section 5.3, for which the paper has no error analysis, and its sufficient condition `|q|≥R-1` (p. 168); the numerical bounds quoted from the literature (`1/4≤a<π²/4`, `0.619<a<2.13`, `1.584<b<3.228`, those of `𝒰`) and the remark on convex domains.
 * The harmonic symmetry of the arcs of `D_{w₁,w₂,R}` (p. 165). Equation (4.2) is (4.1) for two points and is not stated again.
 

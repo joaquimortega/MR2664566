@@ -18,3 +18,11 @@ Final pass (2026-12-23) on the finished formalization, with the criteria of [`GU
 * **Q4, proofs: changed.** The long proofs were split into named steps. Six proofs of the applications have between 82 and 90 lines.
 * **Q5, names and doc comments: changed.** The public declarations have doc comments, and the module comments describe the mathematics.
 * **Q6, blueprint: changed.** The proof documents have implementation notes where the code differs from the plan.
+
+## Addition of 26 December 2026 (Lemmas 3.1 and 3.2, M29)
+Twenty-one new files in `PolyaTchebotarev/Gluing/` (about 9400 lines; 70 files and 30800 lines in all). The same checks on the final tree:
+* `scripts/lbuild PolyaTchebotarev PolyaTchebotarevChallenge PolyaTchebotarevSolution`: success, no warnings; the challenge file has the 34 intended `sorry`s.
+* `#lint in PolyaTchebotarev` (14 linters): 1463 declarations plus the generated ones, no error. No `sorry`, `axiom`, `native_decide`, `nolint` or `set_option`. No declaration above 100 lines.
+* `scripts/check_constants.sh`: 194 constants and 34 main theorems, 0 different. Axioms of all the constants of the project: `propext`, `Classical.choice`, `Quot.sound` only (2433 constants in 71 modules).
+* `python3 scripts/check_statements.py gluing-proved .`: no public statement changed in the quality pass. The 30 older main theorems and their definitions did not change. Outside `Gluing/` only some private lemmas became public (`Welding/Hilbert`, `Welding/Energy`, `Extremal/Laurentiev`).
+* Duplicates: the modules were written by different agents, and the common parts are now in five shared modules (list in `M29_Gluing.md`). `Extremal/Laurentiev` still has its own argument for the continuity of the inverse in the sphere.

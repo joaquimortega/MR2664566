@@ -255,18 +255,21 @@ private lemma integral_primitive_mul {a b : ℝ} (hab : a ≤ b) {ψ e E : ℝ �
 
 /-! ### The Hilbert spaces -/
 
-private abbrev Seq : Type := lp (fun _ : ℤ ↦ ℂ) 2
+/-- The space `ℓ²(ℤ)` of the coefficients. -/
+abbrev Seq : Type := lp (fun _ : ℤ ↦ ℂ) 2
 
-private abbrev Circ : Type := Lp ℂ 2 (@AddCircle.haarAddCircle (2 * π) _)
+/-- The space `L²` of the circle. -/
+abbrev Circ : Type := Lp ℂ 2 (@AddCircle.haarAddCircle (2 * π) _)
 
-private lemma memℓp_mul {m : ℤ → ℂ} (hm : ∀ k, ‖m k‖ ≤ 1) (a : Seq) :
+/-- The product of a bounded sequence and a sequence of `ℓ²` is in `ℓ²`. -/
+lemma memℓp_mul {m : ℤ → ℂ} (hm : ∀ k, ‖m k‖ ≤ 1) (a : Seq) :
     Memℓp (fun k ↦ m k * a k) 2 := by
   refine (lp.memℓp a).mono' fun k ↦ ?_
   rw [norm_mul]
   exact mul_le_of_le_one_left (norm_nonneg _) (hm k)
 
 /-- The multiplication of a sequence by a bounded sequence. -/
-private def diag (m : ℤ → ℂ) (hm : ∀ k, ‖m k‖ ≤ 1) : Seq →L[ℂ] Seq :=
+def diag (m : ℤ → ℂ) (hm : ∀ k, ‖m k‖ ≤ 1) : Seq →L[ℂ] Seq :=
   LinearMap.mkContinuous
     { toFun := fun a ↦ ⟨fun k ↦ m k * a k, memℓp_mul hm a⟩
       map_add' := fun a b ↦ lp.ext (funext fun k ↦ mul_add (m k) (a k) (b k))
@@ -277,34 +280,40 @@ private def diag (m : ℤ → ℂ) (hm : ∀ k, ‖m k‖ ≤ 1) : Seq →L[ℂ]
     rw [norm_mul]
     exact mul_le_of_le_one_left (norm_nonneg _) (hm k)
 
-private lemma diag_apply (m : ℤ → ℂ) (hm : ∀ k, ‖m k‖ ≤ 1) (a : Seq) (k : ℤ) :
+/-- The values of `diag`. -/
+lemma diag_apply (m : ℤ → ℂ) (hm : ∀ k, ‖m k‖ ≤ 1) (a : Seq) (k : ℤ) :
     diag m hm a k = m k * a k := rfl
 
-private def weight (k : ℤ) : ℂ := ((√|(k : ℝ)|)⁻¹ : ℝ)
+/-- The weight `|k|^{-1/2}`, with value `0` at `k = 0`. -/
+def weight (k : ℤ) : ℂ := ((√|(k : ℝ)|)⁻¹ : ℝ)
 
-private lemma norm_weight_le (k : ℤ) : ‖weight k‖ ≤ 1 := by
+/-- The weight is at most `1`. -/
+lemma norm_weight_le (k : ℤ) : ‖weight k‖ ≤ 1 := by
   rw [weight, Complex.norm_real, norm_inv, Real.norm_of_nonneg (Real.sqrt_nonneg _)]
   rcases eq_or_ne k 0 with h | h
   · simp [h]
   · refine inv_le_one_of_one_le₀ (Real.one_le_sqrt.2 ?_)
     exact_mod_cast Int.one_le_abs h
 
-private lemma norm_sign_le (k : ℤ) : ‖(k.sign : ℂ)‖ ≤ 1 := by
+/-- The sign of an integer has norm at most `1`. -/
+lemma norm_sign_le (k : ℤ) : ‖(k.sign : ℂ)‖ ≤ 1 := by
   rcases lt_trichotomy k 0 with h | h | h
   · simp [Int.sign_eq_neg_one_of_neg h]
   · simp [h]
   · simp [Int.sign_eq_one_of_pos h]
 
-private lemma weight_mul_sqrt {k : ℤ} (hk : k ≠ 0) : weight k * (√|(k : ℝ)| : ℝ) = 1 := by
+/-- `|k|^{-1/2} |k|^{1/2} = 1` for `k ≠ 0`. -/
+lemma weight_mul_sqrt {k : ℤ} (hk : k ≠ 0) : weight k * (√|(k : ℝ)| : ℝ) = 1 := by
   rw [weight, ← ofReal_mul, inv_mul_cancel₀, ofReal_one]
   exact (Real.sqrt_pos.2 (abs_pos.2 (Int.cast_ne_zero.2 hk))).ne'
 
 /-- The operator `T` of the blueprint: `a ↦ ∑_{k ≠ 0} |k|^{-1/2} a_k e_k`. -/
-private def synth : Seq →L[ℂ] Circ :=
+def synth : Seq →L[ℂ] Circ :=
   (AddCircle.fourierBasis (T := 2 * π)).repr.symm.toContinuousLinearEquiv.toContinuousLinearMap.comp
     (diag weight norm_weight_le)
 
-private lemma fourierCoeff_synth (a : Seq) (k : ℤ) :
+/-- The Fourier coefficients of `synth a`. -/
+lemma fourierCoeff_synth (a : Seq) (k : ℤ) :
     AddCircle.fourierCoeff (synth a) k = weight k * a k := by
   rw [← AddCircle.fourierBasis_repr]
   change (AddCircle.fourierBasis (T := 2 * π)).repr
@@ -312,11 +321,12 @@ private lemma fourierCoeff_synth (a : Seq) (k : ℤ) :
   rw [LinearIsometryEquiv.apply_symm_apply, diag_apply]
 
 /-- The sign operator `J`. -/
-private def signOp : Seq →L[ℂ] Seq := diag (fun k ↦ (k.sign : ℂ)) norm_sign_le
+def signOp : Seq →L[ℂ] Seq := diag (fun k ↦ (k.sign : ℂ)) norm_sign_le
 
 private lemma signOp_apply (a : Seq) (k : ℤ) : signOp a k = (k.sign : ℂ) * a k := rfl
 
-private lemma signOp_signOp {a : Seq} (ha : a 0 = 0) : signOp (signOp a) = a := by
+/-- `J² = 1` on the sequences with `a 0 = 0`. -/
+lemma signOp_signOp {a : Seq} (ha : a 0 = 0) : signOp (signOp a) = a := by
   refine lp.ext (funext fun k ↦ ?_)
   rw [signOp_apply, signOp_apply]
   rcases lt_trichotomy k 0 with h | h | h
